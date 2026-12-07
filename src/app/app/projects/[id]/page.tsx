@@ -1,0 +1,100 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getSessionProfile } from "@/lib/supabase/server";
+import { integrations } from "@/lib/config";
+import { Workspace, type WSAnalysis, type WSPhoto, type WSRedesign } from "@/components/project/Workspace";
+import { MeasurementsCard } from "@/components/project/MeasurementsCard";
+import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type MeasurementRow, type PhotoRow, type ProjectRow } from "@/lib/projects/types";
+import type { RoomAnalysis } from "@/lib/ai/schemas";
+
+export const metadata = { title: "Project" };
+
+export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { supabase } = await getSessionProfile();
+
+  const { data: project } = await supabase.from("projects").select("*").eq("id", id).single<ProjectRow>();
+  if (!project) notFound();
+
+  const [{ data: photoRows }, { data: analysisRows }, { data: redesignRows }, { data: measurementRows }] = await Promise.all([
+    supabase.from("photos").select("*").eq("project_id", id).order("created_at"),
+    supabase.from("room_analyses").select("photo_id, status, result, error, created_at").eq("project_id", id).order("created_at", { ascending: false }),
+    supabase.from("redesigns").select("*").eq("project_id", id).order("created_at", { ascending: false }),
+    supabase.from("measurements").select("id, label, value_m, source, confidence").eq("project_id", id).order("created_at", { ascending: false }),
+  ]);
+
+  // Sign all media in one round trip
+  const paths = [
+    ...((photoRows ?? []) as PhotoRow[]).map((p) => p.storage_path),
+    ...(redesignRows ?? []).filter((r) => r.output_path).map((r) => r.output_path as string),
+  ];
+  const signed = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await supabase.storage.from("project-media").createSignedUrls(paths, 3600);
+    data?.forEach((s, i) => s.signedUrl && signed.set(paths[i], s.signedUrl));
+  }
+
+  const photos: WSPhoto[] = ((photoRows ?? []) as PhotoRow[])
+    .filter((p) => (p.kind === "existing" || p.kind === "inspiration") && signed.has(p.storage_path))
+    .map((p) => ({ id: p.id, kind: p.kind as "existing" | "inspiration", url: signed.get(p.storage_path)! }));
+
+  // Latest analysis per photo
+  const seen = new Set<string>();
+  const analyses: WSAnalysis[] = [];
+  for (const a of analysisRows ?? []) {
+    if (a.status !== "succeeded" || seen.has(a.photo_id)) continue;
+    seen.add(a.photo_id);
+    analyses.push({ photoId: a.photo_id, status: a.status, result: a.result as RoomAnalysis, error: a.error });
+  }
+
+  const redesigns: WSRedesign[] = (redesignRows ?? []).map((r) => ({
+    id: r.id,
+    photoId: r.source_photo_id,
+    prompt: r.prompt,
+    masked: r.masked,
+    status: r.status,
+    url: r.output_path ? signed.get(r.output_path) ?? null : null,
+    error: r.error,
+    createdAt: r.created_at,
+  }));
+
+  return (
+    <div className="mx-auto max-w-[1400px]">
+      <Link href="/app" className="text-[13px] text-white/45 hover:text-white">
+        ← Projects
+      </Link>
+      <div className="mt-6 grid gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-9">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="eyebrow">{ROOM_LABEL[project.room_type]}</span>
+            <span className="rounded-full border border-line-strong px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-white/55">{STATUS_LABEL[project.status] ?? project.status}</span>
+          </div>
+          <h1 className="display mt-4 text-[clamp(2.2rem,4.6vw,3.75rem)]">{project.name}</h1>
+          {project.description && <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-white/55">{project.description}</p>}
+          <div className="mt-12">
+            <Workspace
+              projectId={project.id}
+              photos={photos}
+              analyses={analyses}
+              redesigns={redesigns}
+              ai={{ analysis: integrations.anthropic(), redesign: integrations.imageProvider() }}
+            />
+          </div>
+        </div>
+        <aside className="space-y-4 lg:col-span-3">
+          <div className="rounded-[20px] border border-line p-6">
+            <p className="eyebrow mb-3">Budget</p>
+            <p className="text-[18px] tracking-tight">{budgetLabel(project.budget_min, project.budget_max)}</p>
+          </div>
+          <MeasurementsCard projectId={project.id} rows={(measurementRows ?? []) as MeasurementRow[]} />
+          <div className="rounded-[20px] border border-line p-6">
+            <p className="eyebrow mb-3">Next</p>
+            <p className="text-[14px] leading-relaxed text-white/50">
+              The 3D studio, project documents and contractor quotes unlock in the upcoming phases of the platform.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
