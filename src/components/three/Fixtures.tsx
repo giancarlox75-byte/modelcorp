@@ -114,7 +114,7 @@ function Mirror({ obj, clay = false }: FixtureProps) {
         <meshStandardMaterial color={clay ? "#c9c9c7" : "#dfe3e6"} roughness={clay ? 0.6 : 0.08} metalness={clay ? 0 : 0.85} envMapIntensity={2.2} />
       </mesh>
       {!clay && (
-        <pointLight position={[0, h / 2, 0.15]} intensity={0.35} distance={1.6} color="#fff3e0" />
+        <pointLight position={[0, -0.06, 0.12]} intensity={0.35} distance={1.6} color={cctColor(Number(obj.props?.cct ?? 3000))} />
       )}
     </group>
   );
@@ -142,6 +142,19 @@ function Shower({ obj, clay = false }: FixtureProps) {
       <mesh position={[-w / 2, h / 2, 0]} rotation-y={Math.PI / 2} material={m.glass}>
         <boxGeometry args={[d, h * 0.95, 0.01]} />
       </mesh>
+      {/* glass profiles: floor channels and a vertical edge so the enclosure reads */}
+      <mesh position={[-w * 0.15, 0.03, d / 2]} material={m.metal}>
+        <boxGeometry args={[w * 0.7, 0.02, 0.025]} />
+      </mesh>
+      <mesh position={[-w / 2, 0.03, 0]} material={m.metal}>
+        <boxGeometry args={[0.025, 0.02, d]} />
+      </mesh>
+      <mesh position={[-w / 2, h * 0.475 + 0.02, d / 2]} material={m.metal}>
+        <boxGeometry args={[0.02, h * 0.95, 0.02]} />
+      </mesh>
+      <mesh position={[w * 0.2, h * 0.475 + 0.02, d / 2]} material={m.metal}>
+        <boxGeometry args={[0.012, h * 0.95, 0.02]} />
+      </mesh>
       {/* support bar */}
       <mesh position={[-w / 2, h * 0.96, d / 4]} rotation-x={Math.PI / 2} material={m.metal}>
         <cylinderGeometry args={[0.008, 0.008, d / 2, 12]} />
@@ -150,7 +163,7 @@ function Shower({ obj, clay = false }: FixtureProps) {
       <mesh position={[w / 2 - 0.25, h * 0.95, 0]} rotation-z={Math.PI / 2} material={m.metal}>
         <cylinderGeometry args={[0.01, 0.01, 0.5, 12]} />
       </mesh>
-      <mesh position={[w / 2 - 0.45, h * 0.94, 0]} material={m.metal} castShadow>
+      <mesh position={[w / 2 - 0.45, h * 0.94, 0]} material={m.metal}>
         <cylinderGeometry args={[0.15, 0.15, 0.012, 40]} />
       </mesh>
       {/* valve */}
@@ -164,8 +177,8 @@ function Shower({ obj, clay = false }: FixtureProps) {
       </mesh>
       {/* bench */}
       {obj.props?.bench !== false && (
-        <mesh position={[0, 0.24, -d / 2 + 0.2]} castShadow receiveShadow>
-          <boxGeometry args={[w * 0.6, 0.06, 0.38]} />
+        <mesh position={[0, 0.23, -d / 2 + 0.2]} castShadow receiveShadow>
+          <boxGeometry args={[w * 0.6, 0.46, 0.38]} />
           <meshStandardMaterial color={clay ? "#dcdcda" : "#efeeea"} roughness={0.35} />
         </mesh>
       )}
@@ -251,14 +264,16 @@ function Pendant({ obj, clay = false }: FixtureProps) {
   const m = useMats(obj, clay);
   return (
     <group>
-      <mesh position={[0, w / 2, 0]} castShadow>
+      <mesh position={[0, w / 2, 0]}>
         <sphereGeometry args={[w / 2, 40, 40]} />
-        <meshStandardMaterial color={clay ? "#f2f2f0" : obj.color} emissive={clay ? "#000" : "#ffe8c2"} emissiveIntensity={clay ? 0 : 1.6} roughness={0.4} />
+        <meshStandardMaterial color={clay ? "#f2f2f0" : obj.color} emissive={clay ? "#000" : cctColor(Number(obj.props?.cct ?? 2700))} emissiveIntensity={clay || obj.props?.on === false ? 0 : 1.6} roughness={0.4} />
       </mesh>
       <mesh position={[0, w + 0.4, 0]} material={m.metal}>
         <cylinderGeometry args={[0.004, 0.004, 0.8, 8]} />
       </mesh>
-      {!clay && <pointLight position={[0, w / 2, 0]} intensity={1.6} distance={4} decay={2} color="#ffe3b8" castShadow />}
+      {!clay && obj.props?.on !== false && (
+        <pointLight position={[0, w / 2, 0]} intensity={1.6} distance={4} decay={2} color={cctColor(Number(obj.props?.cct ?? 2700))} />
+      )}
     </group>
   );
 }
@@ -295,6 +310,57 @@ function Plant({ obj, clay = false }: FixtureProps) {
   );
 }
 
+/** Approximate light color for a correlated color temperature (2700K warm to 4000K neutral). */
+export function cctColor(cct: number) {
+  if (cct <= 2700) return "#ffd9a8";
+  if (cct <= 3000) return "#ffe3bd";
+  if (cct <= 3500) return "#fff0dc";
+  return "#f6f6ff";
+}
+
+function TowelWarmer({ obj, clay = false }: FixtureProps) {
+  const [w, h, d] = obj.size;
+  const m = useMats(obj, clay);
+  const bars = Math.max(3, Math.round(h / 0.11));
+  return (
+    <group>
+      {[-w / 2, w / 2].map((x) => (
+        <mesh key={x} position={[x, h / 2, 0]} material={m.metal} castShadow>
+          <cylinderGeometry args={[0.012, 0.012, h, 12]} />
+        </mesh>
+      ))}
+      {[...Array(bars)].map((_, i) => (
+        <mesh key={i} position={[0, 0.03 + (i * (h - 0.06)) / (bars - 1), d * 0.2]} rotation-z={Math.PI / 2} material={m.metal} castShadow>
+          <cylinderGeometry args={[0.008, 0.008, w, 10]} />
+        </mesh>
+      ))}
+      {/* folded towel */}
+      <RoundedBox args={[w * 0.82, h * 0.42, 0.035]} radius={0.012} position={[0, h * 0.62, d * 0.2 + 0.03]} castShadow>
+        <meshStandardMaterial color={clay ? CLAY : obj.color} roughness={0.95} />
+      </RoundedBox>
+    </group>
+  );
+}
+
+function Shelf({ obj, clay = false }: FixtureProps) {
+  const [w, h, d] = obj.size;
+  const m = useMats(obj, clay);
+  return (
+    <group>
+      <RoundedBox args={[w, h, d]} radius={0.006} position={[0, h / 2, 0]} material={m.body} castShadow receiveShadow />
+      {/* styling: a small stack and a vessel, so scale reads at a glance */}
+      <mesh position={[-w * 0.25, h + 0.05, 0]} castShadow>
+        <boxGeometry args={[0.14, 0.1, d * 0.6]} />
+        <meshStandardMaterial color={clay ? CLAY : "#f3f1ec"} roughness={0.95} />
+      </mesh>
+      <mesh position={[w * 0.22, h + 0.07, 0]} castShadow>
+        <cylinderGeometry args={[0.035, 0.045, 0.14, 24]} />
+        <meshStandardMaterial color={clay ? CLAY : "#9a8f80"} roughness={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
 function GenericBox({ obj, clay = false }: FixtureProps) {
   const [w, h, d] = obj.size;
   const m = useMats(obj, clay);
@@ -321,6 +387,10 @@ export function Fixture(props: FixtureProps) {
       return <Pendant {...props} />;
     case "plant":
       return <Plant {...props} />;
+    case "towel_rack":
+      return <TowelWarmer {...props} />;
+    case "shelf":
+      return <Shelf {...props} />;
     default:
       return <GenericBox {...props} />;
   }

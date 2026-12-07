@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -22,6 +22,14 @@ export interface RoomCanvasProps {
   camera?: [number, number, number];
   /** Wheel/pinch zoom. Disable on scrolling pages so the page still scrolls. */
   allowZoom?: boolean;
+  /**
+   * Drag-to-move. Called with the pointer's point on the floor plane (meters,
+   * already offset so the object doesn't jump). The caller applies room bounds
+   * and wall locks, so the canvas stays generic.
+   */
+  onMove?: (id: string, x: number, z: number) => void;
+  /** Fired once when a drag ends (for undo history). */
+  onMoveEnd?: (id: string) => void;
 }
 
 function SelectionBox({ obj, color = "#ffffff", dashed = false }: { obj: SceneObject; color?: string; dashed?: boolean }) {
@@ -54,7 +62,61 @@ function AdaptiveFov({ base = 36 }: { base?: number }) {
   return null;
 }
 
-function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover }: RoomCanvasProps) {
+interface DragState {
+  id: string;
+  dx: number;
+  dz: number;
+}
+
+/** Tracks a drag on the floor plane with window listeners; orbit is paused meanwhile. */
+function useFloorDrag(onMove?: RoomCanvasProps["onMove"], onMoveEnd?: RoomCanvasProps["onMoveEnd"]) {
+  const { camera, gl, controls } = useThree();
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const plane = useRef(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0));
+  const ray = useRef(new THREE.Raycaster());
+
+  const floorPoint = (clientX: number, clientY: number) => {
+    const r = gl.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.current.setFromCamera(ndc, camera);
+    const hit = new THREE.Vector3();
+    return ray.current.ray.intersectPlane(plane.current, hit) ? hit : null;
+  };
+
+  useEffect(() => {
+    if (!drag) return;
+    const ctl = controls as unknown as { enabled: boolean } | null;
+    if (ctl) ctl.enabled = false;
+    document.body.style.cursor = "grabbing";
+    const move = (e: PointerEvent) => {
+      const p = floorPoint(e.clientX, e.clientY);
+      if (p) onMove?.(drag.id, p.x + drag.dx, p.z + drag.dz);
+    };
+    const up = () => {
+      onMoveEnd?.(drag.id);
+      setDrag(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (ctl) ctl.enabled = true;
+      document.body.style.cursor = "";
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag]);
+
+  const start = (obj: SceneObject, clientX: number, clientY: number) => {
+    const p = floorPoint(clientX, clientY);
+    if (!p) return;
+    setDrag({ id: obj.id, dx: obj.position[0] - p.x, dz: obj.position[2] - p.z });
+  };
+  return { drag, start };
+}
+
+function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover, onMove, onMoveEnd }: RoomCanvasProps) {
+  const { drag, start } = useFloorDrag(onMove, onMoveEnd);
   return (
     <group>
       <RoomShell room={scene.room} clay={clay} />
@@ -63,6 +125,16 @@ function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover }
           key={obj.id}
           position={obj.position}
           rotation-y={obj.rotationY}
+          onPointerDown={
+            onMove
+              ? (e) => {
+                  if (e.button !== 0) return;
+                  e.stopPropagation();
+                  onSelect?.(obj.id);
+                  start(obj, e.nativeEvent.clientX, e.nativeEvent.clientY);
+                }
+              : undefined
+          }
           onClick={
             onSelect
               ? (e) => {
@@ -76,7 +148,7 @@ function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover }
               ? (e) => {
                   e.stopPropagation();
                   onHover(obj.id);
-                  document.body.style.cursor = "pointer";
+                  if (!drag) document.body.style.cursor = onMove ? "grab" : "pointer";
                 }
               : undefined
           }
@@ -84,7 +156,7 @@ function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover }
             onHover
               ? () => {
                   onHover(null);
-                  document.body.style.cursor = "";
+                  if (!drag) document.body.style.cursor = "";
                 }
               : undefined
           }
@@ -119,6 +191,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
             castShadow
             shadow-mapSize={[2048, 2048]}
             shadow-bias={-0.0004}
+            shadow-normalBias={0.025}
             shadow-camera-left={-4}
             shadow-camera-right={4}
             shadow-camera-top={4}
@@ -132,7 +205,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
             <Lightformer intensity={0.5} position={[0, 1, 6]} rotation-y={Math.PI} scale={[10, 4, 1]} />
           </Environment>
           <SceneContents {...props} clay={clay} />
-          <ContactShadows position={[0, 0.002, 0]} scale={Math.max(width, depth) * 1.6} blur={2.4} opacity={0.45} far={2.5} resolution={512} />
+          <ContactShadows position={[0, 0.006, 0]} scale={Math.max(width, depth) * 1.6} blur={2.4} opacity={0.45} far={2.5} resolution={512} />
         </Suspense>
         <OrbitControls
           makeDefault
