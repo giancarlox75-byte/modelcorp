@@ -1,0 +1,251 @@
+import "server-only";
+import type { createClient } from "@/lib/supabase/server";
+import { integrations } from "@/lib/config";
+import { MEASUREMENT_LABEL, feetInches } from "@/lib/projects/types";
+import type {
+  ActivityItem,
+  ContractorDashboardData,
+  CustomerDashboardData,
+  JobState,
+  MeasurementSummary,
+  ProjectSummary,
+  StaffDashboardData,
+} from "./types";
+
+type DB = Awaited<ReturnType<typeof createClient>>;
+
+const RANK = { verified: 3, manual: 2, ai_estimate: 1 } as const;
+
+interface ProjectJoinRow {
+  id: string;
+  name: string;
+  room_type: string;
+  status: string;
+  channel: "marketplace" | "company_managed";
+  budget_min: number | null;
+  budget_max: number | null;
+  property_address: string | null;
+  created_at: string;
+  updated_at: string;
+  photos: { id: string; kind: string; storage_path: string; created_at: string }[] | null;
+  room_analyses: { id: string; status: JobState; created_at: string }[] | null;
+  redesigns: { id: string; status: string; masked: boolean; prompt: string; created_at: string }[] | null;
+  design_versions: { id: string; name: string; created_at: string }[] | null;
+  estimates: { id: string; total_cents: number; status: string; created_at: string }[] | null;
+  measurements: { id: string; label: string; value_m: number; source: MeasurementSummary["source"]; created_at: string }[] | null;
+}
+
+const PROJECT_SELECT = `id, name, room_type, status, channel, budget_min, budget_max, property_address, created_at, updated_at,
+  photos(id, kind, storage_path, created_at),
+  room_analyses(id, status, created_at),
+  redesigns(id, status, masked, prompt, created_at),
+  design_versions!design_versions_project_id_fkey(id, name, created_at),
+  estimates(id, total_cents, status, created_at),
+  measurements(id, label, value_m, source, created_at)`;
+
+const desc = <T extends { created_at: string }>(a: T, b: T) => b.created_at.localeCompare(a.created_at);
+
+function summarize(row: ProjectJoinRow, coverUrl: string | null): ProjectSummary {
+  const photos = row.photos ?? [];
+  const analyses = [...(row.room_analyses ?? [])].sort(desc);
+  const estimates = [...(row.estimates ?? [])].sort(desc);
+  // Best measurement per label: highest-trust source, then newest.
+  const best = new Map<string, MeasurementSummary & { created_at: string }>();
+  for (const m of row.measurements ?? []) {
+    const cur = best.get(m.label);
+    if (!cur || RANK[m.source] > RANK[cur.source] || (RANK[m.source] === RANK[cur.source] && m.created_at > cur.created_at)) {
+      best.set(m.label, { label: m.label, value_m: Number(m.value_m), source: m.source, created_at: m.created_at });
+    }
+  }
+  const latestOk = analyses.find((a) => a.status === "succeeded");
+  return {
+    id: row.id,
+    name: row.name,
+    room_type: row.room_type,
+    status: row.status,
+    channel: row.channel,
+    budget_min: row.budget_min,
+    budget_max: row.budget_max,
+    property_address: row.property_address,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    coverUrl,
+    photoCount: photos.filter((p) => p.kind === "existing").length,
+    inspirationCount: photos.filter((p) => p.kind === "inspiration").length,
+    analysis: latestOk ? "succeeded" : analyses[0]?.status ?? "none",
+    redesignCount: (row.redesigns ?? []).filter((r) => r.status === "succeeded").length,
+    versionCount: (row.design_versions ?? []).length,
+    estimate: estimates[0] ? { total_cents: estimates[0].total_cents, status: estimates[0].status } : null,
+    measurements: [...best.values()].map(({ label, value_m, source }) => ({ label, value_m, source })),
+  };
+}
+
+function activityFor(row: ProjectJoinRow): ActivityItem[] {
+  const base = { projectId: row.id, projectName: row.name };
+  const out: ActivityItem[] = [{ ...base, id: `p-${row.id}`, at: row.created_at, kind: "project", text: "Project created" }];
+  // Photos uploaded together collapse into one entry per minute.
+  const byMinute = new Map<string, { at: string; n: number; kind: string }>();
+  for (const p of row.photos ?? []) {
+    const k = `${p.kind}-${p.created_at.slice(0, 16)}`;
+    const cur = byMinute.get(k);
+    byMinute.set(k, { at: cur?.at ?? p.created_at, n: (cur?.n ?? 0) + 1, kind: p.kind });
+  }
+  for (const [k, v] of byMinute) {
+    out.push({ ...base, id: `ph-${row.id}-${k}`, at: v.at, kind: "photo", text: `Uploaded ${v.n} ${v.kind === "inspiration" ? "inspiration image" : "photo"}${v.n === 1 ? "" : "s"}` });
+  }
+  for (const a of row.room_analyses ?? []) {
+    if (a.status === "queued" || a.status === "running") continue;
+    out.push({ ...base, id: `a-${a.id}`, at: a.created_at, kind: "analysis", text: a.status === "failed" ? "Room analysis failed" : "AI room analysis completed", failed: a.status === "failed" });
+  }
+  for (const r of row.redesigns ?? []) {
+    if (r.status !== "succeeded" && r.status !== "failed") continue;
+    const p = r.prompt.length > 60 ? r.prompt.slice(0, 57) + "…" : r.prompt;
+    out.push({ ...base, id: `r-${r.id}`, at: r.created_at, kind: "redesign", text: r.status === "failed" ? `Redesign failed: “${p}”` : `${r.masked ? "Area redesign" : "Redesign"}: “${p}”`, failed: r.status === "failed" });
+  }
+  for (const m of row.measurements ?? []) {
+    if (m.source === "ai_estimate") continue;
+    out.push({ ...base, id: `m-${m.id}`, at: m.created_at, kind: "measurement", text: `${MEASUREMENT_LABEL[m.label] ?? m.label} set to ${feetInches(Number(m.value_m))}${m.source === "verified" ? " (verified on site)" : ""}` });
+  }
+  for (const v of row.design_versions ?? []) out.push({ ...base, id: `d-${v.id}`, at: v.created_at, kind: "design", text: `3D design saved: ${v.name}` });
+  for (const e of row.estimates ?? [])
+    out.push({ ...base, id: `e-${e.id}`, at: e.created_at, kind: "estimate", text: `Estimate ${(e.total_cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} (${e.status.replace(/_/g, " ")})` });
+  return out;
+}
+
+async function signCovers(supabase: DB, rows: ProjectJoinRow[]) {
+  const covers = rows
+    .map((r) => ({ id: r.id, path: [...(r.photos ?? [])].filter((p) => p.kind === "existing").sort((a, b) => a.created_at.localeCompare(b.created_at))[0]?.storage_path }))
+    .filter((c): c is { id: string; path: string } => Boolean(c.path));
+  const map = new Map<string, string>();
+  if (!covers.length) return map;
+  const { data } = await supabase.storage.from("project-media").createSignedUrls(covers.map((c) => c.path), 3600);
+  data?.forEach((s, i) => s.signedUrl && map.set(covers[i].id, s.signedUrl));
+  return map;
+}
+
+export async function loadProjects(supabase: DB) {
+  const { data, error } = await supabase.from("projects").select(PROJECT_SELECT).order("updated_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as unknown as ProjectJoinRow[];
+  const covers = await signCovers(supabase, rows);
+  return { rows, projects: rows.map((r) => summarize(r, covers.get(r.id) ?? null)) };
+}
+
+export async function loadCustomerDashboard(
+  supabase: DB,
+  userId: string,
+  profile: { full_name: string | null; phone: string | null } | null
+): Promise<CustomerDashboardData> {
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const [{ rows, projects }, usage] = await Promise.all([
+    loadProjects(supabase),
+    supabase.from("ai_usage").select("operation").eq("user_id", userId).gte("created_at", monthStart.toISOString()),
+  ]);
+  const ops = usage.data ?? [];
+  return {
+    firstName: profile?.full_name?.trim().split(/\s+/)[0] ?? null,
+    projects,
+    activity: rows.flatMap(activityFor).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 14),
+    account: { hasName: Boolean(profile?.full_name?.trim()), hasPhone: Boolean(profile?.phone?.trim()) },
+    aiThisMonth: {
+      analyses: ops.filter((o) => o.operation === "room_analysis").length,
+      redesigns: ops.filter((o) => o.operation === "redesign").length,
+    },
+    ai: { analysis: integrations.anthropic(), redesign: integrations.imageProvider() },
+  };
+}
+
+export async function loadStaffDashboard(supabase: DB, profile: { full_name: string | null; role: string }): Promise<StaffDashboardData> {
+  const now = new Date();
+  const d7 = new Date(now.getTime() - 7 * 864e5).toISOString();
+  const d14 = new Date(now.getTime() - 14 * 864e5).toISOString();
+  const in14 = new Date(now.getTime() + 14 * 864e5).toISOString();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+
+  const [leads, recent, appts, proposals, projects, pending] = await Promise.all([
+    supabase.from("leads").select("status, created_at"),
+    supabase.from("leads").select("id, full_name, city, region, source, status, created_at").order("created_at", { ascending: false }).limit(8),
+    supabase
+      .from("appointments")
+      .select("id, kind, starts_at, ends_at, location, leads(full_name), projects(name)")
+      .gte("starts_at", now.toISOString())
+      .lte("starts_at", in14)
+      .order("starts_at")
+      .limit(8),
+    supabase.from("proposals").select("id, status, revision, sent_at, signed_at, created_at, projects(name)").order("created_at", { ascending: false }).limit(6),
+    supabase.from("projects").select("status, channel"),
+    supabase.from("contractors").select("id", { count: "exact", head: true }).eq("status", "pending"),
+  ]);
+
+  const leadsByStatus: Record<string, number> = {};
+  let newLeads7d = 0;
+  let newLeadsPrev7d = 0;
+  let wonThisMonth = 0;
+  for (const l of leads.data ?? []) {
+    leadsByStatus[l.status] = (leadsByStatus[l.status] ?? 0) + 1;
+    if (l.created_at >= d7) newLeads7d++;
+    else if (l.created_at >= d14) newLeadsPrev7d++;
+  }
+  // "Won this month" counts signed proposals, which carry a date.
+  for (const p of proposals.data ?? []) if (p.status === "approved" && p.signed_at && p.signed_at >= monthStart) wonThisMonth++;
+
+  const projectsByStatus: Record<string, number> = {};
+  const projectsByChannel = { marketplace: 0, company_managed: 0 };
+  for (const p of projects.data ?? []) {
+    projectsByStatus[p.status] = (projectsByStatus[p.status] ?? 0) + 1;
+    projectsByChannel[p.channel as keyof typeof projectsByChannel]++;
+  }
+
+  const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+
+  return {
+    firstName: profile.full_name?.trim().split(/\s+/)[0] ?? null,
+    role: profile.role,
+    leadsByStatus,
+    newLeads7d,
+    newLeadsPrev7d,
+    recentLeads: recent.data ?? [],
+    upcoming: (appts.data ?? []).map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      starts_at: a.starts_at,
+      ends_at: a.ends_at,
+      location: a.location,
+      leadName: one(a.leads as { full_name: string } | { full_name: string }[] | null)?.full_name ?? null,
+      projectName: one(a.projects as { name: string } | { name: string }[] | null)?.name ?? null,
+    })),
+    proposals: (proposals.data ?? []).map((p) => ({
+      id: p.id,
+      status: p.status,
+      revision: p.revision,
+      sent_at: p.sent_at,
+      signed_at: p.signed_at,
+      created_at: p.created_at,
+      projectName: one(p.projects as { name: string } | { name: string }[] | null)?.name ?? null,
+    })),
+    projectsByStatus,
+    projectsByChannel,
+    wonThisMonth,
+    contractorsPending: pending.count ?? 0,
+  };
+}
+
+export async function loadContractorDashboard(supabase: DB, userId: string, profile: { full_name: string | null } | null): Promise<ContractorDashboardData> {
+  const { data: biz } = await supabase.from("contractors").select("id, business_name, status, verified_at, specialties").eq("profile_id", userId).maybeSingle();
+  const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+  if (!biz) return { firstName: profile?.full_name?.split(" ")[0] ?? null, business: null, credentials: [], invitations: [], quotes: [] };
+  const [creds, inv, quotes] = await Promise.all([
+    supabase.from("contractor_credentials").select("id, kind, expires_on, reviewed").eq("contractor_id", biz.id),
+    supabase.from("project_assignments").select("id, status, created_at, projects(name)").eq("contractor_id", biz.id).order("created_at", { ascending: false }),
+    supabase.from("quotes").select("id, status, total_cents, created_at, projects(name)").eq("contractor_id", biz.id).order("created_at", { ascending: false }),
+  ]);
+  return {
+    firstName: profile?.full_name?.split(" ")[0] ?? null,
+    business: { name: biz.business_name, status: biz.status, verified_at: biz.verified_at, specialties: biz.specialties ?? [] },
+    credentials: creds.data ?? [],
+    invitations: (inv.data ?? []).map((i) => ({ id: i.id, status: i.status, created_at: i.created_at, projectName: one(i.projects as { name: string } | { name: string }[] | null)?.name ?? null })),
+    quotes: (quotes.data ?? []).map((q) => ({ id: q.id, status: q.status, total_cents: q.total_cents, created_at: q.created_at, projectName: one(q.projects as { name: string } | { name: string }[] | null)?.name ?? null })),
+  };
+}

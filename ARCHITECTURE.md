@@ -80,7 +80,7 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Foundation, auth, customer dashboard, photo upload, AI room analysis, AI redesign (whole and area), before/after, versions | **Built** |
+| 1 | Foundation, auth, role-aware dashboard (homeowner readiness + next step + activity; owner/consultant lead pipeline, appointments, proposals; contractor status), projects list, settings, photo upload, AI room analysis, AI redesign (whole and area), before/after, versions | **Built** |
 | 2 | Interactive 3D bathroom editor (select, move, rotate, resize within limits, add, delete, materials, finishes, undo/redo, walk mode), catalog UI, design version saving | Engine, parametric fixtures, drag-to-move, layout variants, undo/redo built (live demo on landing page); full editor in the app next |
 | 3 | Measurements → room geometry, 2D plans and elevations, takeoffs, cost estimation with regional rates, PDF package | Floor plan generator, estimator model, and scene takeoff (`src/lib/estimate/scene.ts`: areas, tile counts, line items from the 3D design) built |
 | 4 | Contractor onboarding and verification, quotes, messaging, Stripe Connect, commissions; owner and field consultant dashboards, In-Home Design Mode, proposals | Schema in place |

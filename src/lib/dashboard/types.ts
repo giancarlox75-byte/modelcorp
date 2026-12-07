@@ -1,0 +1,109 @@
+/**
+ * Dashboard view models. Loaders (queries.ts) build these from Supabase rows;
+ * components render them. Nothing here is sample data: every field maps to a
+ * column or a count in the database.
+ */
+
+export type JobState = "none" | "queued" | "running" | "succeeded" | "failed";
+
+export interface MeasurementSummary {
+  label: string;
+  value_m: number;
+  source: "verified" | "manual" | "ai_estimate";
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
+  room_type: string;
+  status: string;
+  channel: "marketplace" | "company_managed";
+  budget_min: number | null;
+  budget_max: number | null;
+  property_address: string | null;
+  created_at: string;
+  updated_at: string;
+  coverUrl: string | null;
+  photoCount: number;
+  inspirationCount: number;
+  analysis: JobState;
+  redesignCount: number;
+  versionCount: number;
+  estimate: { total_cents: number; status: string } | null;
+  /** Best value per label (verified > manual > AI estimate). */
+  measurements: MeasurementSummary[];
+}
+
+export type ActivityKind = "project" | "photo" | "analysis" | "redesign" | "measurement" | "design" | "estimate";
+
+export interface ActivityItem {
+  id: string;
+  at: string;
+  kind: ActivityKind;
+  projectId: string;
+  projectName: string;
+  text: string;
+  failed?: boolean;
+}
+
+export interface CustomerDashboardData {
+  firstName: string | null;
+  projects: ProjectSummary[];
+  activity: ActivityItem[];
+  account: { hasName: boolean; hasPhone: boolean };
+  aiThisMonth: { analyses: number; redesigns: number };
+  ai: { analysis: boolean; redesign: boolean };
+}
+
+export interface LeadRow {
+  id: string;
+  full_name: string;
+  city: string | null;
+  region: string | null;
+  source: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface AppointmentRow {
+  id: string;
+  kind: string;
+  starts_at: string;
+  ends_at: string | null;
+  location: string | null;
+  leadName: string | null;
+  projectName: string | null;
+}
+
+export interface ProposalRow {
+  id: string;
+  status: string;
+  revision: number;
+  projectName: string | null;
+  sent_at: string | null;
+  signed_at: string | null;
+  created_at: string;
+}
+
+export interface StaffDashboardData {
+  firstName: string | null;
+  role: string;
+  leadsByStatus: Record<string, number>;
+  newLeads7d: number;
+  newLeadsPrev7d: number;
+  recentLeads: LeadRow[];
+  upcoming: AppointmentRow[];
+  proposals: ProposalRow[];
+  projectsByStatus: Record<string, number>;
+  projectsByChannel: { marketplace: number; company_managed: number };
+  wonThisMonth: number;
+  contractorsPending: number;
+}
+
+export interface ContractorDashboardData {
+  firstName: string | null;
+  business: { name: string; status: string; verified_at: string | null; specialties: string[] } | null;
+  credentials: { id: string; kind: string; expires_on: string | null; reviewed: boolean }[];
+  invitations: { id: string; status: string; projectName: string | null; created_at: string }[];
+  quotes: { id: string; status: string; total_cents: number | null; projectName: string | null; created_at: string }[];
+}

@@ -60,7 +60,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="mx-auto max-w-[1400px]">
-      <Link href="/app" className="text-[13px] text-white/45 hover:text-white">
+      <Link href="/app/projects" className="text-[13px] text-white/45 hover:text-white">
         ← Projects
       </Link>
       <div className="mt-6 grid gap-10 lg:grid-cols-12">

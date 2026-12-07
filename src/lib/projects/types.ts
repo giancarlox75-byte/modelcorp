@@ -76,3 +76,11 @@ export function feetInches(m: number) {
   const totalIn = Math.round(m / 0.0254);
   return `${Math.floor(totalIn / 12)}′ ${totalIn % 12}″`;
 }
+
+export const ROLE_LABEL: Record<string, string> = {
+  customer: "Homeowner",
+  contractor: "Contractor",
+  consultant: "Design consultant",
+  admin: "Administrator",
+  owner: "Owner",
+};
