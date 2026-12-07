@@ -14,6 +14,7 @@ import {
   UNIT_LABEL,
   checkedLabel,
   dimsLabel,
+  inches,
   isStale,
   priceAgeDays,
   priceLabel,
@@ -176,7 +177,11 @@ function ProductRowView({ p, supplier, now, canEdit, onEdit }: { p: ProductRow; 
       <div className="min-w-0">
         <p className="truncate text-[15px] tracking-tight">{p.name}</p>
         <p className="mt-0.5 truncate text-[12.5px] text-white/45">{[p.manufacturer, p.sku && `SKU ${p.sku}`, supplier && `from ${supplier}`].filter(Boolean).join(" · ") || CATEGORY_LABEL[p.category]}</p>
-        {dimsLabel(p) && <p className="mt-0.5 font-mono text-[10.5px] text-white/35">{dimsLabel(p)}</p>}
+        {p.surface_material ? (
+          p.width_m ? <p className="mt-0.5 font-mono text-[10.5px] text-white/35">{inches(p.width_m)} tile</p> : null
+        ) : (
+          dimsLabel(p) && <p className="mt-0.5 font-mono text-[10.5px] text-white/35">{dimsLabel(p)}</p>
+        )}
       </div>
       <div className="min-w-0">
         {link ? (
