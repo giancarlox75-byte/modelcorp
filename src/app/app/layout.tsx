@@ -12,7 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const role = profile?.role ?? "customer";
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[256px_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
       <Sidebar
         name={profile?.full_name || user.email || "Account"}
         role={role}

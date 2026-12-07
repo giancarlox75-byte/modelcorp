@@ -40,12 +40,13 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
     { href: "/app/projects", l: contractor ? "Assigned projects" : "Projects", icon: ICONS.projects },
   ];
   if (!contractor) main.push({ href: "/app/projects/new", l: staff ? "New project" : "Start a project", icon: ICONS.plus });
+  if (staff) main.push({ href: "/app/contractors", l: "Contractors", icon: ICONS.pros });
   main.push({ href: "/app/settings", l: "Settings", icon: ICONS.settings });
   const later: NavItem[] = staff
     ? [
         { href: "#", l: "Leads", icon: ICONS.leads, soon: true },
         { href: "#", l: "Schedule", icon: ICONS.calendar, soon: true },
-        { href: "#", l: "Contractors", icon: ICONS.pros, soon: true },
+        { href: "#", l: "Proposals", icon: ICONS.estimate, soon: true },
       ]
     : contractor
       ? [
@@ -53,8 +54,8 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
           { href: "#", l: "Messages", icon: ICONS.messages, soon: true },
         ]
       : [
-          { href: "#", l: "Documents", icon: ICONS.estimate, soon: true },
-          { href: "#", l: "Find a pro", icon: ICONS.pros, soon: true },
+          { href: "#", l: "Proposals", icon: ICONS.estimate, soon: true },
+          { href: "#", l: "Messages", icon: ICONS.messages, soon: true },
         ];
   return { main, later };
 }
@@ -102,7 +103,7 @@ export function Sidebar({ name, roleLabel, role, footer }: { name: string; roleL
   return (
     <>
       {/* desktop */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line px-5 py-8 md:flex">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line px-5 py-8 lg:flex">
         <Wordmark href="/app" className="px-3 text-[22px]" />
         <div className="mt-12 flex-1 overflow-y-auto">{list}</div>
         <div className="mt-6 border-t border-line px-1 pt-5">
@@ -118,7 +119,7 @@ export function Sidebar({ name, roleLabel, role, footer }: { name: string; roleL
       </aside>
 
       {/* mobile */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-ink/85 px-5 py-4 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-ink/85 px-5 py-4 backdrop-blur lg:hidden">
         <Wordmark href="/app" className="text-[21px]" />
         <button onClick={() => setOpen((o) => !o)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} className="grid h-9 w-9 place-items-center">
           <span className="relative block h-3 w-6">
@@ -128,7 +129,7 @@ export function Sidebar({ name, roleLabel, role, footer }: { name: string; roleL
         </button>
       </header>
       {open && (
-        <div className="fixed inset-x-0 bottom-0 top-[65px] z-30 overflow-y-auto bg-ink px-4 py-6 md:hidden">
+        <div className="fixed inset-x-0 bottom-0 top-[65px] z-30 overflow-y-auto bg-ink px-4 py-6 lg:hidden">
           {list}
           <div className="mt-8 border-t border-line px-3 pt-5">
             <p className="text-[14px]">{name}</p>

@@ -24,7 +24,7 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
       {!b ? (
         <div className="mt-12">
           <Empty title="Your business profile isn't set up yet">
-            Contractor onboarding (license, insurance, service areas and payouts) opens with the marketplace release. We&rsquo;ll email you when it&rsquo;s ready.
+            Model Corp. links your login to your company record. Once it&rsquo;s linked you&rsquo;ll see the projects you&rsquo;re assigned to here. Contact your Model Corp. project manager if you&rsquo;re expecting access.
           </Empty>
         </div>
       ) : (

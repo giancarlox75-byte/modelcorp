@@ -241,8 +241,8 @@ export default function Landing() {
             {
               k: "Homeowners",
               h: "Design it yourself.",
-              d: "Create a project, upload your photos and explore ideas at your own pace. Invite family to weigh in, approve a final design and request quotes.",
-              items: ["AI redesign from your photos", "3D studio", "Saved & compared versions", "Contractor quotes"],
+              d: "Create a project, upload your photos and explore ideas at your own pace. Invite family to weigh in, approve a final design and request a full remodeling proposal.",
+              items: ["AI redesign from your photos", "3D studio", "Saved & compared versions", "Remodeling proposal"],
               cta: { l: "Start a project", href: "/signup" },
             },
             {
@@ -327,7 +327,7 @@ export default function Landing() {
         <div className="mx-auto max-w-[1520px] px-6 pb-10 pt-20 md:px-12">
           <div className="grid grid-cols-2 gap-10 text-[14px] md:grid-cols-12">
             <div className="col-span-2 md:col-span-4">
-              <p className="max-w-xs text-white/50">AI-powered remodeling design, documentation and contractor coordination.</p>
+              <p className="max-w-xs text-white/50">AI-powered design-build remodeling. See it before we build it.</p>
             </div>
             {[
               ["Platform", [["Studio", "#studio"], ["Estimates", "#estimates"], ["How it works", "#platform"]]],

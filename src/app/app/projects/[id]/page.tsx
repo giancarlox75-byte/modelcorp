@@ -6,12 +6,14 @@ import { Workspace, type WSAnalysis, type WSPhoto, type WSRedesign } from "@/com
 import { MeasurementsCard } from "@/components/project/MeasurementsCard";
 import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type MeasurementRow, type PhotoRow, type ProjectRow } from "@/lib/projects/types";
 import type { RoomAnalysis } from "@/lib/ai/schemas";
+import { DELIVERY, isFinanceRole, money, nOrNull, normalizeProfitability, pct } from "@/lib/finance/types";
 
 export const metadata = { title: "Project" };
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await getSessionProfile();
+  const { supabase, profile } = await getSessionProfile();
+  const finance = isFinanceRole(profile?.role);
 
   const { data: project } = await supabase.from("projects").select("*").eq("id", id).single<ProjectRow>();
   if (!project) notFound();
@@ -24,6 +26,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     supabase.from("design_versions").select("id, name, created_at").eq("project_id", id).order("created_at", { ascending: false }),
     supabase.from("estimates").select("total_cents, status, created_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
   ]);
+  const { data: profitRow } = finance ? await supabase.from("project_profitability").select("*").eq("project_id", id).maybeSingle() : { data: null };
+  const profit = profitRow ? normalizeProfitability(profitRow) : null;
   const latestVersion = versionRows?.[0] ?? null;
   const latestEstimate = estimateRows?.[0] ?? null;
 
@@ -86,6 +90,26 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
         <aside className="space-y-4 lg:col-span-3">
+          {finance && (
+            <Link href={`/app/projects/${project.id}/financials`} className="group block rounded-[20px] border border-line p-6 transition-colors hover:border-white/40">
+              <div className="flex items-baseline justify-between">
+                <p className="eyebrow">Financials</p>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/35">Owner only</span>
+              </div>
+              {profit?.contract_price_cents != null ? (
+                <>
+                  <p className="mt-3 text-[22px] tracking-tight tabular-nums">{money(profit.contract_price_cents)}</p>
+                  <p className={`mt-1 text-[13px] ${nOrNull(profit.gross_profit_cents) != null && profit.gross_profit_cents! < 0 ? "text-red-300" : "text-white/50"}`}>
+                    {money(profit.gross_profit_cents)} gross profit · {pct(profit.gross_margin)}
+                  </p>
+                </>
+              ) : (
+                <p className="mt-3 text-[14px] leading-relaxed text-white/50">No contract price yet. Record the price, costs and payments.</p>
+              )}
+              <p className="mt-3 font-mono text-[10.5px] text-white/40">{profit ? DELIVERY[profit.delivery_model].short : ""}</p>
+              <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open financials →</p>
+            </Link>
+          )}
           <div className="rounded-[20px] border border-line p-6">
             <p className="eyebrow mb-3">Budget</p>
             <p className="text-[18px] tracking-tight">{budgetLabel(project.budget_min, project.budget_max)}</p>

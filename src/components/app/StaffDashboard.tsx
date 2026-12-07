@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { StaffDashboardData } from "@/lib/dashboard/types";
 import { STATUS_LABEL } from "@/lib/projects/types";
+import { money, pct } from "@/lib/finance/types";
 import { Card, CardHeader, Empty, PageHeader, Pill, PrimaryLink, Stat, StatGrid, relTime } from "./ui";
 
 const LEAD_STAGES: { key: string; l: string }[] = [
@@ -29,6 +30,81 @@ function dayLabel(iso: string, now: number) {
   if (diff === 0) return "Today";
   if (diff === 1) return "Tomorrow";
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
+function FinanceBlock({ f }: { f: NonNullable<StaffDashboardData["finance"]> }) {
+  return (
+    <div className="mt-4 grid items-start gap-4 lg:grid-cols-12">
+      <Card className="lg:col-span-5">
+        <CardHeader label="Project revenue & profit" right={`${f.contracted} priced project${f.contracted === 1 ? "" : "s"}`} />
+        {f.contracted === 0 ? (
+          <Empty title="No contract prices yet">Set a contract price and record costs on a project's Financials page to see revenue and gross profit here.</Empty>
+        ) : (
+          <>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/40">Gross profit</p>
+            <p className={`mt-2 text-[40px] leading-none tracking-[-0.035em] tabular-nums ${f.grossProfitCents < 0 ? "text-red-300" : ""}`}>{money(f.grossProfitCents)}</p>
+            <p className="mt-2 text-[12.5px] text-white/45">{pct(f.margin)} margin on {money(f.revenueCents)} in contract revenue</p>
+            <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 text-[13px]">
+              {(
+                [
+                  ["Projected costs", f.projectedCostCents],
+                  ["Received from customers", f.receivedCents],
+                  ["Outstanding from customers", f.customerBalanceCents],
+                  ["Paid to contractors", f.paidOutCents],
+                  ["Owed on commitments", f.owedToVendorsCents],
+                ] as const
+              ).map(([l, v]) => (
+                <div key={l}>
+                  <dt className="text-white/45">{l}</dt>
+                  <dd className="mt-0.5 tabular-nums">{money(v)}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </Card>
+      <Card pad={false} className="lg:col-span-7">
+        <div className="px-6 pb-3 pt-6 md:px-7">
+          <p className="eyebrow">Profit by project</p>
+        </div>
+        {f.projects.length === 0 ? (
+          <div className="px-6 pb-6 md:px-7">
+            <Empty title="No active priced projects" />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-[13px]">
+              <thead>
+                <tr className="border-y border-line font-mono text-[10px] uppercase tracking-[0.12em] text-white/35">
+                  <th className="px-6 py-2.5 font-normal md:px-7">Project</th>
+                  <th className="py-2.5 text-right font-normal">Price</th>
+                  <th className="py-2.5 text-right font-normal">Gross profit</th>
+                  <th className="py-2.5 text-right font-normal">Margin</th>
+                  <th className="px-6 py-2.5 text-right font-normal md:px-7">Balance due</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {f.projects.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-6 py-3 md:px-7">
+                      <Link href={`/app/projects/${p.id}/financials`} className="hover:underline">
+                        {p.name}
+                      </Link>
+                      <span className="ml-2 font-mono text-[10px] uppercase text-white/35">{STATUS_LABEL[p.status] ?? p.status}</span>
+                    </td>
+                    <td className="py-3 text-right tabular-nums">{money(p.priceCents)}</td>
+                    <td className={`py-3 text-right tabular-nums ${p.profitCents < 0 ? "text-red-300" : ""}`}>{money(p.profitCents)}</td>
+                    <td className="py-3 text-right tabular-nums text-white/60">{pct(p.margin)}</td>
+                    <td className="px-6 py-3 text-right tabular-nums text-white/60 md:px-7">{money(p.balanceCents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
 }
 
 export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: number }) {
@@ -61,9 +137,11 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
           <Stat label="New leads · 7 days" value={data.newLeads7d} note={trend(data.newLeads7d, data.newLeadsPrev7d)} />
           <Stat label="Proposals out" value={proposalsOut} note="sent or viewed, awaiting decision" />
           <Stat label="Signed this month" value={data.wonThisMonth} note={winRate === null ? "no decided leads yet" : `${winRate}% lead win rate`} />
-          <Stat label="Active projects" value={activeProjects} note={`${data.projectsByChannel.company_managed} in-home · ${data.projectsByChannel.marketplace} marketplace`} href="/app/projects" />
+          <Stat label="Active projects" value={activeProjects} note={`${data.projectsByStatus.in_progress ?? 0} in construction · ${data.projectsByStatus.completed ?? 0} completed`} href="/app/projects" />
         </StatGrid>
       </div>
+
+      {data.finance && <FinanceBlock f={data.finance} />}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-7">
@@ -190,7 +268,9 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
             )}
             {isOwner && data.contractorsPending > 0 && (
               <p className="mt-5 border-t border-line pt-4 text-[13px] text-white/55">
-                <span className="text-white">{data.contractorsPending}</span> contractor application{data.contractorsPending === 1 ? "" : "s"} awaiting verification.
+                <Link href="/app/contractors" className="hover:text-white">
+                  <span className="text-white">{data.contractorsPending}</span> contractor{data.contractorsPending === 1 ? "" : "s"} with license and insurance not yet reviewed →
+                </Link>
               </p>
             )}
           </Card>

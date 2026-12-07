@@ -98,6 +98,24 @@ export interface StaffDashboardData {
   projectsByChannel: { marketplace: number; company_managed: number };
   wonThisMonth: number;
   contractorsPending: number;
+  /** Owner/admin only (null for consultants): totals from project_profitability. */
+  finance: FinanceSummary | null;
+}
+
+export interface FinanceSummary {
+  /** Projects with a contract price, excluding cancelled. */
+  contracted: number;
+  revenueCents: number;
+  projectedCostCents: number;
+  grossProfitCents: number;
+  /** Weighted: total profit ÷ total revenue. */
+  margin: number | null;
+  receivedCents: number;
+  customerBalanceCents: number;
+  paidOutCents: number;
+  owedToVendorsCents: number;
+  /** Highest-revenue active projects with their margin. */
+  projects: { id: string; name: string; status: string; priceCents: number; profitCents: number; margin: number | null; balanceCents: number }[];
 }
 
 export interface ContractorDashboardData {

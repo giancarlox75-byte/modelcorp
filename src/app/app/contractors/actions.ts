@@ -1,0 +1,77 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getSessionProfile } from "@/lib/supabase/server";
+import { TRADES, isFinanceRole } from "@/lib/finance/types";
+
+export type ActionState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | undefined;
+
+const optText = (max: number) => z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v ?? null), z.string().trim().max(max).nullable());
+
+const ContractorInput = z.object({
+  business_name: z.string().trim().min(1, "Enter the company name").max(160),
+  contact_name: optText(120),
+  email: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v ?? null), z.string().trim().email("Enter a valid email").max(200).nullable()),
+  phone: optText(40),
+  trades: z.array(z.enum(TRADES)).max(TRADES.length),
+  is_general_contractor: z.boolean(),
+  status: z.enum(["pending", "verified", "rejected", "suspended"]),
+  notes: optText(4000),
+});
+
+function parse(form: FormData) {
+  return ContractorInput.safeParse({
+    business_name: form.get("business_name"),
+    contact_name: form.get("contact_name"),
+    email: form.get("email"),
+    phone: form.get("phone"),
+    trades: form.getAll("trades"),
+    is_general_contractor: form.get("is_general_contractor") === "on",
+    status: form.get("status") ?? "pending",
+    notes: form.get("notes"),
+  });
+}
+
+function fail(err: z.ZodError): ActionState {
+  const fieldErrors: Record<string, string> = {};
+  for (const i of err.issues) fieldErrors[String(i.path[0])] ??= i.message;
+  return { error: "Please check the highlighted fields.", fieldErrors };
+}
+
+async function admin() {
+  const { supabase, user, profile } = await getSessionProfile();
+  if (!user) return { error: "Your session ended. Sign in again." } as const;
+  if (!isFinanceRole(profile?.role)) return { error: "Only the owner or an administrator can edit contractors." } as const;
+  return { supabase, user } as const;
+}
+
+export async function saveContractor(contractorId: string | null, _: ActionState, form: FormData): Promise<ActionState> {
+  if (contractorId && !z.string().uuid().safeParse(contractorId).success) return { error: "Unknown contractor." };
+  const a = await admin();
+  if ("error" in a) return { error: a.error };
+  const parsed = parse(form);
+  if (!parsed.success) return fail(parsed.error);
+  const d = parsed.data;
+  const row = {
+    ...d,
+    // General contractors cover general remodeling by definition.
+    trades: d.is_general_contractor && !d.trades.includes("general") ? ["general", ...d.trades] : d.trades,
+  };
+  const verifiedPatch = d.status === "verified" ? { verified_at: new Date().toISOString(), verified_by: a.user.id } : {};
+
+  if (contractorId) {
+    const { data: prev } = await a.supabase.from("contractors").select("status").eq("id", contractorId).maybeSingle();
+    if (!prev) return { error: "That contractor no longer exists." };
+    const { error } = await a.supabase
+      .from("contractors")
+      .update({ ...row, ...(prev.status !== "verified" ? verifiedPatch : {}) })
+      .eq("id", contractorId);
+    if (error) return { error: error.message };
+  } else {
+    const { error } = await a.supabase.from("contractors").insert({ ...row, ...verifiedPatch, created_by: a.user.id });
+    if (error) return { error: error.message };
+  }
+  revalidatePath("/app/contractors");
+  return { ok: true };
+}

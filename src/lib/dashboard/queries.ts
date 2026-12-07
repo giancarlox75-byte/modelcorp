@@ -6,11 +6,13 @@ import type {
   ActivityItem,
   ContractorDashboardData,
   CustomerDashboardData,
+  FinanceSummary,
   JobState,
   MeasurementSummary,
   ProjectSummary,
   StaffDashboardData,
 } from "./types";
+import { normalizeProfitability, type Profitability } from "@/lib/finance/types";
 
 type DB = Awaited<ReturnType<typeof createClient>>;
 
@@ -164,7 +166,8 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
   const in14 = new Date(now.getTime() + 14 * 864e5).toISOString();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
-  const [leads, recent, appts, proposals, projects, pending] = await Promise.all([
+  const finance = profile.role === "owner" || profile.role === "admin";
+  const [leads, recent, appts, proposals, projects, pending, profit] = await Promise.all([
     supabase.from("leads").select("status, created_at"),
     supabase.from("leads").select("id, full_name, city, region, source, status, created_at").order("created_at", { ascending: false }).limit(8),
     supabase
@@ -177,6 +180,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
     supabase.from("proposals").select("id, status, revision, sent_at, signed_at, created_at, projects(name)").order("created_at", { ascending: false }).limit(6),
     supabase.from("projects").select("status, channel"),
     supabase.from("contractors").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    finance ? supabase.from("project_profitability").select("*").neq("status", "cancelled") : Promise.resolve({ data: null }),
   ]);
 
   const leadsByStatus: Record<string, number> = {};
@@ -229,6 +233,38 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
     projectsByChannel,
     wonThisMonth,
     contractorsPending: pending.count ?? 0,
+    finance: finance ? summarizeFinance(((profit.data ?? []) as Record<string, unknown>[]).map(normalizeProfitability)) : null,
+  };
+}
+
+export function summarizeFinance(rows: Profitability[]): FinanceSummary {
+  const priced = rows.filter((r) => r.contract_price_cents != null);
+  const sum = (f: (r: Profitability) => number) => priced.reduce((a, r) => a + f(r), 0);
+  const revenueCents = sum((r) => r.contract_price_cents ?? 0);
+  const grossProfitCents = sum((r) => r.gross_profit_cents ?? 0);
+  return {
+    contracted: priced.length,
+    revenueCents,
+    projectedCostCents: sum((r) => r.projected_cost_cents),
+    grossProfitCents,
+    margin: revenueCents ? grossProfitCents / revenueCents : null,
+    receivedCents: sum((r) => r.received_cents - r.refunded_cents),
+    customerBalanceCents: sum((r) => Math.max(r.customer_balance_cents ?? 0, 0)),
+    paidOutCents: rows.reduce((a, r) => a + r.paid_out_cents, 0),
+    owedToVendorsCents: rows.reduce((a, r) => a + r.owed_to_vendors_cents, 0),
+    projects: priced
+      .filter((r) => r.status !== "completed")
+      .sort((a, b) => (b.contract_price_cents ?? 0) - (a.contract_price_cents ?? 0))
+      .slice(0, 6)
+      .map((r) => ({
+        id: r.project_id,
+        name: r.name,
+        status: r.status,
+        priceCents: r.contract_price_cents ?? 0,
+        profitCents: r.gross_profit_cents ?? 0,
+        margin: r.gross_margin,
+        balanceCents: r.customer_balance_cents ?? 0,
+      })),
   };
 }
 

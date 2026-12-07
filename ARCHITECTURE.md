@@ -1,6 +1,6 @@
 # modelcorp — Architecture
 
-AI-powered remodeling platform: photo analysis → AI redesign → interactive 3D studio → documented plans and estimates → contractor marketplace, plus a company-managed in-home consultation business on the same engine.
+Model Corp. is an AI-powered design-build remodeling company. It sells and coordinates the whole renovation; licensed contractors build it as Model Corp.'s subcontractors (or, at launch, a partner general contractor acts as prime). The software runs that business: in-home consultation on an iPad or self-service design → photo analysis and AI redesign → interactive 3D studio → estimate and proposal → contractor management → per-project financials.
 
 ## System overview
 
@@ -46,7 +46,9 @@ They connect through data, not pixels. Analysis results seed measurements and fi
 | Estimates are always `preliminary` until a contractor verifies them | Enforced in the data model (`estimates.status`) and shown in the UI. Default rates are labeled planning assumptions; admins configure regional rates. |
 | Integration adapters with explicit "not configured" states | No feature pretends to work. Missing keys produce a 503 with the env var names, and the UI says what's missing. |
 | Row-level security on every table | Access follows project membership (`can_access_project`). Self-signup can only create `customer` or `contractor`; staff roles are granted by an admin. |
-| `projects.channel` = `marketplace` or `company_managed` | Local company projects and independent marketplace projects share accounts, catalog, AI engine and contractor database, but report separately. |
+| Company-managed by default (`projects.channel`) | Model Corp. sells the project. Self-service homeowners use the same engine and request a proposal from Model Corp. `marketplace` remains in the enum for possible future use only. |
+| Delivery arrangement per project (`project_financials.delivery_model`) | `partner_gc_prime` (a licensed GC holds the construction contract) or `modelcorp_prime`. Switching later needs no redesign. The app never assumes Model Corp. is licensed to do regulated work. |
+| Financials in separate owner/admin-only tables | Homeowners can edit their own `projects` row, so price, cost and margin live in `project_financials`, `project_costs` and `project_ledger` with `is_finance()` RLS. Contractor quotes (Model Corp.'s costs) are hidden from homeowners. |
 
 ## External services and credentials
 
@@ -62,7 +64,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001_init.sql)
+## Data model (supabase/migrations/0001_init.sql, 0002_design_build.sql)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments`, `proposals`
@@ -71,7 +73,9 @@ Claude requests go through the beta Messages endpoint with server-side refusal f
 - **Design:** `design_versions` (scene JSON), `design_comments`
 - **Catalog:** `suppliers`, `catalog_products` (price plus `price_checked_at`, dimensions, `model_url`, variants)
 - **Estimating & documents:** `regional_pricing`, `estimates`, `documents`
-- **Marketplace:** `contractors`, `contractor_credentials`, `project_assignments`, `quotes`, `messages`, `payments`, `commissions`, `subscription_plans`, `disputes`
+- **Contractors:** `contractors` (staff-managed companies; login optional; trades; `is_general_contractor`), `contractor_credentials`, `project_assignments`, `quotes`, `messages`
+- **Project financials (owner/admin only):** `project_financials` (delivery model, prime contractor, contract price, signed date; one row per project, created by trigger), `project_costs` (category, contractor or vendor, budget vs committed, status estimated → committed → invoiced → paid / void), `project_ledger` (money in from the customer, money out to contractors and vendors; scheduled / completed / cancelled), view `project_profitability` (projected cost = committed else budget; gross profit; margin; customer balance; owed to vendors)
+- **Reserved for later:** `payments`, `commissions`, `subscription_plans`, `disputes`
 - **Platform:** `platform_settings` (e.g. `commission_rate`), `activity_log`
 
 Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uuid>`. Storage policies reuse `can_access_project`.
@@ -83,5 +87,5 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 | 1 | Foundation, auth, role-aware dashboard (homeowner readiness + next step + activity; owner/consultant lead pipeline, appointments, proposals; contractor status), projects list, settings, photo upload, AI room analysis, AI redesign (whole and area), before/after, versions | **Built** |
 | 2 | Interactive 3D bathroom editor (select, move, rotate, resize within limits, add, delete, materials, finishes, undo/redo), catalog UI, design version saving, iPad consultation mode | **Studio built** at `/app/projects/[id]/studio`: fixture library, drag/snap/nudge, size and position in ft-in, room inspector with measurement sources, 3D/plan views, camera presets, undo/redo, versions saved to `design_versions`, live takeoff, preliminary estimate saved to `estimates` (recomputed server-side), Present mode for sitting with a client. Real product catalog next |
 | 3 | Measurements → room geometry, 2D plans and elevations, takeoffs, cost estimation with regional rates, PDF package | Floor plan generator, estimator model, and scene takeoff (`src/lib/estimate/scene.ts`: areas, tile counts, line items from the 3D design) built |
-| 4 | Contractor onboarding and verification, quotes, messaging, Stripe Connect, commissions; owner and field consultant dashboards, In-Home Design Mode, proposals | Schema in place |
+| 4 | Contractor management and portal, bid requests and comparison, scheduling, progress tracking, change orders, customer approvals, financial management | **Started:** contractor directory (`/app/contractors`), per-project financials (`/app/projects/[id]/financials`: contract and delivery arrangement, costs, payments ledger, profitability), owner dashboard revenue and gross profit |
 | 5 | Other room categories in 3D, mobile scanning (LiDAR / RoomPlan), DXF/IFC export | Schema and exporter hooks planned |
