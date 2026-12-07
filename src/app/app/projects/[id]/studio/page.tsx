@@ -14,8 +14,11 @@ const RANK: Record<string, number> = { verified: 3, manual: 2, ai_estimate: 1 };
 // Typical primary-bath size, used only when the project has no measurements (and labeled as such).
 const DEFAULTS = { width: 3.2, depth: 2.6, height: 2.44 };
 
-export default async function StudioPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudioPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ return?: string }> }) {
   const { id } = await params;
+  const { return: ret } = await searchParams;
+  // Only same-app consultation paths are accepted as a return target.
+  const backHref = ret && /^\/app\/consult\/[0-9a-f-]{36}(\?[\w=&-]*)?$/i.test(ret) ? ret : `/app/projects/${id}`;
   const { supabase } = await getSessionProfile();
 
   const { data: project } = await supabase.from("projects").select("id, name, room_type").eq("id", id).single();
@@ -29,7 +32,7 @@ export default async function StudioPage({ params }: { params: Promise<{ id: str
         <p className="mt-5 text-[15px] leading-relaxed text-white/50">
           The 3D studio supports bathrooms today. {ROOM_LABEL[project.room_type]} fixtures and layouts are next. Your photos, AI analysis and redesigns all work in the meantime.
         </p>
-        <Link href={`/app/projects/${id}`} className="mt-10 inline-flex h-12 items-center rounded-full bg-white px-6 text-[14px] font-medium text-black">
+        <Link href={backHref} className="mt-10 inline-flex h-12 items-center rounded-full bg-white px-6 text-[14px] font-medium text-black">
           Back to project
         </Link>
       </div>
@@ -70,7 +73,7 @@ export default async function StudioPage({ params }: { params: Promise<{ id: str
       roomSource={roomSource}
       lastEstimate={estimates?.[0] ?? null}
       actions={{ saveVersion: saveDesignVersion, saveEstimate }}
-      backHref={`/app/projects/${id}`}
+      backHref={backHref}
     />
   );
 }

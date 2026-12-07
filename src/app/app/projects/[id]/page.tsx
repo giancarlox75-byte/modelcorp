@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { integrations } from "@/lib/config";
-import { Workspace, type WSAnalysis, type WSPhoto, type WSRedesign } from "@/components/project/Workspace";
+import { Workspace } from "@/components/project/Workspace";
+import { loadWorkspace } from "@/lib/projects/workspace";
+import { briefIsEmpty, briefSummary, conceptPrompts, readBrief } from "@/lib/consult/brief";
 import { MeasurementsCard } from "@/components/project/MeasurementsCard";
-import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type MeasurementRow, type PhotoRow, type ProjectRow } from "@/lib/projects/types";
-import type { RoomAnalysis } from "@/lib/ai/schemas";
+import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type ProjectRow } from "@/lib/projects/types";
 import { DELIVERY, isFinanceRole, money, nOrNull, normalizeProfitability, pct } from "@/lib/finance/types";
 
 export const metadata = { title: "Project" };
@@ -18,53 +19,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { data: project } = await supabase.from("projects").select("*").eq("id", id).single<ProjectRow>();
   if (!project) notFound();
 
-  const [{ data: photoRows }, { data: analysisRows }, { data: redesignRows }, { data: measurementRows }, { data: versionRows }, { data: estimateRows }] = await Promise.all([
-    supabase.from("photos").select("*").eq("project_id", id).order("created_at"),
-    supabase.from("room_analyses").select("photo_id, status, result, error, created_at").eq("project_id", id).order("created_at", { ascending: false }),
-    supabase.from("redesigns").select("*").eq("project_id", id).order("created_at", { ascending: false }),
-    supabase.from("measurements").select("id, label, value_m, source, confidence").eq("project_id", id).order("created_at", { ascending: false }),
+  const [{ photos, analyses, redesigns, measurements }, { data: versionRows }, { data: estimateRows }] = await Promise.all([
+    loadWorkspace(supabase, id),
     supabase.from("design_versions").select("id, name, created_at").eq("project_id", id).order("created_at", { ascending: false }),
     supabase.from("estimates").select("total_cents, status, created_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
   ]);
   const { data: profitRow } = finance ? await supabase.from("project_profitability").select("*").eq("project_id", id).maybeSingle() : { data: null };
   const profit = profitRow ? normalizeProfitability(profitRow) : null;
+  const brief = readBrief((project as ProjectRow & { brief?: unknown }).brief);
   const latestVersion = versionRows?.[0] ?? null;
   const latestEstimate = estimateRows?.[0] ?? null;
-
-  // Sign all media in one round trip
-  const paths = [
-    ...((photoRows ?? []) as PhotoRow[]).map((p) => p.storage_path),
-    ...(redesignRows ?? []).filter((r) => r.output_path).map((r) => r.output_path as string),
-  ];
-  const signed = new Map<string, string>();
-  if (paths.length) {
-    const { data } = await supabase.storage.from("project-media").createSignedUrls(paths, 3600);
-    data?.forEach((s, i) => s.signedUrl && signed.set(paths[i], s.signedUrl));
-  }
-
-  const photos: WSPhoto[] = ((photoRows ?? []) as PhotoRow[])
-    .filter((p) => (p.kind === "existing" || p.kind === "inspiration") && signed.has(p.storage_path))
-    .map((p) => ({ id: p.id, kind: p.kind as "existing" | "inspiration", url: signed.get(p.storage_path)! }));
-
-  // Latest analysis per photo
-  const seen = new Set<string>();
-  const analyses: WSAnalysis[] = [];
-  for (const a of analysisRows ?? []) {
-    if (a.status !== "succeeded" || seen.has(a.photo_id)) continue;
-    seen.add(a.photo_id);
-    analyses.push({ photoId: a.photo_id, status: a.status, result: a.result as RoomAnalysis, error: a.error });
-  }
-
-  const redesigns: WSRedesign[] = (redesignRows ?? []).map((r) => ({
-    id: r.id,
-    photoId: r.source_photo_id,
-    prompt: r.prompt,
-    masked: r.masked,
-    status: r.status,
-    url: r.output_path ? signed.get(r.output_path) ?? null : null,
-    error: r.error,
-    createdAt: r.created_at,
-  }));
 
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -86,6 +50,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               analyses={analyses}
               redesigns={redesigns}
               ai={{ analysis: integrations.anthropic(), redesign: integrations.imageProvider() }}
+              suggestions={conceptPrompts(brief, ROOM_LABEL[project.room_type].toLowerCase())}
             />
           </div>
         </div>
@@ -113,8 +78,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <div className="rounded-[20px] border border-line p-6">
             <p className="eyebrow mb-3">Budget</p>
             <p className="text-[18px] tracking-tight">{budgetLabel(project.budget_min, project.budget_max)}</p>
+            {brief && !briefIsEmpty(brief) && (
+              <div className="mt-5 border-t border-line pt-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/40">Design brief</p>
+                <p className="mt-2 text-[14px] leading-relaxed text-white/75">{briefSummary(brief)}</p>
+                {brief.keep && <p className="mt-2 text-[13px] text-white/50">Keep: {brief.keep}</p>}
+                {brief.notes && <p className="mt-2 whitespace-pre-wrap text-[13px] text-white/50">{brief.notes}</p>}
+              </div>
+            )}
           </div>
-          <MeasurementsCard projectId={project.id} rows={(measurementRows ?? []) as MeasurementRow[]} />
+          <MeasurementsCard projectId={project.id} rows={measurements} />
           <div className="rounded-[20px] border border-line bg-ink-2 p-6">
             <p className="eyebrow mb-3">3D design</p>
             {latestVersion ? (

@@ -49,12 +49,15 @@ export function Workspace({
   analyses,
   redesigns,
   ai,
+  suggestions = [],
 }: {
   projectId: string;
   photos: WSPhoto[];
   analyses: WSAnalysis[];
   redesigns: WSRedesign[];
   ai: { analysis: boolean; redesign: boolean };
+  /** Ready-made prompts, e.g. built from the consultation brief. */
+  suggestions?: { label: string; prompt: string }[];
 }) {
   const router = useRouter();
   const existing = photos.filter((p) => p.kind === "existing");
@@ -330,6 +333,23 @@ export function Workspace({
                   <button onClick={() => setBaseId(null)} className="text-white/50 hover:text-white">
                     Use original
                   </button>
+                </div>
+              )}
+              {suggestions.length > 0 && (
+                <div>
+                  <p className="eyebrow mb-3">From the brief</p>
+                  <div className="space-y-2">
+                    {suggestions.map((sg) => (
+                      <button
+                        key={sg.label}
+                        onClick={() => setPrompt(sg.prompt)}
+                        className={`block w-full rounded-xl border px-4 py-3 text-left transition-colors ${prompt === sg.prompt ? "border-white bg-white/[0.06]" : "border-line-strong hover:border-white/60"}`}
+                      >
+                        <span className="block text-[14px]">{sg.label}</span>
+                        <span className="mt-1 line-clamp-2 block text-[12px] leading-relaxed text-white/45">{sg.prompt}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
               <div>

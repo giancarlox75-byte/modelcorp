@@ -173,6 +173,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
     supabase
       .from("appointments")
       .select("id, kind, starts_at, ends_at, location, leads(full_name), projects(name)")
+      .eq("status", "scheduled")
       .gte("starts_at", now.toISOString())
       .lte("starts_at", in14)
       .order("starts_at")

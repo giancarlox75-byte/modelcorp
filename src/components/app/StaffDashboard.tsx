@@ -126,8 +126,8 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
         title={data.firstName ? `Good to see you, ${data.firstName}.` : "Business overview"}
         sub={`${openLeads} open lead${openLeads === 1 ? "" : "s"} · ${data.upcoming.length} appointment${data.upcoming.length === 1 ? "" : "s"} in the next 14 days`}
         action={
-          <PrimaryLink href="/app/projects/new" className="hidden md:inline-flex">
-            New project
+          <PrimaryLink href="/app/consult?new=1" className="hidden md:inline-flex">
+            Start consultation
           </PrimaryLink>
         }
       />
@@ -167,7 +167,7 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
         </Card>
 
         <Card className="lg:col-span-5">
-          <CardHeader label="Upcoming appointments" right="next 14 days" />
+          <CardHeader label="Upcoming appointments" right={<Link href="/app/consult" className="hover:text-white">All consultations →</Link>} />
           {data.upcoming.length === 0 ? (
             <Empty title="Nothing scheduled">In-home consultations, site verifications and installs appear here once booked.</Empty>
           ) : (

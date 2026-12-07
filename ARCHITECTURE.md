@@ -48,6 +48,7 @@ They connect through data, not pixels. Analysis results seed measurements and fi
 | Row-level security on every table | Access follows project membership (`can_access_project`). Self-signup can only create `customer` or `contractor`; staff roles are granted by an admin. |
 | Company-managed by default (`projects.channel`) | Model Corp. sells the project. Self-service homeowners use the same engine and request a proposal from Model Corp. `marketplace` remains in the enum for possible future use only. |
 | Delivery arrangement per project (`project_financials.delivery_model`) | `partner_gc_prime` (a licensed GC holds the construction contract) or `modelcorp_prime`. Switching later needs no redesign. The app never assumes Model Corp. is licensed to do regulated work. |
+| In-home consultation as the primary sales flow | `/app/consult` (staff) starts or books a visit; `/app/consult/[id]` is a full-screen iPad flow: customer → photos → verified measurements → design brief and budget → AI concepts → 3D studio → wrap-up. Every step saves to the project as it goes, so a visit can be resumed. The project is owned by the consultant and linked to the customer record (`lead_id`) until the homeowner has an account. |
 | Financials in separate owner/admin-only tables | Homeowners can edit their own `projects` row, so price, cost and margin live in `project_financials`, `project_costs` and `project_ledger` with `is_finance()` RLS. Contractor quotes (Model Corp.'s costs) are hidden from homeowners. |
 
 ## External services and credentials
@@ -64,11 +65,11 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001_init.sql, 0002_design_build.sql)
+## Data model (supabase/migrations/0001–0004)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
-- **Company-managed pipeline:** `leads`, `appointments`, `proposals`
-- **Projects:** `projects`, `project_members`, `measurements`, `photos`
+- **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
+- **Projects:** `projects` (with `brief` JSON: styles, changes, finish, palette, what to keep, timeline, notes; validated by `BriefSchema` in `src/lib/consult/brief.ts`), `project_members`, `measurements`, `photos`
 - **AI:** `room_analyses`, `redesigns` (with `parent_redesign_id` for iterative edits), `recommendations`, `ai_usage`
 - **Design:** `design_versions` (scene JSON), `design_comments`
 - **Catalog:** `suppliers`, `catalog_products` (price plus `price_checked_at`, dimensions, `model_url`, variants)
@@ -85,7 +86,7 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Foundation, auth, role-aware dashboard (homeowner readiness + next step + activity; owner/consultant lead pipeline, appointments, proposals; contractor status), projects list, settings, photo upload, AI room analysis, AI redesign (whole and area), before/after, versions | **Built** |
-| 2 | Interactive 3D bathroom editor (select, move, rotate, resize within limits, add, delete, materials, finishes, undo/redo), catalog UI, design version saving, iPad consultation mode | **Studio built** at `/app/projects/[id]/studio`: fixture library, drag/snap/nudge, size and position in ft-in, room inspector with measurement sources, 3D/plan views, camera presets, undo/redo, versions saved to `design_versions`, live takeoff, preliminary estimate saved to `estimates` (recomputed server-side), Present mode for sitting with a client. Real product catalog next |
+| 2 | Interactive 3D bathroom editor (select, move, rotate, resize within limits, add, delete, materials, finishes, undo/redo), catalog UI, design version saving, iPad consultation mode | **Guided iPad consultation built** (`/app/consult`, `/app/consult/[id]`: start now or book, customer details, photos, verified measurements, design brief and budget, brief-driven AI concept prompts, studio with return link, wrap-up checklist and notes; completing moves the lead to consult done and the project to designing). **Studio built** at `/app/projects/[id]/studio`: fixture library, drag/snap/nudge, size and position in ft-in, room inspector with measurement sources, 3D/plan views, camera presets, undo/redo, versions saved to `design_versions`, live takeoff, preliminary estimate saved to `estimates` (recomputed server-side), Present mode for sitting with a client. Real product catalog next |
 | 3 | Measurements → room geometry, 2D plans and elevations, takeoffs, cost estimation with regional rates, PDF package | Floor plan generator, estimator model, and scene takeoff (`src/lib/estimate/scene.ts`: areas, tile counts, line items from the 3D design) built |
 | 4 | Contractor management and portal, bid requests and comparison, scheduling, progress tracking, change orders, customer approvals, financial management | **Started:** contractor directory (`/app/contractors`), per-project financials (`/app/projects/[id]/financials`: contract and delivery arrangement, costs, payments ledger, profitability), owner dashboard revenue and gross profit |
 | 5 | Other room categories in 3D, mobile scanning (LiDAR / RoomPlan), DXF/IFC export | Schema and exporter hooks planned |
