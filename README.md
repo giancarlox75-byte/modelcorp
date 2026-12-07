@@ -23,7 +23,7 @@ Open http://localhost:3000. The marketing site works with no keys. The app (`/ap
 ### 1. Supabase (required for the app)
 
 1. Create a project at supabase.com.
-2. Go to **SQL Editor** and run each file in `supabase/migrations/` in order (`0001_init.sql`, `0002_design_build.sql`, `0003_api_grants.sql`, then `0004_consultations.sql`). This creates the tables, row-level security, triggers, storage buckets, project financials and consultations.
+2. Go to **SQL Editor** and run each file in `supabase/migrations/` in order (`0001_init.sql`, `0002_design_build.sql`, `0003_api_grants.sql`, `0004_consultations.sql`, then `0005_catalog.sql`). This creates the tables, row-level security, triggers, storage buckets, project financials, consultations and the product catalog.
 3. In **Project Settings → API**, copy the URL, the `anon` key and the `service_role` key into `.env.local`.
 4. In **Authentication → URL Configuration**, add `http://localhost:3000/auth/callback` (and your production URL) to the redirect URLs.
 5. To give yourself staff access, run in the SQL editor:

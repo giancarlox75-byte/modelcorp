@@ -7,6 +7,8 @@ import type { DesignScene } from "@/lib/design/types";
 import { ROOM_LABEL } from "@/lib/projects/types";
 import { Studio, type MeasureSource, type VersionInfo } from "@/components/studio/Studio";
 import { saveDesignVersion, saveEstimate } from "./actions";
+import { STUDIO_PRODUCT_COLUMNS, normalizeProduct, type StudioProduct } from "@/lib/catalog/types";
+import { sceneProductIds } from "@/lib/estimate/scene";
 
 export const metadata = { title: "3D studio" };
 
@@ -39,10 +41,12 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
     );
   }
 
-  const [{ data: measurements }, { data: versionRows }, { data: estimates }] = await Promise.all([
+  const [{ data: measurements }, { data: versionRows }, { data: estimates }, { data: productRows }] = await Promise.all([
     supabase.from("measurements").select("label, value_m, source, created_at").eq("project_id", id),
     supabase.from("design_versions").select("id, name, created_at, scene").eq("project_id", id).order("created_at", { ascending: false }).limit(40),
     supabase.from("estimates").select("total_cents, created_at, version_id").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
+    // Active products linked to the studio (RLS hides archived ones from non-staff).
+    supabase.from("catalog_products").select(STUDIO_PRODUCT_COLUMNS).eq("active", true).or("studio_kind.not.is.null,surface_material.not.is.null").order("name").limit(500),
   ]);
 
   // Best measurement per dimension: verified > manual > AI estimate, newest first.
@@ -64,6 +68,15 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
   const latest = versions[0] ?? null;
   const initialScene = latest?.scene ?? sceneForRoom(roomSource.width.value, roomSource.depth.value, roomSource.height.value);
 
+  // Products the saved designs already use stay priced even if archived since.
+  const products = ((productRows ?? []) as StudioProduct[]).map(normalizeProduct);
+  const used = new Set(versions.flatMap((v) => sceneProductIds(v.scene)));
+  const missing = [...used].filter((pid) => !products.some((p) => p.id === pid));
+  if (missing.length) {
+    const { data: extra } = await supabase.from("catalog_products").select(STUDIO_PRODUCT_COLUMNS).in("id", missing);
+    for (const p of (extra ?? []) as StudioProduct[]) products.push({ ...normalizeProduct(p), archived: true } as StudioProduct & { archived: boolean });
+  }
+
   return (
     <Studio
       project={{ id: project.id, name: project.name }}
@@ -73,6 +86,7 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
       roomSource={roomSource}
       lastEstimate={estimates?.[0] ?? null}
       actions={{ saveVersion: saveDesignVersion, saveEstimate }}
+      products={products}
       backHref={backHref}
     />
   );

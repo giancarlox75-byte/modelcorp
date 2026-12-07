@@ -12,6 +12,10 @@ import { FloorPlan } from "@/components/plans/FloorPlan";
 import { useHistory } from "./useHistory";
 import { ACCENTS, FINISHES, FLOORS, HAS_CCT, HAS_FINISH, PAINTS, TILE_SIZES, colorsFor } from "./options";
 import { Chip, IconBtn, LengthSlider, Section, SourceBadge, Swatch } from "./controls";
+import { checkedLabel, dimsLabel, isStale, priceLabel, type StudioProduct } from "@/lib/catalog/types";
+
+/** A catalog product as the studio sees it; archived ones only appear where a saved design still uses them. */
+export type StudioCatalogProduct = StudioProduct & { archived?: boolean };
 
 const RoomCanvas = dynamic(() => import("@/components/three/RoomCanvas"), {
   ssr: false,
@@ -38,6 +42,8 @@ export interface StudioProps {
   lastEstimate: { total_cents: number; created_at: string; version_id: string | null } | null;
   actions: StudioActions;
   backHref: string;
+  /** Real products from the catalog that can stand in for fixtures and finishes. */
+  products?: StudioCatalogProduct[];
 }
 
 type ViewMode = "3d" | "plan";
@@ -53,7 +59,7 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function Studio({ project, initialScene, versions: initialVersions, initialVersionId, roomSource, lastEstimate, actions, backHref }: StudioProps) {
+export function Studio({ project, initialScene, versions: initialVersions, initialVersionId, roomSource, lastEstimate, actions, backHref, products = [] }: StudioProps) {
   const h = useHistory<DesignScene>(initialScene);
   const scene = h.value;
   const { width: W, depth: D, height: H } = scene.room;
@@ -79,7 +85,8 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
 
   const sel = scene.objects.find((o) => o.id === selected) ?? null;
   const dirty = key(scene) !== savedKey;
-  const est = useMemo(() => estimateFromScene(scene), [scene]);
+  const productMap = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
+  const est = useMemo(() => estimateFromScene(scene, { products: productMap }), [scene, productMap]);
   const overlapsList = useMemo(() => findOverlaps(scene), [scene]);
   const currentVersion = versions.find((v) => v.id === versionId) ?? null;
 
@@ -258,7 +265,11 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
           </div>
         </div>
       ))}
-      <p className="px-5 pt-6 text-[11.5px] leading-relaxed text-white/35">Parametric fixtures at typical sizes. Supplier products with exact dimensions replace them as the catalog is connected.</p>
+      <p className="px-5 pt-6 text-[11.5px] leading-relaxed text-white/35">
+        {products.some((p) => p.studio_kind && !p.archived)
+          ? "Generic fixtures at typical sizes. Select one in the room to swap it for a real product from the catalog."
+          : "Generic fixtures at typical sizes. Real products appear here once they're added to the catalog and linked to the 3D studio."}
+      </p>
     </div>
   );
 
@@ -323,6 +334,52 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
           <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
         </IconBtn>
       </div>
+
+      {(() => {
+        const options = products.filter((p) => p.studio_kind === sel.kind && (!p.archived || p.id === sel.productId));
+        if (!options.length) return null;
+        const cur = sel.productId ? productMap[sel.productId] : undefined;
+        const dimsOff =
+          cur && [cur.width_m, cur.height_m, cur.depth_m].some((v, i) => v != null && Math.abs(v - sel.size[i]) > 0.013);
+        return (
+          <Section label="Product" right={cur ? "from catalog" : "generic"}>
+            <div className="space-y-1.5">
+              <ProductOption
+                active={!sel.productId}
+                title="Generic fixture"
+                sub="Typical size · planning allowance"
+                onClick={() => updateObj(sel.id, (o) => ({ ...o, productId: null }))}
+              />
+              {options.map((p) => (
+                <ProductOption
+                  key={p.id}
+                  active={sel.productId === p.id}
+                  title={p.name}
+                  sub={[p.manufacturer, dimsLabel(p)].filter(Boolean).join(" · ")}
+                  price={priceLabel(p)}
+                  checked={p.price_checked_at}
+                  archived={p.archived}
+                  onClick={() =>
+                    updateObj(sel.id, (o) => ({
+                      ...o,
+                      productId: p.id,
+                      label: p.name.slice(0, 120),
+                      size: clampSize(o, [p.width_m ?? o.size[0], p.height_m ?? o.size[1], p.depth_m ?? o.size[2]]),
+                      finish: p.finish_key ?? o.finish,
+                    }))
+                  }
+                />
+              ))}
+            </div>
+            {dimsOff && <p className="mt-3 text-[11.5px] leading-relaxed text-amber-200/80">The size here differs from the product&apos;s listed size. The studio keeps fixtures within typical limits.</p>}
+            {cur?.product_url && (
+              <a href={cur.product_url} target="_blank" rel="noreferrer noopener" className="mt-3 inline-block font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45 underline-offset-4 hover:text-white hover:underline">
+                Product page ↗
+              </a>
+            )}
+          </Section>
+        );
+      })()}
 
       <Section label="Size">
         {(["Width", "Height", "Depth"] as const).map((l, i) => {
@@ -459,7 +516,7 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
       <Section label="Floor" right={FLOORS.find((f) => f.k === scene.room.floor.material)?.l}>
         <div className="flex flex-wrap gap-1.5">
           {FLOORS.map((f) => (
-            <Chip key={f.k} active={scene.room.floor.material === f.k} onClick={() => setRoom((r) => ({ ...r, floor: { ...r.floor, material: f.k, color: f.c } }))}>
+            <Chip key={f.k} active={scene.room.floor.material === f.k} onClick={() => setRoom((r) => (r.floor.material === f.k ? r : { ...r, floor: { ...r.floor, material: f.k, color: f.c, productId: null } }))}>
               {f.l}
             </Chip>
           ))}
@@ -474,6 +531,20 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
             ))}
           </div>
         )}
+        <SurfaceProducts
+          products={products.filter((p) => p.surface_material === scene.room.floor.material && (!p.archived || p.id === scene.room.floor.productId))}
+          current={scene.room.floor.productId ?? null}
+          onPick={(p) =>
+            setRoom((r) => ({
+              ...r,
+              floor: {
+                ...r.floor,
+                productId: p?.id ?? null,
+                tileSize: p?.width_m && FLOORS.find((f) => f.k === r.floor.material)?.tiled ? Math.min(1.5, Math.max(0.05, p.width_m)) : r.floor.tileSize,
+              },
+            }))
+          }
+        />
         <div className="mt-3.5 flex items-center gap-2">
           <Chip active={!!scene.room.heatedFloor} onClick={() => setRoom((r) => ({ ...r, heatedFloor: !r.heatedFloor }))}>
             {scene.room.heatedFloor ? "✓ " : ""}Radiant floor heat
@@ -492,6 +563,13 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
             </Chip>
           ))}
         </div>
+        {scene.room.accentWall && (
+          <SurfaceProducts
+            products={products.filter((p) => p.surface_material === scene.room.accentWall!.material && (!p.archived || p.id === scene.room.accentWall!.productId))}
+            current={scene.room.accentWall.productId ?? null}
+            onPick={(p) => setRoom((r) => (r.accentWall ? { ...r, accentWall: { ...r.accentWall, productId: p?.id ?? null } } : r))}
+          />
+        )}
       </Section>
       <Section label="Wall paint" right={PAINTS.find((p) => p.c === scene.room.walls.color)?.l}>
         <div className="flex flex-wrap gap-2">
@@ -545,6 +623,11 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
           <p className="mt-2 font-mono text-[11px] text-white/45">
             range {usd(est.low)} – {usd(est.high)} · {est.rateBasis}
           </p>
+          {est.catalog.stale > 0 && (
+            <p className="mt-3 rounded-xl border border-amber-300/30 px-3 py-2 text-[12.5px] text-amber-100/90">
+              {est.catalog.stale} catalog price{est.catalog.stale === 1 ? " is" : "s are"} over 90 days old. Re-check with the supplier before quoting.
+            </p>
+          )}
         </div>
         <EstimateLines est={est} />
       </div>
@@ -907,6 +990,42 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
 
       {costOpen && estimateDrawer}
       {toast && toastEl}
+    </div>
+  );
+}
+
+function ProductOption({ active, title, sub, price, checked, archived, onClick }: { active: boolean; title: string; sub?: string; price?: string | null; checked?: string | null; archived?: boolean; onClick: () => void }) {
+  const stale = price && isStale(checked ?? null);
+  return (
+    <button onClick={onClick} aria-pressed={active} className={`flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${active ? "border-white bg-white/[0.06]" : "border-line hover:border-white/40"}`}>
+      <span className="min-w-0">
+        <span className="block truncate text-[13px]">{title}</span>
+        {sub && <span className="block truncate text-[11px] text-white/40">{sub}</span>}
+        {archived && <span className="block text-[11px] text-amber-200/80">Archived in the catalog</span>}
+      </span>
+      <span className="shrink-0 text-right">
+        {price ? (
+          <>
+            <span className="block text-[12.5px] tabular-nums">{price}</span>
+            <span className={`block font-mono text-[9.5px] ${stale ? "text-amber-200" : "text-white/35"}`}>{stale ? "re-check" : checkedLabel(checked ?? null)}</span>
+          </>
+        ) : price === null ? (
+          <span className="block text-[11px] text-white/35">no price</span>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+function SurfaceProducts({ products, current, onPick }: { products: StudioCatalogProduct[]; current: string | null; onPick: (p: StudioCatalogProduct | null) => void }) {
+  if (!products.length) return null;
+  return (
+    <div className="mt-3.5 space-y-1.5">
+      <p className="text-[12px] text-white/45">Product</p>
+      <ProductOption active={!current} title="Generic finish" sub="Planning allowance" onClick={() => onPick(null)} />
+      {products.map((p) => (
+        <ProductOption key={p.id} active={current === p.id} title={p.name} sub={[p.manufacturer, p.width_m ? `${Math.round((p.width_m / 0.0254) * 10) / 10}″ tile` : null].filter(Boolean).join(" · ")} price={priceLabel(p)} checked={p.price_checked_at} archived={p.archived} onClick={() => onPick(p)} />
+      ))}
     </div>
   );
 }

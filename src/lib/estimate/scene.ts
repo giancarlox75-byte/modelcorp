@@ -7,7 +7,8 @@
  * regional rate table replaces them. They are not quotes and not supplier
  * prices. Every result is marked preliminary.
  */
-import type { DesignScene, FinishKey, SceneObject, SurfaceMaterialKey } from "@/lib/design/types";
+import type { DesignScene, FinishKey, SceneObject, SurfaceMaterialKey, SurfaceSpec } from "@/lib/design/types";
+import { checkedLabel, isStale, type StudioProduct } from "@/lib/catalog/types";
 
 const M2_TO_SQFT = 10.7639;
 const M_TO_FT = 3.28084;
@@ -48,6 +49,8 @@ export interface SceneEstimate {
   byCategory: Record<Category, number>;
   /** Planning-allowance label; replaced by regional rates when configured. */
   rateBasis: string;
+  /** Lines priced from the catalog, and how many of those prices need re-checking. */
+  catalog: { priced: number; stale: number };
   status: "preliminary";
 }
 
@@ -143,6 +146,34 @@ function tileCount(sqft: number, tileM: number | undefined, material: SurfaceMat
 export interface SceneEstimateOptions {
   /** Display name of the wet-wall finish; "Zellige" switches to the zellige allowance. */
   wetWallName?: string;
+  /** Catalog products referenced by the scene (productId → product). */
+  products?: Record<string, StudioProduct>;
+  /** For price-age checks (defaults to now). */
+  now?: number;
+}
+
+const usd0 = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+
+/** A product price usable for this line, or null (missing, unpriced or wrong unit). */
+function catalogPrice(products: SceneEstimateOptions["products"], id: string | null | undefined, units: string[]) {
+  const p = id ? products?.[id] : undefined;
+  if (!p || p.price_cents == null || !p.price_unit || !units.includes(p.price_unit)) return { product: p ?? null, price: null };
+  if (p.price_unit === "box" && !(Number(p.coverage_sqft) > 0)) return { product: p, price: null };
+  return { product: p, price: p.price_cents / 100 };
+}
+
+const dated = (p: StudioProduct, now: number) => `catalog price, checked ${checkedLabel(p.price_checked_at)}${isStale(p.price_checked_at, now) ? " · re-check, over 90 days old" : ""}`;
+
+/** Surface material cost from a catalog product (sq ft or box price), else null. */
+function surfaceFromCatalog(spec: SurfaceSpec, sqft: number, opts: SceneEstimateOptions, now: number) {
+  const { product, price } = catalogPrice(opts.products, spec.productId, ["sqft", "box"]);
+  if (!product || price == null) return { product, line: null };
+  const need = sqft * 1.1;
+  if (product.price_unit === "box") {
+    const boxes = Math.ceil(need / Number(product.coverage_sqft));
+    return { product, line: { amount: boxes * price, basis: `${sq(sqft)} + 10% · ${boxes} boxes @ ${usd0(price)}/box · ${dated(product, now)}` } };
+  }
+  return { product, line: { amount: need * price, basis: `${sq(sqft)} + 10% @ ${usd0(price)}/sq ft · ${dated(product, now)}` } };
 }
 
 export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions = {}): SceneEstimate {
@@ -166,23 +197,37 @@ export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions
   const wallTileSize = accent.material === "subway_tile" ? 0.15 : accent.material === "natural_stone" ? 0.3 : undefined;
   const wallTile = tileCount(wetWallTileSqft, wallTileSize, accent.material);
 
+  const now = opts.now ?? Date.now();
+  const catalog = { priced: 0, stale: 0 };
+  const countCatalog = (p: StudioProduct) => {
+    catalog.priced++;
+    if (isStale(p.price_checked_at, now)) catalog.stale++;
+  };
   const lines: SceneLine[] = [];
+  const floorCat = surfaceFromCatalog(room.floor, floorSqft, opts, now);
   const floorRate = SURFACE_ALLOWANCE[room.floor.material] ?? 6;
+  if (floorCat.line && floorCat.product) countCatalog(floorCat.product);
   lines.push({
     id: "floor",
     category: "Surfaces",
-    label: `Floor finish · ${label(room.floor.material)}`,
-    basis: `${sq(floorSqft)}${floorTile.boxes ? ` · ${floorTile.tiles} tiles · ${floorTile.boxes} boxes` : ""} @ $${floorRate}/sq ft`,
-    amount: floorSqft * 1.1 * floorRate,
+    label: `Floor finish · ${floorCat.product?.name ?? label(room.floor.material)}`,
+    basis: floorCat.line
+      ? floorCat.line.basis
+      : `${sq(floorSqft)}${floorTile.boxes ? ` · ${floorTile.tiles} tiles · ${floorTile.boxes} boxes` : ""} @ $${floorRate}/sq ft${floorCat.product ? " · planning allowance (product has no usable price)" : ""}`,
+    amount: floorCat.line ? floorCat.line.amount : floorSqft * 1.1 * floorRate,
   });
   const zellige = opts.wetWallName?.toLowerCase().includes("zellige");
   const wallRate = zellige ? 28 : WALL_ALLOWANCE[accent.material] ?? SURFACE_ALLOWANCE[accent.material] ?? 8;
+  const wallCat = surfaceFromCatalog(accent, wetWallTileSqft, opts, now);
+  if (wallCat.line && wallCat.product) countCatalog(wallCat.product);
   lines.push({
     id: "wetwall",
     category: "Surfaces",
-    label: `Wet-wall cladding · ${opts.wetWallName ?? label(accent.material)}`,
-    basis: `${sq(wetWallTileSqft)}${wallTile.tiles ? ` · ${wallTile.tiles} tiles` : ""} @ $${wallRate}/sq ft`,
-    amount: wetWallTileSqft * 1.1 * wallRate,
+    label: `Wet-wall cladding · ${wallCat.product?.name ?? opts.wetWallName ?? label(accent.material)}`,
+    basis: wallCat.line
+      ? wallCat.line.basis
+      : `${sq(wetWallTileSqft)}${wallTile.tiles ? ` · ${wallTile.tiles} tiles` : ""} @ $${wallRate}/sq ft${wallCat.product ? " · planning allowance (product has no usable price)" : ""}`,
+    amount: wallCat.line ? wallCat.line.amount : wetWallTileSqft * 1.1 * wallRate,
   });
   lines.push({
     id: "paint",
@@ -218,13 +263,20 @@ export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions
     if (["vanity_floating", "vanity_double", "vanity_single", "tub_freestanding", "tub_builtin", "shower_walkin", "toilet"].includes(o.kind)) wet++;
     if (["pendant", "mirror", "towel_rack"].includes(o.kind)) lights++;
     const trim = Math.round(a.trim * FINISH_MULT[o.finish]);
-    lines.push({
-      id: `fx-${o.id}`,
-      category: "Fixtures",
-      label: a.label,
-      basis: trim ? `fixture $${a.amount.toLocaleString()} + ${finishName(o.finish)} trim $${trim.toLocaleString()}` : "allowance",
-      amount: a.amount + trim,
-    });
+    const { product, price } = catalogPrice(opts.products, o.productId, ["each"]);
+    const trimNote = trim ? ` + ${finishName(o.finish)} trim allowance $${trim.toLocaleString()}` : "";
+    if (product && price != null) {
+      countCatalog(product);
+      lines.push({ id: `fx-${o.id}`, category: "Fixtures", label: product.name, basis: `${usd0(price)} ${dated(product, now)}${trimNote}`, amount: price + trim });
+    } else {
+      lines.push({
+        id: `fx-${o.id}`,
+        category: "Fixtures",
+        label: product ? product.name : a.label,
+        basis: `${trim ? `fixture allowance $${a.amount.toLocaleString()}${trimNote}` : "allowance"}${product ? " · product has no price yet" : ""}`,
+        amount: a.amount + trim,
+      });
+    }
   }
 
   const showerSqft = shower ? shower.size[0] * shower.size[2] * M2_TO_SQFT : 0;
@@ -285,7 +337,10 @@ export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions
     low: Math.round((total * (1 - RATES.rangePct)) / 100) * 100,
     high: Math.round((total * (1 + RATES.rangePct)) / 100) * 100,
     byCategory,
-    rateBasis: "Planning allowances (not quotes). Replaced by regional rates or contractor pricing.",
+    rateBasis: catalog.priced
+      ? "Catalog prices (with the date checked) where a product is chosen; planning allowances elsewhere. Labor is a planning allowance until a contractor prices it."
+      : "Planning allowances (not quotes). Replaced by catalog products, regional rates or contractor pricing.",
+    catalog,
     status: "preliminary",
   };
 }
@@ -309,6 +364,12 @@ function label(m: SurfaceMaterialKey) {
 
 function finishName(f: FinishKey) {
   return { polished_chrome: "chrome", brushed_nickel: "nickel", matte_black: "black", oil_rubbed_bronze: "bronze", brushed_gold: "gold" }[f];
+}
+
+/** Every catalog product id a scene refers to (fixtures, floor, wet wall). */
+export function sceneProductIds(scene: DesignScene): string[] {
+  const ids = [...scene.objects.map((o) => o.productId), scene.room.floor.productId, scene.room.accentWall?.productId, scene.room.walls.productId];
+  return [...new Set(ids.filter((x): x is string => typeof x === "string" && x.length > 0))];
 }
 
 /** 3.2 → 10' 6" */

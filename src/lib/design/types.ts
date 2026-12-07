@@ -48,6 +48,8 @@ export interface SurfaceSpec {
   color: string;
   /** Tile size in meters (tile materials only). */
   tileSize?: number;
+  /** Optional link to a real catalog product (catalog_products.id). */
+  productId?: string | null;
 }
 
 export interface RoomSpec {

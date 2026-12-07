@@ -9,6 +9,7 @@ const Surface = z.object({
   material: z.enum(["paint", "ceramic_tile", "porcelain_tile", "subway_tile", "marble", "natural_stone", "luxury_vinyl", "hardwood", "wallpaper", "concrete"]),
   color: hex,
   tileSize: meters(0.05, 1.5).optional(),
+  productId: z.string().uuid().nullable().optional(),
 });
 
 const SceneObjectSchema = z.object({

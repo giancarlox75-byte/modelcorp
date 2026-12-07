@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { DesignSceneSchema } from "@/lib/design/schema";
-import { estimateFromScene } from "@/lib/estimate/scene";
+import { estimateFromScene, sceneProductIds } from "@/lib/estimate/scene";
+import { STUDIO_PRODUCT_COLUMNS, normalizeProduct, type StudioProduct } from "@/lib/catalog/types";
 import type { DesignScene } from "@/lib/design/types";
 
 export type SaveVersionResult = { ok: true; version: { id: string; name: string; created_at: string } } | { ok: false; error: string };
@@ -47,14 +48,32 @@ export async function saveEstimate(projectId: string, versionId: string): Promis
   const parsed = DesignSceneSchema.safeParse(version.scene);
   if (!parsed.success) return { ok: false, error: "The saved design is invalid." };
 
-  const est = estimateFromScene(parsed.data as DesignScene);
+  // Catalog prices come from the database at save time, never from the client.
+  const scene = parsed.data as DesignScene;
+  const ids = sceneProductIds(scene);
+  const products: Record<string, StudioProduct> = {};
+  if (ids.length) {
+    const { data: rows } = await supabase.from("catalog_products").select(STUDIO_PRODUCT_COLUMNS).in("id", ids);
+    for (const r of (rows ?? []) as StudioProduct[]) products[r.id] = normalizeProduct(r);
+  }
+  const est = estimateFromScene(scene, { products });
   const { data, error } = await supabase
     .from("estimates")
     .insert({
       project_id: projectId,
       version_id: versionId,
       tier: null,
-      line_items: { lines: est.lines, takeoff: est.takeoff, contingency: est.contingency, low: est.low, high: est.high, rateBasis: est.rateBasis },
+      line_items: {
+        lines: est.lines,
+        takeoff: est.takeoff,
+        contingency: est.contingency,
+        low: est.low,
+        high: est.high,
+        rateBasis: est.rateBasis,
+        catalog: est.catalog,
+        // Snapshot of the catalog prices used, so the estimate stays explainable if prices change later.
+        products: Object.values(products).map((p) => ({ id: p.id, name: p.name, price_cents: p.price_cents, price_unit: p.price_unit, price_checked_at: p.price_checked_at })),
+      },
       subtotal_cents: est.subtotal * 100,
       total_cents: est.total * 100,
       status: "preliminary",
