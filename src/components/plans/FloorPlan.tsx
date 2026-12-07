@@ -13,24 +13,24 @@ const fmt = (m: number, units: "imperial" | "metric") => {
   return `${Math.floor(totalIn / 12)}′ ${totalIn % 12}″`;
 };
 
-function symbol(o: SceneObject, s: number) {
+function symbol(o: SceneObject, s: number, sw = 1.2) {
   const [w, , d] = o.size;
   const W = w * s;
   const D = d * s;
   const stroke = "currentColor";
   switch (o.kind) {
     case "tub_freestanding":
-      return <ellipse cx={0} cy={0} rx={W / 2} ry={D / 2} fill="none" stroke={stroke} strokeWidth={1.2} />;
+      return <ellipse cx={0} cy={0} rx={W / 2} ry={D / 2} fill="none" stroke={stroke} strokeWidth={sw} />;
     case "toilet":
       return (
-        <g fill="none" stroke={stroke} strokeWidth={1.2}>
+        <g fill="none" stroke={stroke} strokeWidth={sw}>
           <rect x={-W / 2} y={-D / 2} width={W} height={D * 0.22} />
           <ellipse cx={0} cy={D * 0.12} rx={W / 2} ry={D * 0.36} />
         </g>
       );
     case "shower_walkin":
       return (
-        <g fill="none" stroke={stroke} strokeWidth={1.2}>
+        <g fill="none" stroke={stroke} strokeWidth={sw}>
           <rect x={-W / 2} y={-D / 2} width={W} height={D} />
           <line x1={-W / 2} y1={-D / 2} x2={W / 2} y2={D / 2} strokeDasharray="3 4" strokeWidth={0.6} />
           <line x1={W / 2} y1={-D / 2} x2={-W / 2} y2={D / 2} strokeDasharray="3 4" strokeWidth={0.6} />
@@ -41,7 +41,7 @@ function symbol(o: SceneObject, s: number) {
     case "plant":
       return <circle r={W / 2} fill="none" stroke={stroke} strokeWidth={0.8} />;
     default:
-      return <rect x={-W / 2} y={-D / 2} width={W} height={D} fill="none" stroke={stroke} strokeWidth={1.2} />;
+      return <rect x={-W / 2} y={-D / 2} width={W} height={D} fill="none" stroke={stroke} strokeWidth={sw} />;
   }
 }
 
@@ -50,11 +50,16 @@ export function FloorPlan({
   units = "imperial",
   className = "",
   showLabels = true,
+  selectedId,
+  onSelect,
 }: {
   scene: DesignScene;
   units?: "imperial" | "metric";
   className?: string;
   showLabels?: boolean;
+  /** Interactive use (studio): highlight and pick fixtures. */
+  selectedId?: string | null;
+  onSelect?: (id: string | null) => void;
 }) {
   const { width, depth } = scene.room;
   const s = 120; // px per meter
@@ -76,7 +81,7 @@ export function FloorPlan({
       </defs>
       {/* walls */}
       <rect x={pad - wall} y={pad - wall} width={W + wall * 2} height={D + wall * 2} fill="url(#hatch)" />
-      <rect x={pad} y={pad} width={W} height={D} fill="var(--plan-bg, #0a0a0a)" stroke="currentColor" strokeWidth={1.2} />
+      <rect x={pad} y={pad} width={W} height={D} fill="var(--plan-bg, #0a0a0a)" stroke="currentColor" strokeWidth={1.2} onClick={onSelect ? () => onSelect(null) : undefined} />
       {/* door swing on front wall */}
       <g transform={`translate(${ox + 0.1 * s}, ${pad + D})`} fill="none" stroke="currentColor" strokeWidth={0.8}>
         <rect x={0} y={-1} width={0.8 * s} height={wall + 2} fill="var(--plan-bg, #0a0a0a)" stroke="none" />
@@ -88,8 +93,23 @@ export function FloorPlan({
       {scene.objects
         .filter((o) => !["mirror", "pendant", "plant"].includes(o.kind))
         .map((o) => (
-          <g key={o.id} transform={`translate(${ox + o.position[0] * s}, ${oy + o.position[2] * s}) rotate(${(-o.rotationY * 180) / Math.PI})`}>
-            {symbol(o, s)}
+          <g
+            key={o.id}
+            transform={`translate(${ox + o.position[0] * s}, ${oy + o.position[2] * s}) rotate(${(-o.rotationY * 180) / Math.PI})`}
+            onClick={
+              onSelect
+                ? (e) => {
+                    e.stopPropagation();
+                    onSelect(o.id);
+                  }
+                : undefined
+            }
+            style={onSelect ? { cursor: "pointer" } : undefined}
+          >
+            {onSelect && (
+              <rect x={(-o.size[0] * s) / 2} y={(-o.size[2] * s) / 2} width={o.size[0] * s} height={o.size[2] * s} fill={selectedId === o.id ? "currentColor" : "transparent"} opacity={0.08} />
+            )}
+            {symbol(o, s, selectedId === o.id ? 2.6 : 1.2)}
             {showLabels && (
               <text y={4} textAnchor="middle" fontSize={9} fontFamily="var(--font-mono)" fill="currentColor" opacity={0.75} letterSpacing="0.08em">
                 {o.label.split(" ").slice(-1)[0].toUpperCase()}

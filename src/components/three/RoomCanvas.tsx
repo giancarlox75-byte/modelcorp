@@ -30,6 +30,28 @@ export interface RoomCanvasProps {
   onMove?: (id: string, x: number, z: number) => void;
   /** Fired once when a drag ends (for undo history). */
   onMoveEnd?: (id: string) => void;
+  /** Animate the camera to a preset; change `key` to trigger. */
+  view?: { key: number; position: [number, number, number]; target: [number, number, number] };
+}
+
+/** Eases the camera and orbit target to a requested preset. */
+function CameraRig({ view }: { view?: RoomCanvasProps["view"] }) {
+  const { camera, controls } = useThree();
+  const goal = useRef<{ p: THREE.Vector3; t: THREE.Vector3 } | null>(null);
+  useEffect(() => {
+    if (view) goal.current = { p: new THREE.Vector3(...view.position), t: new THREE.Vector3(...view.target) };
+  }, [view]);
+  useFrame((_, dt) => {
+    const g = goal.current;
+    const ctl = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
+    if (!g || !ctl) return;
+    const k = 1 - Math.pow(0.0015, dt);
+    camera.position.lerp(g.p, k);
+    ctl.target.lerp(g.t, k);
+    ctl.update();
+    if (camera.position.distanceTo(g.p) < 0.01 && ctl.target.distanceTo(g.t) < 0.01) goal.current = null;
+  });
+  return null;
 }
 
 function SelectionBox({ obj, color = "#ffffff", dashed = false }: { obj: SceneObject; color?: string; dashed?: boolean }) {
@@ -183,6 +205,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
         onPointerMissed={() => onSelect?.(null)}
       >
         <AdaptiveFov />
+        <CameraRig view={props.view} />
         <Suspense fallback={null}>
           <ambientLight intensity={clay ? 0.55 : 0.3} />
           <directionalLight
@@ -218,7 +241,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
           dampingFactor={0.08}
           minDistance={1.5}
           maxDistance={11}
-          minPolarAngle={0.15}
+          minPolarAngle={0.001}
           maxPolarAngle={Math.PI / 2.08}
           minAzimuthAngle={-Math.PI * 0.62}
           maxAzimuthAngle={Math.PI * 0.05}

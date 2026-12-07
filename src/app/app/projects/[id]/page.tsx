@@ -16,12 +16,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { data: project } = await supabase.from("projects").select("*").eq("id", id).single<ProjectRow>();
   if (!project) notFound();
 
-  const [{ data: photoRows }, { data: analysisRows }, { data: redesignRows }, { data: measurementRows }] = await Promise.all([
+  const [{ data: photoRows }, { data: analysisRows }, { data: redesignRows }, { data: measurementRows }, { data: versionRows }, { data: estimateRows }] = await Promise.all([
     supabase.from("photos").select("*").eq("project_id", id).order("created_at"),
     supabase.from("room_analyses").select("photo_id, status, result, error, created_at").eq("project_id", id).order("created_at", { ascending: false }),
     supabase.from("redesigns").select("*").eq("project_id", id).order("created_at", { ascending: false }),
     supabase.from("measurements").select("id, label, value_m, source, confidence").eq("project_id", id).order("created_at", { ascending: false }),
+    supabase.from("design_versions").select("id, name, created_at").eq("project_id", id).order("created_at", { ascending: false }),
+    supabase.from("estimates").select("total_cents, status, created_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
   ]);
+  const latestVersion = versionRows?.[0] ?? null;
+  const latestEstimate = estimateRows?.[0] ?? null;
 
   // Sign all media in one round trip
   const paths = [
@@ -87,11 +91,34 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <p className="text-[18px] tracking-tight">{budgetLabel(project.budget_min, project.budget_max)}</p>
           </div>
           <MeasurementsCard projectId={project.id} rows={(measurementRows ?? []) as MeasurementRow[]} />
-          <div className="rounded-[20px] border border-line p-6">
-            <p className="eyebrow mb-3">Next</p>
-            <p className="text-[14px] leading-relaxed text-white/50">
-              The 3D studio, project documents and contractor quotes unlock in the upcoming phases of the platform.
-            </p>
+          <div className="rounded-[20px] border border-line bg-ink-2 p-6">
+            <p className="eyebrow mb-3">3D design</p>
+            {latestVersion ? (
+              <>
+                <p className="text-[18px] tracking-tight">{latestVersion.name}</p>
+                <p className="mt-1 text-[13px] text-white/45">
+                  {versionRows!.length} version{versionRows!.length === 1 ? "" : "s"} saved
+                </p>
+              </>
+            ) : (
+              <p className="text-[14px] leading-relaxed text-white/50">
+                {project.room_type === "bathroom"
+                  ? "Lay out the room in 3D at its real dimensions. Quantities and a preliminary estimate update as you design."
+                  : "The 3D studio supports bathrooms today. Other rooms are next."}
+              </p>
+            )}
+            {latestEstimate && (
+              <div className="mt-5 border-t border-line pt-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/40">Preliminary estimate</p>
+                <p className="mt-1 text-[22px] tracking-tight tabular-nums">{(latestEstimate.total_cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}</p>
+                <p className="mt-1 text-[12px] text-white/40">Planning allowances. A contractor confirms the final price.</p>
+              </div>
+            )}
+            {project.room_type === "bathroom" && (
+              <Link href={`/app/projects/${project.id}/studio`} className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-white text-[13.5px] font-medium text-black">
+                {latestVersion ? "Open 3D studio" : "Start 3D design"} →
+              </Link>
+            )}
           </div>
         </aside>
       </div>

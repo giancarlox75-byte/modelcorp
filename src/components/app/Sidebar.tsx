@@ -53,8 +53,7 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
           { href: "#", l: "Messages", icon: ICONS.messages, soon: true },
         ]
       : [
-          { href: "#", l: "3D studio", icon: ICONS.studio, soon: true },
-          { href: "#", l: "Estimates", icon: ICONS.estimate, soon: true },
+          { href: "#", l: "Documents", icon: ICONS.estimate, soon: true },
           { href: "#", l: "Find a pro", icon: ICONS.pros, soon: true },
         ];
   return { main, later };

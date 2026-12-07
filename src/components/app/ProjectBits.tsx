@@ -124,7 +124,7 @@ export function FocusProject({ p, now }: { p: ProjectSummary; now: number }) {
                 <p className="mt-1.5 text-[16px] tracking-tight">{ns.title}</p>
                 <p className="mt-1 text-[13px] leading-relaxed text-white/45">{ns.detail}</p>
               </div>
-              <Link href={`/app/projects/${p.id}`} className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-white px-5 text-[13.5px] font-medium text-black">
+              <Link href={ns.href} className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-white px-5 text-[13.5px] font-medium text-black">
                 {ns.cta} →
               </Link>
             </div>

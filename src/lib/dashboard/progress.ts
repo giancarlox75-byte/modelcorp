@@ -61,8 +61,20 @@ export function readiness(p: ProjectSummary): ReadinessStep[] {
       done: p.redesignCount > 0,
       detail: p.redesignCount ? `${p.redesignCount} generated` : "None yet",
     },
-    { key: "design", label: "3D design saved", done: p.versionCount > 0, detail: p.versionCount ? `${p.versionCount} version${p.versionCount === 1 ? "" : "s"}` : "Studio opens in the next release", upcoming: p.versionCount === 0 },
-    { key: "estimate", label: "Preliminary estimate", done: Boolean(p.estimate), detail: p.estimate ? p.estimate.status.replace(/_/g, " ") : "Follows the 3D design", upcoming: !p.estimate },
+    {
+      key: "design",
+      label: "3D design saved",
+      done: p.versionCount > 0,
+      detail: p.versionCount ? `${p.versionCount} version${p.versionCount === 1 ? "" : "s"}` : p.room_type === "bathroom" ? "Not started" : "Bathrooms only for now",
+      upcoming: p.room_type !== "bathroom" && p.versionCount === 0,
+    },
+    {
+      key: "estimate",
+      label: "Preliminary estimate",
+      done: Boolean(p.estimate),
+      detail: p.estimate ? `${(p.estimate.total_cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })} · ${p.estimate.status.replace(/_/g, " ")}` : "Saved from the 3D studio",
+      upcoming: p.room_type !== "bathroom" && !p.estimate,
+    },
   ];
 }
 
@@ -75,18 +87,25 @@ export interface NextStep {
   title: string;
   detail: string;
   cta: string;
+  href: string;
 }
 
 /** The single most useful thing to do next on a project. */
 export function nextStep(p: ProjectSummary): NextStep {
   if (p.photoCount === 0)
-    return { title: "Add photos of the room", detail: "Shoot 3–6 photos from the corners and doorway in good light. These drive the analysis and every redesign.", cta: "Add photos" };
-  if (p.analysis === "failed") return { title: "Re-run the room analysis", detail: "The last analysis didn't finish. Try again, or use a brighter photo.", cta: "Open analysis" };
-  if (p.analysis === "none") return { title: "Run the AI room analysis", detail: "Identifies fixtures, materials, condition and approximate dimensions from your photo.", cta: "Analyze room" };
-  if (p.analysis === "queued" || p.analysis === "running") return { title: "Analysis in progress", detail: "Results appear on the project page as soon as they're ready.", cta: "View project" };
+    return { title: "Add photos of the room", detail: "Shoot 3–6 photos from the corners and doorway in good light. These drive the analysis and every redesign.", cta: "Add photos", href: `/app/projects/${p.id}` };
+  if (p.analysis === "failed") return { title: "Re-run the room analysis", detail: "The last analysis didn't finish. Try again, or use a brighter photo.", cta: "Open analysis", href: `/app/projects/${p.id}` };
+  if (p.analysis === "none") return { title: "Run the AI room analysis", detail: "Identifies fixtures, materials, condition and approximate dimensions from your photo.", cta: "Analyze room", href: `/app/projects/${p.id}` };
+  if (p.analysis === "queued" || p.analysis === "running") return { title: "Analysis in progress", detail: "Results appear on the project page as soon as they're ready.", cta: "View project", href: `/app/projects/${p.id}` };
   const confirmed = confirmedMeasurements(p);
   if (confirmed < 3)
-    return { title: "Confirm your measurements", detail: `${confirmed} of 3 room dimensions are confirmed. AI estimates are a starting point, and plans and estimates need real numbers.`, cta: "Enter measurements" };
-  if (p.redesignCount === 0) return { title: "Try your first AI redesign", detail: "Describe the look you want, or paint over one area to change just that part.", cta: "Start redesigning" };
-  return { title: "Refine your direction", detail: "Compare redesigns side by side and keep iterating. Your favorites carry into the 3D studio when it opens.", cta: "Open project" };
+    return { title: "Confirm your measurements", detail: `${confirmed} of 3 room dimensions are confirmed. AI estimates are a starting point, and plans and estimates need real numbers.`, cta: "Enter measurements", href: `/app/projects/${p.id}` };
+  if (p.redesignCount === 0) return { title: "Try your first AI redesign", detail: "Describe the look you want, or paint over one area to change just that part.", cta: "Start redesigning", href: `/app/projects/${p.id}` };
+  const studio = `/app/projects/${p.id}/studio`;
+  if (p.room_type === "bathroom" && p.versionCount === 0)
+    return { title: "Build it in 3D", detail: "Lay out fixtures at your room's real dimensions. Quantities and a preliminary estimate update as you go.", cta: "Open 3D studio", href: studio };
+  if (p.room_type === "bathroom" && !p.estimate)
+    return { title: "Save a preliminary estimate", detail: "Price your saved design from its quantities. It stays preliminary until a contractor verifies it.", cta: "Open 3D studio", href: studio };
+  if (p.room_type === "bathroom") return { title: "Compare design options", detail: "Save alternate layouts as versions and compare their estimates side by side.", cta: "Open 3D studio", href: studio };
+  return { title: "Refine your direction", detail: "Compare redesigns side by side and keep iterating.", cta: "Open project", href: `/app/projects/${p.id}` };
 }
