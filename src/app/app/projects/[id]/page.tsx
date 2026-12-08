@@ -7,6 +7,7 @@ import { loadWorkspace } from "@/lib/projects/workspace";
 import { briefIsEmpty, briefSummary, conceptPrompts, readBrief } from "@/lib/consult/brief";
 import { MeasurementsCard } from "@/components/project/MeasurementsCard";
 import { ProjectDetailsForm } from "@/components/project/ProjectDetailsForm";
+import { ProjectBrief } from "@/components/project/ProjectBrief";
 import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type ProjectRow } from "@/lib/projects/types";
 import { PROPOSAL_STATUS, usd } from "@/lib/proposals/types";
 import { threadHref } from "@/lib/messages";
@@ -92,6 +93,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <div className="rounded-[20px] border border-line p-6">
               <p className="eyebrow mb-4">Project details</p>
               <ProjectDetailsForm p={pd} team={team} managerName={team.find((t) => t.id === pd.manager_id)?.full_name ?? null} progress={progress} />
+            </div>
+          )}
+          {staff && (
+            <div className="rounded-[20px] border border-line p-6">
+              <p className="eyebrow mb-4">AI project brief</p>
+              <ProjectBrief projectId={project.id} />
             </div>
           )}
           {finance && (
