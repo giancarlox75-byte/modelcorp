@@ -57,9 +57,6 @@ export function NewProjectForm() {
                 </button>
               ))}
             </div>
-            {room !== "bathroom" && (
-              <p className="mt-3 text-[12px] text-white/40">Photo analysis and redesign work for every room type. The 3D studio launches with bathrooms first.</p>
-            )}
           </div>
         </div>
       </section>

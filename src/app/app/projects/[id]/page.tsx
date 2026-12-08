@@ -99,9 +99,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </>
             ) : (
               <p className="text-[14px] leading-relaxed text-white/50">
-                {project.room_type === "bathroom"
-                  ? "Lay out the room in 3D at its real dimensions. Quantities and a preliminary estimate update as you design."
-                  : "The 3D studio supports bathrooms today. Other rooms are next."}
+                Lay out the room in 3D at its real dimensions. Quantities and a preliminary estimate update as you design.
               </p>
             )}
             {latestEstimate && (
@@ -111,11 +109,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <p className="mt-1 text-[12px] text-white/40">Planning allowances. A contractor confirms the final price.</p>
               </div>
             )}
-            {project.room_type === "bathroom" && (
-              <Link href={`/app/projects/${project.id}/studio`} className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-white text-[13.5px] font-medium text-black">
-                {latestVersion ? "Open 3D studio" : "Start 3D design"} →
-              </Link>
-            )}
+            <Link href={`/app/projects/${project.id}/studio`} className="mt-6 inline-flex h-11 w-full items-center justify-center rounded-full bg-white text-[13.5px] font-medium text-black">
+              {latestVersion ? "Open 3D studio" : "Start 3D design"} →
+            </Link>
           </div>
         </aside>
       </div>

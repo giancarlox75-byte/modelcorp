@@ -31,7 +31,7 @@ export type PriceSource = (typeof PRICE_SOURCES)[number];
 export const SOURCE_LABEL: Record<PriceSource, string> = { website: "Supplier website", quote: "Supplier quote", price_list: "Price list", invoice: "Invoice", other: "Other" };
 
 /** 3D studio fixtures a product can stand in for. */
-export const STUDIO_KINDS: { k: Exclude<ObjectKind, "plant">; l: string }[] = [
+export const STUDIO_KINDS: { k: ObjectKind; l: string }[] = [
   { k: "vanity_floating", l: "Floating vanity" },
   { k: "vanity_single", l: "Vanity (single)" },
   { k: "vanity_double", l: "Vanity (double)" },
@@ -43,6 +43,22 @@ export const STUDIO_KINDS: { k: Exclude<ObjectKind, "plant">; l: string }[] = [
   { k: "pendant", l: "Pendant light" },
   { k: "towel_rack", l: "Towel warmer / rack" },
   { k: "shelf", l: "Shelf" },
+  { k: "cabinet_base", l: "Base cabinet" },
+  { k: "cabinet_sink", l: "Sink base cabinet" },
+  { k: "cabinet_wall", l: "Wall cabinet" },
+  { k: "cabinet_tall", l: "Tall / pantry cabinet" },
+  { k: "island", l: "Island" },
+  { k: "range", l: "Range" },
+  { k: "cooktop_wall_oven", l: "Wall oven" },
+  { k: "fridge", l: "Refrigerator" },
+  { k: "dishwasher", l: "Dishwasher" },
+  { k: "range_hood", l: "Range hood" },
+  { k: "builtin_shelves", l: "Built-in bookcase" },
+  { k: "media_wall", l: "Media wall" },
+  { k: "fireplace", l: "Fireplace" },
+  { k: "closet_system", l: "Closet system" },
+  { k: "wet_bar", l: "Wet bar" },
+  { k: "recessed_light", l: "Recessed light" },
 ];
 
 /** 3D studio surfaces a product can stand in for (floor and wet wall). */

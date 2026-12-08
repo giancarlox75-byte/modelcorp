@@ -14,7 +14,10 @@ const Surface = z.object({
 
 const SceneObjectSchema = z.object({
   id: z.string().min(1).max(64),
-  kind: z.enum(["vanity_single", "vanity_double", "vanity_floating", "tub_freestanding", "tub_builtin", "shower_walkin", "toilet", "mirror", "pendant", "towel_rack", "shelf", "plant"]),
+  kind: z.enum(["vanity_single", "vanity_double", "vanity_floating", "tub_freestanding", "tub_builtin", "shower_walkin", "toilet", "mirror", "pendant", "towel_rack", "shelf", "plant",
+    "cabinet_base", "cabinet_sink", "cabinet_wall", "cabinet_tall", "island", "range", "cooktop_wall_oven", "fridge", "dishwasher", "range_hood",
+    "builtin_shelves", "media_wall", "fireplace", "closet_system", "wet_bar", "recessed_light",
+    "sofa", "armchair", "coffee_table", "dining_table", "bed", "nightstand", "dresser", "desk", "tv", "rug"]),
   label: z.string().trim().min(1).max(120),
   position: z.tuple([meters(-10, 10), meters(0, 4), meters(-10, 10)]),
   rotationY: z.number().finite().min(-50).max(50),

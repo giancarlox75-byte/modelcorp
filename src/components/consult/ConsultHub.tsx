@@ -42,10 +42,10 @@ export const touchInput = "w-full rounded-2xl border border-line-strong bg-trans
 
 export const ROOMS = [
   { k: "bathroom", l: "Bathroom", ready: true },
-  { k: "kitchen", l: "Kitchen", ready: false },
-  { k: "basement", l: "Basement", ready: false },
-  { k: "bedroom", l: "Bedroom", ready: false },
-  { k: "living_room", l: "Living room", ready: false },
+  { k: "kitchen", l: "Kitchen", ready: true },
+  { k: "basement", l: "Basement", ready: true },
+  { k: "bedroom", l: "Bedroom", ready: true },
+  { k: "living_room", l: "Living room", ready: true },
 ] as const;
 
 export function TF({ label, error, children, className = "" }: { label: string; error?: string; children: ReactNode; className?: string }) {
@@ -288,7 +288,6 @@ function StartPanel({ leads, action, onCancel }: { leads: HubLead[]; action: Hub
           {ROOMS.map((r) => (
             <button key={r.k} type="button" onClick={() => setRoom(r.k)} className={`flex h-16 flex-col items-center justify-center rounded-2xl border text-[15px] ${room === r.k ? "border-white bg-white text-black" : "border-line-strong text-white/75"}`}>
               {r.l}
-              {!r.ready && <span className={`text-[10.5px] ${room === r.k ? "text-black/50" : "text-white/35"}`}>photos &amp; AI only</span>}
             </button>
           ))}
         </div>

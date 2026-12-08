@@ -36,6 +36,13 @@ export function RoomShell({ room, clay = false }: { room: RoomSpec; clay?: boole
   const wallMat = useSurfaceMaterial(room.walls, W, H, clay);
   const accent = room.accentWall ?? room.walls;
   const accentMat = useSurfaceMaterial(accent, D, H, clay);
+  // Bathrooms: the right wall is the tiled wet wall. Kitchens: a backsplash band
+  // on the back wall. Other rooms: the back wall is the accent wall.
+  const bath = room.type === "bathroom";
+  const kitchen = room.type === "kitchen";
+  const backAccentMat = useSurfaceMaterial(accent, W, H, clay);
+  const splashMat = useSurfaceMaterial(accent, W, 0.46, clay);
+  const rightWallMat = useSurfaceMaterial(room.walls, D, H, clay);
   const t = 0.1;
   const structure = clay ? "#cfcfcd" : "#1f1f1f";
   const trim = clay ? "#dededc" : "#f4f3f0";
@@ -59,9 +66,14 @@ export function RoomShell({ room, clay = false }: { room: RoomSpec; clay?: boole
         <boxGeometry args={[W + t * 2, H, t]} />
         <meshStandardMaterial color={structure} />
       </mesh>
-      <mesh position={[0, H / 2, -D / 2]} receiveShadow material={wallMat}>
+      <mesh position={[0, H / 2, -D / 2]} receiveShadow material={bath || kitchen ? wallMat : backAccentMat}>
         <planeGeometry args={[W, H]} />
       </mesh>
+      {kitchen && (
+        <mesh position={[0, 0.91 + 0.23, -D / 2 + 0.002]} receiveShadow material={splashMat}>
+          <planeGeometry args={[W, 0.46]} />
+        </mesh>
+      )}
       {/* baseboard */}
       <mesh position={[0, 0.045, -D / 2 + 0.008]} castShadow receiveShadow>
         <boxGeometry args={[W, 0.09, 0.016]} />
@@ -78,7 +90,7 @@ export function RoomShell({ room, clay = false }: { room: RoomSpec; clay?: boole
         <boxGeometry args={[t, H, D + t * 2]} />
         <meshStandardMaterial color={structure} />
       </mesh>
-      <mesh position={[W / 2, H / 2, 0]} rotation-y={-Math.PI / 2} receiveShadow material={accentMat}>
+      <mesh position={[W / 2, H / 2, 0]} rotation-y={-Math.PI / 2} receiveShadow material={bath ? accentMat : rightWallMat}>
         <planeGeometry args={[D, H]} />
       </mesh>
       <mesh position={[W / 2 + t / 2, H + 0.01, 0]}>

@@ -432,14 +432,6 @@ function WishesStep({ brief, edit, budget, setBudget, state }: { brief: Brief; e
 
 function DesignStep({ projectId, appointmentId, roomType, design, measured }: { projectId: string; appointmentId: string; roomType: string; design: FlowProps["design"]; measured: boolean }) {
   const href = `/app/projects/${projectId}/studio?return=${encodeURIComponent(`/app/consult/${appointmentId}?step=design`)}`;
-  if (roomType !== "bathroom") {
-    return (
-      <div>
-        <StepHead n={6} title="3D design" />
-        <Notice>The 3D studio supports bathrooms today. {ROOM_LABEL[roomType]} layouts are next. Photos, the brief and AI concepts are all saved for this project.</Notice>
-      </div>
-    );
-  }
   return (
     <div>
       <StepHead n={6} title="Design it in 3D" sub="Lay out the room together, swap fixtures and finishes, and save the options they like. Use Present for a clean full-screen view to turn the iPad toward them." />

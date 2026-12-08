@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0006)
+## Data model (supabase/migrations/0001–0007)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -100,3 +100,10 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 - `/book` posts to a server action that calls `submit_lead(jsonb)`, a security-definer function granted to `anon`. It validates input, requires contact consent, folds repeats from the same phone/email within 24h into one lead, caps website volume at 200/hour, and matches a service area by ZIP prefix. Visitors cannot read leads. A honeypot field and a minimum fill time drop bots.
 - Ad attribution: `Attribution` stores first-touch UTM tags, gclid/fbclid, landing page and referrer in localStorage (a new paid click replaces it). They're submitted with the form and stored on the lead. A successful booking pushes `consultation_requested` to the GTM dataLayer when `NEXT_PUBLIC_GTM_ID` is set.
 - Staff work leads at `/app/leads`: status, owner, notes, channel attribution, schedule a visit or start a consultation from the lead.
+
+## 3D studio: every room type (0007)
+
+- Kitchens, living rooms, bedrooms and basements use the same `DesignScene` model as bathrooms. New object kinds: cabinets (base, sink, wall, tall), island, range, wall oven, fridge, dishwasher, hood, built-ins (bookcase, media wall, fireplace, closet system, wet bar), recessed lights, and staging furniture.
+- Starter layouts per room (`starterScene` in `src/lib/design/presets.ts`) are fitted to the measured room by `sceneForRoom(w, d, h, type)`; items that can't fit are dropped. The library is per room (`fixturesFor`).
+- Models live in `src/components/three/RoomFixtures.tsx`. Countertop and door style are object props applied room-wide from the inspector.
+- Estimates for non-bathrooms (`estimateRoom` in `src/lib/estimate/scene.ts`): cabinets by linear foot, countertops by square foot, backsplash from the counter run, appliance allowances, built-ins, basement framing/insulation/drywall, plumbing and electrical by room. Furniture (`DECOR_KINDS`) is staging and never priced. Catalog products can link to the new kinds, priced each or per linear foot.

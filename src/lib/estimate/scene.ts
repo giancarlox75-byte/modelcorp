@@ -7,7 +7,7 @@
  * regional rate table replaces them. They are not quotes and not supplier
  * prices. Every result is marked preliminary.
  */
-import type { DesignScene, FinishKey, SceneObject, SurfaceMaterialKey, SurfaceSpec } from "@/lib/design/types";
+import { DECOR_KINDS, type DesignScene, type FinishKey, type SceneObject, type SurfaceMaterialKey, type SurfaceSpec } from "@/lib/design/types";
 import { checkedLabel, isStale, type StudioProduct } from "@/lib/catalog/types";
 
 const M2_TO_SQFT = 10.7639;
@@ -36,6 +36,10 @@ export interface Takeoff {
   wallBoxes: number | null;
   baseboardLf: number;
   fixtures: number;
+  /** Linear feet of cabinetry (kitchens, built-ins). */
+  cabinetLf?: number;
+  /** Countertop area. */
+  counterSqft?: number;
 }
 
 export interface SceneEstimate {
@@ -177,6 +181,7 @@ function surfaceFromCatalog(spec: SurfaceSpec, sqft: number, opts: SceneEstimate
 }
 
 export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions = {}): SceneEstimate {
+  if (scene.room.type !== "bathroom") return estimateRoom(scene, opts);
   const { room, objects } = scene;
   const floorSqft = room.width * room.depth * M2_TO_SQFT;
   const perimeterFt = 2 * (room.width + room.depth) * M_TO_FT;
@@ -376,4 +381,248 @@ export function sceneProductIds(scene: DesignScene): string[] {
 export function ftIn(m: number) {
   const totalIn = Math.round(m * 39.3701);
   return `${Math.floor(totalIn / 12)}′ ${totalIn % 12}″`;
+}
+
+
+/* ───────────────── Kitchens, living spaces, bedrooms, basements ───────────────── */
+
+/** Countertop allowance per sq ft, fabricated and installed. */
+export const COUNTER_ALLOWANCE: Record<string, number> = { quartz: 75, granite: 65, marble: 110, soapstone: 90, butcher_block: 55, laminate: 30 };
+const COUNTER_NAME: Record<string, string> = { quartz: "Quartz", granite: "Granite", marble: "Marble", soapstone: "Soapstone", butcher_block: "Butcher block", laminate: "Laminate" };
+
+const ROOM_RATES = {
+  baseCabLf: 350,
+  wallCabLf: 250,
+  tallCabLf: 600,
+  islandLf: 420,
+  cabinetInstallLf: 80,
+  builtinShelvesLf: 450,
+  mediaWallLf: 500,
+  closetLf: 300,
+  wetBarLf: 700,
+  fireplace: 3800,
+  sink: 900,
+  apronSink: 1400,
+  pendant: 300,
+  recessed: 60,
+  floorLabor: { porcelain_tile: 14, ceramic_tile: 12, marble: 16, natural_stone: 16, hardwood: 6, luxury_vinyl: 3.5, concrete: 8 } as Partial<Record<SurfaceMaterialKey, number>>,
+  backsplashLaborSqft: 18,
+  framingInsulDrywallSqft: 9,
+  ceilingDrywallSqft: 4,
+};
+
+function applianceAllowance(o: SceneObject): { label: string; amount: number } | null {
+  const w = o.size[0];
+  switch (o.kind) {
+    case "range":
+      return w > 1.0 ? { label: "Pro range, 48″", amount: 7500 } : w > 0.85 ? { label: "Range, 36″", amount: 3500 } : { label: "Range, 30″", amount: 1800 };
+    case "cooktop_wall_oven":
+      return { label: "Double wall oven", amount: 4200 };
+    case "fridge":
+      return o.props?.panel ? { label: "Panel-ready built-in refrigerator", amount: 7000 } : { label: "Refrigerator", amount: 2400 };
+    case "dishwasher":
+      return { label: "Dishwasher", amount: 900 };
+    case "range_hood":
+      return { label: w > 0.85 ? "Range hood, 36″" : "Range hood, 30″", amount: w > 0.85 ? 1100 : 800 };
+    default:
+      return null;
+  }
+}
+
+function estimateRoom(scene: DesignScene, opts: SceneEstimateOptions): SceneEstimate {
+  const { room, objects } = scene;
+  const R = ROOM_RATES;
+  const kitchen = room.type === "kitchen";
+  const basement = room.type === "basement";
+  const now = opts.now ?? Date.now();
+  const catalog = { priced: 0, stale: 0 };
+  const countCatalog = (p: StudioProduct) => {
+    catalog.priced++;
+    if (isStale(p.price_checked_at, now)) catalog.stale++;
+  };
+  const ft = (m: number) => m * M_TO_FT;
+  const floorSqft = room.width * room.depth * M2_TO_SQFT;
+  const perimeterFt = 2 * (room.width + room.depth) * M_TO_FT;
+  const ceilingFt = room.height * M_TO_FT;
+  const totalWallSqft = 2 * (room.width + room.depth) * room.height * M2_TO_SQFT;
+  const openingsSqft = (0.9 * 2.03 + 0.7 * 0.85) * M2_TO_SQFT;
+
+  // Counter run: base cabinets, sinks and dishwashers (and wet bars); islands counted separately.
+  const runs = objects.filter((o) => ["cabinet_base", "cabinet_sink", "dishwasher"].includes(o.kind));
+  const islands = objects.filter((o) => o.kind === "island");
+  const bars = objects.filter((o) => o.kind === "wet_bar");
+  const counterM2 = [...runs, ...bars].reduce((a, o) => a + o.size[0] * (o.size[2] + 0.025), 0) + islands.reduce((a, o) => a + (o.size[0] + 0.05) * (o.size[2] + 0.03), 0);
+  const counterSqft = counterM2 * M2_TO_SQFT;
+  const counterKey = String(objects.find((o) => ["cabinet_base", "cabinet_sink", "island", "wet_bar"].includes(o.kind))?.props?.counter ?? "quartz");
+
+  // Accent surface: kitchen backsplash behind the counter run; elsewhere one full wall, if it isn't plain paint.
+  const accent = room.accentWall ?? room.walls;
+  const runLen = [...runs, ...objects.filter((o) => o.kind === "range")].reduce((a, o) => a + o.size[0], 0);
+  const accentSqft = kitchen ? runLen * 0.46 * M2_TO_SQFT : accent.material === "paint" ? 0 : room.width * room.height * M2_TO_SQFT;
+  const builtinWallM2 = objects.filter((o) => ["builtin_shelves", "media_wall", "closet_system", "wet_bar", "cabinet_tall", "cooktop_wall_oven", "fridge"].includes(o.kind)).reduce((a, o) => a + o.size[0] * Math.min(o.size[1], room.height), 0);
+  const paintSqft = Math.max(0, totalWallSqft - accentSqft - openingsSqft - builtinWallM2 * M2_TO_SQFT - (kitchen ? runLen * room.height * 0.35 * M2_TO_SQFT : 0)) + floorSqft;
+  const baseboardLf = Math.max(0, perimeterFt - 3 - ft(runLen) - objects.filter((o) => ["builtin_shelves", "media_wall", "closet_system", "wet_bar"].includes(o.kind)).reduce((a, o) => a + ft(o.size[0]), 0));
+  const floorTile = tileCount(floorSqft, room.floor.tileSize ?? 0.6, room.floor.material);
+
+  const lines: SceneLine[] = [];
+  // Floor
+  const floorCat = surfaceFromCatalog(room.floor, floorSqft, opts, now);
+  const floorRate = SURFACE_ALLOWANCE[room.floor.material] ?? 6;
+  if (floorCat.line && floorCat.product) countCatalog(floorCat.product);
+  lines.push({
+    id: "floor",
+    category: "Surfaces",
+    label: `Flooring · ${floorCat.product?.name ?? label(room.floor.material)}`,
+    basis: floorCat.line ? floorCat.line.basis : `${sq(floorSqft)}${floorTile.boxes ? ` · ${floorTile.boxes} boxes` : ""} + 10% @ $${floorRate}/sq ft`,
+    amount: floorCat.line ? floorCat.line.amount : floorSqft * 1.1 * floorRate,
+  });
+  if (accentSqft > 0) {
+    const cat = surfaceFromCatalog(accent, accentSqft, opts, now);
+    if (cat.line && cat.product) countCatalog(cat.product);
+    const rate = SURFACE_ALLOWANCE[accent.material] ?? 8;
+    lines.push({
+      id: "accent",
+      category: "Surfaces",
+      label: `${kitchen ? "Backsplash" : "Accent wall"} · ${cat.product?.name ?? opts.wetWallName ?? label(accent.material)}`,
+      basis: cat.line ? cat.line.basis : `${sq(accentSqft)} + 10% @ $${rate}/sq ft`,
+      amount: cat.line ? cat.line.amount : accentSqft * 1.1 * rate,
+    });
+  }
+  if (counterSqft > 0) {
+    const rate = COUNTER_ALLOWANCE[counterKey] ?? 75;
+    lines.push({ id: "counter", category: "Surfaces", label: `Countertops · ${COUNTER_NAME[counterKey] ?? counterKey}`, basis: `${sq(counterSqft)} @ $${rate}/sq ft, fabricated and installed`, amount: counterSqft * rate });
+  }
+  lines.push({ id: "paint", category: "Surfaces", label: "Paint · walls and ceiling", basis: `${sq(paintSqft)} @ $${RATES.paintLaborSqft}/sq ft`, amount: paintSqft * RATES.paintLaborSqft });
+  if (room.heatedFloor) lines.push({ id: "heat", category: "Surfaces", label: "Radiant floor heat + thermostat", basis: `${sq(floorSqft)} @ $${RATES.heatedFloorSqft}/sq ft`, amount: floorSqft * RATES.heatedFloorSqft });
+  if (baseboardLf > 0) lines.push({ id: "base", category: "Surfaces", label: "Baseboard and trim", basis: `${Math.round(baseboardLf)} lf @ $${RATES.baseboardLf}/lf`, amount: baseboardLf * RATES.baseboardLf });
+
+  // Cabinets, built-ins, appliances and lighting
+  let cabinetLf = 0;
+  let wet = 0;
+  let lights = 0;
+  let fixtures = 0;
+  const lf = (o: SceneObject) => ft(o.size[0]);
+  for (const o of objects) {
+    if (DECOR_KINDS.includes(o.kind)) continue;
+    let a: { label: string; amount: number; basis: string } | null = null;
+    switch (o.kind) {
+      case "cabinet_base":
+      case "cabinet_sink":
+        cabinetLf += lf(o);
+        a = { label: o.kind === "cabinet_sink" ? "Sink base cabinet" : "Base cabinet", amount: lf(o) * R.baseCabLf, basis: `${lf(o).toFixed(1)} lf @ $${R.baseCabLf}/lf` };
+        break;
+      case "cabinet_wall":
+        cabinetLf += lf(o);
+        a = { label: o.props?.open ? "Open shelving" : o.props?.glass ? "Glass-front wall cabinet" : "Wall cabinet", amount: lf(o) * (o.props?.open ? 120 : R.wallCabLf), basis: `${lf(o).toFixed(1)} lf @ $${o.props?.open ? 120 : R.wallCabLf}/lf` };
+        break;
+      case "cabinet_tall":
+        cabinetLf += lf(o);
+        a = { label: "Tall pantry cabinet", amount: lf(o) * R.tallCabLf, basis: `${lf(o).toFixed(1)} lf @ $${R.tallCabLf}/lf` };
+        break;
+      case "island":
+        cabinetLf += lf(o);
+        a = { label: o.props?.seating === false ? "Island cabinetry" : "Island cabinetry with seating overhang", amount: lf(o) * R.islandLf, basis: `${lf(o).toFixed(1)} lf @ $${R.islandLf}/lf` };
+        break;
+      case "builtin_shelves":
+        cabinetLf += lf(o);
+        a = { label: "Built-in bookcase", amount: lf(o) * R.builtinShelvesLf, basis: `${lf(o).toFixed(1)} lf @ $${R.builtinShelvesLf}/lf` };
+        break;
+      case "media_wall":
+        cabinetLf += lf(o);
+        a = { label: "Built-in media wall", amount: lf(o) * R.mediaWallLf, basis: `${lf(o).toFixed(1)} lf @ $${R.mediaWallLf}/lf (TV not included)` };
+        break;
+      case "closet_system":
+        a = { label: "Closet system", amount: lf(o) * R.closetLf, basis: `${lf(o).toFixed(1)} lf @ $${R.closetLf}/lf` };
+        break;
+      case "wet_bar":
+        cabinetLf += lf(o);
+        wet++;
+        a = { label: "Wet bar cabinetry, sink and faucet", amount: lf(o) * R.wetBarLf + R.sink, basis: `${lf(o).toFixed(1)} lf @ $${R.wetBarLf}/lf + sink allowance $${R.sink}` };
+        break;
+      case "fireplace":
+        a = { label: "Electric fireplace and surround", amount: R.fireplace, basis: "allowance" };
+        break;
+      case "pendant":
+        lights++;
+        a = { label: "Pendant light", amount: R.pendant, basis: "allowance" };
+        break;
+      case "recessed_light":
+        lights++;
+        a = { label: "Recessed light", amount: R.recessed, basis: "allowance" };
+        break;
+      default: {
+        const ap = applianceAllowance(o);
+        if (ap) a = { ...ap, basis: "appliance allowance (or the models you choose)" };
+      }
+    }
+    if (!a) continue;
+    fixtures++;
+    if (o.kind === "cabinet_sink" || o.kind === "dishwasher") wet++;
+    if (o.kind === "fridge") wet += 0.5;
+    const { product, price } = catalogPrice(opts.products, o.productId, ["each", "linear_ft"]);
+    if (product && price != null) {
+      countCatalog(product);
+      const amt = product.price_unit === "linear_ft" ? price * lf(o) : price;
+      lines.push({ id: `fx-${o.id}`, category: "Fixtures", label: product.name, basis: `${product.price_unit === "linear_ft" ? `${lf(o).toFixed(1)} lf @ ${usd0(price)}/lf` : usd0(price)} ${dated(product, now)}`, amount: amt });
+    } else {
+      lines.push({ id: `fx-${o.id}`, category: "Fixtures", label: product ? product.name : a.label, basis: `${a.basis}${product ? " · product has no price yet" : ""}`, amount: a.amount });
+    }
+    if (o.kind === "cabinet_sink") lines.push({ id: `sink-${o.id}`, category: "Fixtures", label: o.props?.apron ? "Farmhouse sink and faucet" : "Sink and faucet", basis: "allowance", amount: o.props?.apron ? R.apronSink : R.sink });
+  }
+
+  // Labor and trades
+  const floorLabor = R.floorLabor[room.floor.material] ?? 6;
+  lines.push({ id: "demo", category: "Labor & trades", label: basement ? "Site prep" : "Demolition", basis: basement ? `${sq(floorSqft)} @ $1.5/sq ft` : `${sq(floorSqft)} @ $${kitchen ? RATES.demolitionSqft : 3}/sq ft`, amount: floorSqft * (basement ? 1.5 : kitchen ? RATES.demolitionSqft : 3) });
+  lines.push({ id: "disposal", category: "Labor & trades", label: "Disposal and dumpster", basis: "flat", amount: kitchen || basement ? RATES.disposal : 400 });
+  if (basement) {
+    const wallSqft = totalWallSqft - openingsSqft;
+    lines.push({ id: "frame", category: "Labor & trades", label: "Framing, insulation and drywall · walls", basis: `${sq(wallSqft)} @ $${R.framingInsulDrywallSqft}/sq ft`, amount: wallSqft * R.framingInsulDrywallSqft });
+    lines.push({ id: "ceiling", category: "Labor & trades", label: "Drywall ceiling", basis: `${sq(floorSqft)} @ $${R.ceilingDrywallSqft}/sq ft`, amount: floorSqft * R.ceilingDrywallSqft });
+  }
+  lines.push({ id: "flooring", category: "Labor & trades", label: "Flooring installation", basis: `${sq(floorSqft)} @ $${floorLabor}/sq ft`, amount: floorSqft * floorLabor });
+  if (accentSqft > 0 && accent.material !== "paint" && accent.material !== "wallpaper") lines.push({ id: "accentLabor", category: "Labor & trades", label: kitchen ? "Backsplash installation" : "Accent wall installation", basis: `${sq(accentSqft)} @ $${R.backsplashLaborSqft}/sq ft`, amount: accentSqft * R.backsplashLaborSqft });
+  if (cabinetLf > 0) lines.push({ id: "cabinstall", category: "Labor & trades", label: "Cabinet and built-in installation", basis: `${cabinetLf.toFixed(1)} lf @ $${R.cabinetInstallLf}/lf`, amount: cabinetLf * R.cabinetInstallLf });
+  if (wet > 0) {
+    const base = kitchen ? RATES.plumbing : 3500;
+    lines.push({ id: "plumb", category: "Labor & trades", label: kitchen ? "Plumbing: sink, dishwasher, ice maker" : "Plumbing for the wet bar", basis: `base $${base.toLocaleString()} + ${Math.ceil(wet)} connections${basement ? " · a drain below the sewer line may need a pump, confirmed on site" : ""}`, amount: base + Math.ceil(wet) * RATES.plumbingPerWetFixture });
+  }
+  const elecBase = kitchen ? 2800 : basement ? 1800 : 600;
+  lines.push({ id: "elec", category: "Labor & trades", label: kitchen ? "Electrical: appliance circuits, outlets, lighting" : "Electrical: outlets, switches, lighting", basis: `base $${elecBase.toLocaleString()} + ${lights} lighting points @ $${RATES.electricalPerLight}`, amount: elecBase + lights * RATES.electricalPerLight });
+  if (fixtures > 0 && !kitchen) lines.push({ id: "install", category: "Labor & trades", label: "Finish carpentry and installation", basis: `${fixtures} items`, amount: 600 + fixtures * 60 });
+
+  for (const l of lines) l.amount = Math.round(l.amount);
+  const subtotal = lines.reduce((s2, l) => s2 + l.amount, 0);
+  const contingency = Math.round(subtotal * RATES.contingencyPct);
+  const total = subtotal + contingency;
+  const byCategory = { Surfaces: 0, Fixtures: 0, "Labor & trades": 0 } as Record<Category, number>;
+  for (const l of lines) byCategory[l.category] += l.amount;
+  return {
+    takeoff: {
+      floorSqft,
+      perimeterFt,
+      ceilingFt,
+      wetWallTileSqft: accentSqft,
+      paintSqft,
+      floorTiles: floorTile.tiles,
+      floorBoxes: floorTile.boxes,
+      wallTiles: null,
+      wallBoxes: null,
+      baseboardLf,
+      fixtures,
+      cabinetLf,
+      counterSqft,
+    },
+    lines,
+    subtotal,
+    contingency,
+    total,
+    low: Math.round((total * (1 - RATES.rangePct)) / 100) * 100,
+    high: Math.round((total * (1 + RATES.rangePct)) / 100) * 100,
+    byCategory,
+    rateBasis: catalog.priced
+      ? "Catalog prices (with the date checked) where a product is chosen; planning allowances elsewhere. Furniture is staging only and not priced."
+      : "Planning allowances (not quotes). Furniture is staging only and not priced. Replaced by catalog products or contractor pricing.",
+    catalog,
+    status: "preliminary",
+  };
 }

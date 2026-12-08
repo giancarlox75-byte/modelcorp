@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DesignScene, SceneObject } from "@/lib/design/types";
 import { FINISH_COLORS, SIZE_LIMITS } from "@/lib/design/types";
-import { FIXTURES, MOUNT_RANGE, clampSize, clampToRoom, findOverlaps, footprint, placeFixture, snapToWall, type FixtureTemplate } from "@/lib/design/catalog";
+import { fixturesFor, fixtureGroups, MOUNT_RANGE, clampSize, clampToRoom, findOverlaps, footprint, placeFixture, snapToWall, type FixtureTemplate } from "@/lib/design/catalog";
 import { estimateFromScene, ftIn, type Category } from "@/lib/estimate/scene";
 import { usd } from "@/lib/estimate/model";
 import { FloorPlan } from "@/components/plans/FloorPlan";
 import { useHistory } from "./useHistory";
-import { ACCENTS, FINISHES, FLOORS, HAS_CCT, HAS_FINISH, PAINTS, TILE_SIZES, colorsFor } from "./options";
+import { COUNTERS, FINISHES, FLOORS, HAS_CCT, HAS_COUNTER, HAS_DOOR_STYLE, HAS_FINISH, PAINTS, TILE_SIZES, accentFor, colorsFor } from "./options";
 import { Chip, IconBtn, LengthSlider, Section, SourceBadge, Swatch } from "./controls";
 import { checkedLabel, dimsLabel, isStale, priceLabel, type StudioProduct } from "@/lib/catalog/types";
 
@@ -48,7 +48,6 @@ export interface StudioProps {
 
 type ViewMode = "3d" | "plan";
 type MobileTab = "add" | "edit" | "cost";
-const GROUPS = ["Vanities", "Bathing", "Toilets", "Mirrors & lighting", "Accessories"] as const;
 const key = (s: DesignScene) => JSON.stringify(s);
 
 function timeAgo(iso: string) {
@@ -87,6 +86,7 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
   const dirty = key(scene) !== savedKey;
   const productMap = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
   const est = useMemo(() => estimateFromScene(scene, { products: productMap }), [scene, productMap]);
+  const accent = accentFor(scene.room.type);
   const overlapsList = useMemo(() => findOverlaps(scene), [scene]);
   const currentVersion = versions.find((v) => v.id === versionId) ?? null;
 
@@ -245,11 +245,11 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
 
   const library = (
     <div className="pb-6">
-      {GROUPS.map((g) => (
+      {fixtureGroups(scene.room.type).map((g) => (
         <div key={g} className="px-4 pt-5">
           <p className="eyebrow mb-2 px-1">{g}</p>
           <div className="grid grid-cols-1 gap-1">
-            {FIXTURES.filter((f) => f.group === g).map((f) => (
+            {fixturesFor(scene.room.type).filter((f) => f.group === g).map((f) => (
               <button key={f.key} onClick={() => add(f)} className="group flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.05]">
                 <span className="min-w-0">
                   <span className="block truncate text-[13px]">{f.label}</span>
@@ -457,8 +457,64 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
         </Section>
       )}
 
+      {HAS_COUNTER[sel.kind] && (
+        <Section label="Countertop" right={COUNTERS.find((c) => c.k === (sel.props?.counter ?? "quartz"))?.l}>
+          <div className="flex flex-wrap gap-2">
+            {COUNTERS.map((c) => (
+              <Swatch key={c.k} color={c.c} title={c.l} active={(sel.props?.counter ?? "quartz") === c.k} onClick={() => h.commit((s) => ({ ...s, objects: s.objects.map((o) => (HAS_COUNTER[o.kind] ? { ...o, props: { ...o.props, counter: c.k } } : o)) }))} />
+            ))}
+          </div>
+          <p className="mt-2.5 text-[11.5px] text-white/35">Applies to every countertop in the room.</p>
+        </Section>
+      )}
+
+      {HAS_DOOR_STYLE[sel.kind] && (
+        <Section label="Door style">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ["shaker", "Shaker"],
+              ["slab", "Flat slab"],
+            ].map(([k, l]) => (
+              <Chip key={k} active={(sel.props?.style ?? "shaker") === k} onClick={() => h.commit((s) => ({ ...s, objects: s.objects.map((o) => (HAS_DOOR_STYLE[o.kind] ? { ...o, props: { ...o.props, style: k } } : o)) }))}>
+                {l}
+              </Chip>
+            ))}
+          </div>
+          <button
+            onClick={() => h.commit((s) => ({ ...s, objects: s.objects.map((o) => (HAS_DOOR_STYLE[o.kind] || o.kind === "cabinet_tall" ? { ...o, color: sel.color } : o)) }))}
+            className="mt-3.5 font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45 underline-offset-4 hover:text-white hover:underline"
+          >
+            Use this color on all cabinets
+          </button>
+        </Section>
+      )}
+
+      {sel.kind === "island" && (
+        <Section label="Seating">
+          <div className="flex flex-wrap gap-1.5">
+            {[true, false].map((v) => (
+              <Chip key={String(v)} active={(sel.props?.seating ?? true) === v} onClick={() => updateObj(sel.id, (o) => ({ ...o, props: { ...o.props, seating: v } }))}>
+                {v ? "Seating overhang" : "No seating"}
+              </Chip>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {sel.kind === "media_wall" && (
+        <Section label="TV opening">
+          <div className="flex flex-wrap gap-1.5">
+            {[55, 65, 75, 85].map((v) => (
+              <Chip key={v} active={Number(sel.props?.tvSize ?? 65) === v} onClick={() => updateObj(sel.id, (o) => ({ ...o, props: { ...o.props, tvSize: v } }))}>
+                {v}″
+              </Chip>
+            ))}
+          </div>
+        </Section>
+      )}
+
       {HAS_FINISH[sel.kind] && (
-        <Section label="Metal finish" right={FINISHES.find((f) => f.k === sel.finish)?.l}>
+        <Section label={sel.kind.startsWith("cabinet") || ["island", "wet_bar", "closet_system", "dresser", "nightstand"].includes(sel.kind) ? "Hardware finish" : "Metal finish"} right={FINISHES.find((f) => f.k === sel.finish)?.l}>
           <div className="flex flex-wrap gap-2">
             {FINISHES.map((f) => (
               <Swatch key={f.k} color={FINISH_COLORS[f.k]} title={f.l} metallic active={sel.finish === f.k} onClick={() => updateObj(sel.id, (o) => ({ ...o, finish: f.k }))} />
@@ -496,8 +552,8 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
       <Section label="Dimensions" right={`${Math.round(est.takeoff.floorSqft)} sq ft`}>
         {(
           [
-            ["width", "Width", 1.5, 6],
-            ["depth", "Length", 1.5, 6],
+            ["width", "Width", 1.5, scene.room.type === "bathroom" ? 6 : 10],
+            ["depth", "Length", 1.5, scene.room.type === "bathroom" ? 6 : 10],
             ["height", "Ceiling", 2.1, 3.6],
           ] as const
         ).map(([k, l, min, max]) => (
@@ -551,9 +607,9 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
           </Chip>
         </div>
       </Section>
-      <Section label="Wet wall" right={ACCENTS.find((a) => a.k === scene.room.accentWall?.material && a.c === scene.room.accentWall?.color)?.l}>
+      <Section label={accent.label} right={accent.options.find((a) => a.k === scene.room.accentWall?.material && a.c === scene.room.accentWall?.color)?.l}>
         <div className="flex flex-wrap gap-1.5">
-          {ACCENTS.map((a) => (
+          {accent.options.map((a) => (
             <Chip
               key={a.l}
               active={scene.room.accentWall?.material === a.k && scene.room.accentWall?.color === a.c}
@@ -715,8 +771,8 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
                   <Swatch key={f.k} color={f.c} title={f.l} active={scene.room.floor.material === f.k} onClick={() => setRoom((r) => ({ ...r, floor: { ...r.floor, material: f.k, color: f.c } }))} />
                 ))}
               </PresentRow>
-              <PresentRow label="Shower wall" value={ACCENTS.find((a) => a.k === scene.room.accentWall?.material && a.c === scene.room.accentWall?.color)?.l}>
-                {ACCENTS.map((a) => (
+              <PresentRow label={accent.present} value={accent.options.find((a) => a.k === scene.room.accentWall?.material && a.c === scene.room.accentWall?.color)?.l}>
+                {accent.options.map((a) => (
                   <Swatch
                     key={a.l}
                     color={a.c}
@@ -1106,7 +1162,9 @@ function EstimateLines({ est }: { est: ReturnType<typeof estimateFromScene> }) {
       <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line">
         {[
           ["Floor", `${Math.round(est.takeoff.floorSqft)} sq ft`],
-          ["Wet-wall tile", `${Math.round(est.takeoff.wetWallTileSqft)} sq ft`],
+          [est.takeoff.cabinetLf !== undefined ? "Backsplash / feature wall" : "Wet-wall tile", `${Math.round(est.takeoff.wetWallTileSqft)} sq ft`],
+          ...(est.takeoff.cabinetLf ? [["Cabinetry", `${est.takeoff.cabinetLf.toFixed(1)} lf`]] : []),
+          ...(est.takeoff.counterSqft ? [["Countertops", `${Math.round(est.takeoff.counterSqft)} sq ft`]] : []),
           ["Floor tiles", est.takeoff.floorTiles ? `${est.takeoff.floorTiles} pcs · ${est.takeoff.floorBoxes} bx` : "n/a"],
           ["Paint", `${Math.round(est.takeoff.paintSqft)} sq ft`],
           ["Baseboard", `${Math.round(est.takeoff.baseboardLf)} lf`],

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBox } from "@react-three/drei";
 import { FINISH_COLORS, type SceneObject } from "@/lib/design/types";
+import { RoomFixture } from "./RoomFixtures";
 
 /**
  * Parametric fixture models. Each model is built from its SceneObject's size,
@@ -361,12 +362,6 @@ function Shelf({ obj, clay = false }: FixtureProps) {
   );
 }
 
-function GenericBox({ obj, clay = false }: FixtureProps) {
-  const [w, h, d] = obj.size;
-  const m = useMats(obj, clay);
-  return <RoundedBox args={[w, h, d]} radius={0.01} position={[0, h / 2, 0]} material={obj.kind === "towel_rack" ? m.metal : m.body} castShadow />;
-}
-
 export function Fixture(props: FixtureProps) {
   switch (props.obj.kind) {
     case "vanity_single":
@@ -392,6 +387,6 @@ export function Fixture(props: FixtureProps) {
     case "shelf":
       return <Shelf {...props} />;
     default:
-      return <GenericBox {...props} />;
+      return <RoomFixture {...props} />;
   }
 }
