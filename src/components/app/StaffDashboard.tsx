@@ -231,7 +231,7 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
 
         <div className="space-y-4 lg:col-span-5">
           <Card>
-            <CardHeader label="Proposals" />
+            <CardHeader label="Proposals" right={<Link href="/app/proposals" className="hover:text-white">All →</Link>} />
             {data.proposals.length === 0 ? (
               <Empty title="No proposals yet">Proposals built from approved designs, with e-signature, show here.</Empty>
             ) : (
@@ -239,7 +239,7 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
                 {data.proposals.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-4 py-3 first:pt-0">
                     <div className="min-w-0">
-                      <p className="truncate text-[14px]">{p.projectName ?? "Project"}</p>
+                      <Link href={`/app/projects/${p.projectId}/proposal`} className="block truncate text-[14px] hover:underline">{p.projectName ?? "Project"}</Link>
                       <p className="font-mono text-[11px] text-white/40">
                         Rev {p.revision} · {p.signed_at ? `signed ${relTime(p.signed_at, now)}` : p.sent_at ? `sent ${relTime(p.sent_at, now)}` : `created ${relTime(p.created_at, now)}`}
                       </p>

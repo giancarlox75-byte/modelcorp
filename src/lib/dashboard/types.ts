@@ -76,6 +76,7 @@ export interface AppointmentRow {
 }
 
 export interface ProposalRow {
+  projectId: string;
   id: string;
   status: string;
   revision: number;

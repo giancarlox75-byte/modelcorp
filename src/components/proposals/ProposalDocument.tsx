@@ -1,0 +1,155 @@
+import { site } from "@/lib/site";
+import { lines, paymentAmounts, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+
+export interface ProposalDocProps {
+  title: string;
+  revision: number;
+  content: ProposalContent;
+  project: { name: string; room?: string | null; address?: string | null };
+  sentAt?: string | null;
+  validUntil?: string | null;
+  signed?: { name: string; at: string; signature?: string | null } | null;
+  declinedAt?: string | null;
+}
+
+const date = (iso?: string | null) => (iso ? new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : null);
+
+function List({ title, body }: { title: string; body: string }) {
+  const items = lines(body);
+  if (!items.length) return null;
+  return (
+    <section className="mt-10 break-inside-avoid">
+      <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">{title}</h2>
+      <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-black/80">
+        {items.map((t, i) => (
+          <li key={i} className="flex gap-3">
+            <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-black/40" />
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The proposal as the customer reads, prints and signs it. Paper-style, black on white. */
+export function ProposalDocument({ title, revision, content: c, project, sentAt, validUntil, signed, declinedAt }: ProposalDocProps) {
+  const total = totalOf(c);
+  const amounts = paymentAmounts(total, c.payments);
+  return (
+    <article className="proposal-doc mx-auto max-w-[860px] rounded-[18px] bg-white px-6 py-10 text-black shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:px-0 print:py-0 print:shadow-none">
+      <header className="flex flex-wrap items-start justify-between gap-6 border-b border-black/10 pb-8">
+        <div>
+          <p className="text-[22px] font-semibold tracking-[-0.03em]">{site.name}</p>
+          <p className="mt-1 text-[12.5px] text-black/50">{site.tagline}</p>
+        </div>
+        <div className="text-right text-[12.5px] leading-relaxed text-black/60">
+          {site.legalName && <p>{site.legalName}</p>}
+          {site.address && <p>{site.address}</p>}
+          {site.phone && <p>{site.phone}</p>}
+          {site.email && <p>{site.email}</p>}
+        </div>
+      </header>
+
+      <div className="mt-10 flex flex-wrap items-end justify-between gap-6">
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Proposal · revision {revision}</p>
+          <h1 className="mt-3 text-[clamp(1.8rem,4vw,2.6rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h1>
+          <p className="mt-3 text-[14px] text-black/60">
+            {project.name}
+            {project.address ? ` · ${project.address}` : ""}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Total</p>
+          <p className="mt-1 text-[34px] font-semibold tabular-nums tracking-[-0.04em]">{usd(total)}</p>
+          <p className="text-[12px] text-black/50">
+            {sentAt && <>Issued {date(sentAt)}</>}
+            {validUntil && <> · valid until {date(validUntil)}</>}
+          </p>
+        </div>
+      </div>
+
+      {c.intro && <p className="mt-10 whitespace-pre-wrap text-[15px] leading-relaxed text-black/80">{c.intro}</p>}
+
+      <section className="mt-10">
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Price</h2>
+        <div className="mt-3 overflow-hidden rounded-xl border border-black/10">
+          {c.sections.map((sec, si) => {
+            const sub = sec.items.reduce((a, i) => a + i.amount_cents, 0);
+            return (
+              <div key={si} className="break-inside-avoid border-b border-black/10 last:border-b-0">
+                <div className="flex items-baseline justify-between gap-4 bg-black/[0.03] px-4 py-3">
+                  <p className="text-[14px] font-medium">{sec.title}</p>
+                  <p className="text-[14px] font-medium tabular-nums">{usd(sub)}</p>
+                </div>
+                <ul>
+                  {sec.items.map((it, ii) => (
+                    <li key={ii} className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-[13.5px]">
+                      <span className="min-w-0 text-black/75">
+                        {it.label}
+                        {it.note && <span className="mt-0.5 block text-[12px] text-black/45">{it.note}</span>}
+                      </span>
+                      {c.show_line_prices && <span className="shrink-0 tabular-nums text-black/60">{usd(it.amount_cents)}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+          <div className="flex items-baseline justify-between gap-4 bg-black px-4 py-4 text-white">
+            <p className="text-[14px] font-medium">Total</p>
+            <p className="text-[18px] font-semibold tabular-nums">{usd(total)}</p>
+          </div>
+        </div>
+      </section>
+
+      <List title="Scope of work" body={c.scope} />
+      <List title="Not included" body={c.exclusions} />
+      <List title="Assumptions" body={c.assumptions} />
+
+      {c.payments.length > 0 && (
+        <section className="mt-10 break-inside-avoid">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Payment schedule</h2>
+          <table className="mt-3 w-full text-[13.5px]">
+            <tbody>
+              {c.payments.map((m, i) => (
+                <tr key={i} className="border-b border-black/10 last:border-b-0">
+                  <td className="py-2.5 pr-4 text-black/75">{m.label}</td>
+                  <td className="py-2.5 pr-4 text-right tabular-nums text-black/50">{m.pct}%</td>
+                  <td className="py-2.5 text-right tabular-nums">{usd(amounts[i])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {c.performed_by && (
+        <section className="mt-10 break-inside-avoid">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Who does the work</h2>
+          <p className="mt-3 whitespace-pre-wrap text-[14px] leading-relaxed text-black/80">{c.performed_by}</p>
+        </section>
+      )}
+
+      <List title="Terms" body={c.terms} />
+
+      {site.licenseLine && <p className="mt-10 text-[12px] text-black/50">{site.licenseLine}</p>}
+
+      {signed && (
+        <section className="mt-12 break-inside-avoid rounded-xl border border-black/15 p-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Signed</p>
+          {signed.signature?.startsWith("M") && (
+            <svg viewBox="0 0 600 160" className="mt-3 h-20 w-full max-w-[420px]" aria-label={`Signature of ${signed.name}`}>
+              <path d={signed.signature} fill="none" stroke="black" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+          <p className="mt-2 text-[14px]">
+            {signed.name} · {new Date(signed.at).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}
+          </p>
+        </section>
+      )}
+      {declinedAt && <p className="mt-12 rounded-xl border border-black/15 p-5 text-[14px] text-black/70">Declined on {date(declinedAt)}.</p>}
+    </article>
+  );
+}

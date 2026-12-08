@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0007)
+## Data model (supabase/migrations/0001–0008)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -107,3 +107,12 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 - Starter layouts per room (`starterScene` in `src/lib/design/presets.ts`) are fitted to the measured room by `sceneForRoom(w, d, h, type)`; items that can't fit are dropped. The library is per room (`fixturesFor`).
 - Models live in `src/components/three/RoomFixtures.tsx`. Countertop and door style are object props applied room-wide from the inspector.
 - Estimates for non-bathrooms (`estimateRoom` in `src/lib/estimate/scene.ts`): cabinets by linear foot, countertops by square foot, backsplash from the counter run, appliance allowances, built-ins, basement framing/insulation/drywall, plumbing and electrical by room. Furniture (`DECOR_KINDS`) is staging and never priced. Catalog products can link to the new kinds, priced each or per linear foot.
+
+## Proposals and e-signature (0008)
+
+- Staff build a proposal at `/app/projects/[id]/proposal`. The price sections come from the latest saved estimate × a markup (default 25%). Staff can edit lines, sections, scope, exclusions, assumptions, payment schedule (default 10/40/40/10), who performs the work, terms and the valid-until date. The cost basis and margin show only to staff, and are stored on the row (`cost_basis_cents`, `markup_pct`), never in `content`.
+- One draft per project. Sending gives it a random 64-hex `public_token`, marks earlier open revisions `revised`, moves the project to `quoted` and the lead to `proposal_sent`. Editing after sending starts a new revision from the last one. A signed proposal locks the project; later changes are change orders.
+- The customer opens `/p/[token]` (no account, `noindex`). It is printable and saves as a PDF from the browser. They sign with a typed name, a drawn signature (an SVG path) and consent, or decline with an optional reason. `proposal_by_token`, `sign_proposal` and `decline_proposal` are security-definer functions granted to `anon`. They expose only that one proposal (never drafts) and refuse expired, replaced or already-decided proposals.
+- Signing records the name, email, signature, time, IP and user agent. It also sets the contract price on `project_financials`, books the payment schedule into `project_ledger` as scheduled receipts (the last milestone absorbs rounding), moves the project to `contracted` and marks the lead won.
+- The `proposals` table is staff-only. Signed-in customers read `proposal_customer_view`, which leaves out cost and markup and hides everything from contractors. Lists: `/app/proposals` for staff (pipeline totals and win rate) and for customers.
+- Not yet: emailing the link automatically (needs an email provider). For now, staff copy the link or open a pre-filled email or text from the builder.

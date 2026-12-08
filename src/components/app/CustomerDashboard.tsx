@@ -54,7 +54,7 @@ function Onboarding() {
           <p className="eyebrow">Get started</p>
           <p className="mt-5 max-w-md text-[30px] leading-[1.05] tracking-[-0.035em] md:text-[40px]">Start with the room you want to change.</p>
           <p className="mt-5 max-w-md text-[15px] leading-relaxed text-white/50">
-            Each project keeps your photos, AI analysis, redesigns, measurements and, soon, your 3D design, estimate and contractor in one place.
+            Each project keeps your photos, AI analysis, redesigns, measurements, 3D design, estimate and proposal in one place.
           </p>
           <PrimaryLink href="/app/projects/new" className="mt-10">
             Create your first project

@@ -7,6 +7,7 @@ import { loadWorkspace } from "@/lib/projects/workspace";
 import { briefIsEmpty, briefSummary, conceptPrompts, readBrief } from "@/lib/consult/brief";
 import { MeasurementsCard } from "@/components/project/MeasurementsCard";
 import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type ProjectRow } from "@/lib/projects/types";
+import { PROPOSAL_STATUS, usd } from "@/lib/proposals/types";
 import { DELIVERY, isFinanceRole, money, nOrNull, normalizeProfitability, pct } from "@/lib/finance/types";
 
 export const metadata = { title: "Project" };
@@ -24,6 +25,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     supabase.from("design_versions").select("id, name, created_at").eq("project_id", id).order("created_at", { ascending: false }),
     supabase.from("estimates").select("total_cents, status, created_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
   ]);
+  const staff = ["owner", "admin", "consultant"].includes(profile?.role ?? "");
+  const { data: proposalRow } = staff
+    ? await supabase.from("proposals").select("revision, status, total_cents, public_token").eq("project_id", id).order("revision", { ascending: false }).limit(1).maybeSingle()
+    : profile?.role === "contractor"
+      ? { data: null }
+      : await supabase.from("proposal_customer_view").select("revision, status, total_cents, public_token").eq("project_id", id).neq("status", "revised").order("revision", { ascending: false }).limit(1).maybeSingle();
   const { data: profitRow } = finance ? await supabase.from("project_profitability").select("*").eq("project_id", id).maybeSingle() : { data: null };
   const profit = profitRow ? normalizeProfitability(profitRow) : null;
   const brief = readBrief((project as ProjectRow & { brief?: unknown }).brief);
@@ -74,6 +81,30 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               <p className="mt-3 font-mono text-[10.5px] text-white/40">{profit ? DELIVERY[profit.delivery_model].short : ""}</p>
               <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open financials →</p>
             </Link>
+          )}
+          {(staff || proposalRow) && (
+            <div className="rounded-[20px] border border-line p-6">
+              <div className="flex items-baseline justify-between">
+                <p className="eyebrow">Proposal</p>
+                {proposalRow && <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-white/45">{PROPOSAL_STATUS[proposalRow.status]?.l ?? proposalRow.status} · rev. {proposalRow.revision}</span>}
+              </div>
+              {proposalRow ? (
+                <p className="mt-3 text-[22px] tracking-tight tabular-nums">{usd(proposalRow.total_cents)}</p>
+              ) : (
+                <p className="mt-3 text-[14px] leading-relaxed text-white/50">{latestEstimate ? "Turn the saved estimate into a priced proposal the customer can sign online." : "Save an estimate in the 3D studio first, or price the proposal by hand."}</p>
+              )}
+              {staff ? (
+                <Link href={`/app/projects/${project.id}/proposal`} className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-full border border-line-strong text-[13.5px] hover:border-white">
+                  {proposalRow ? (proposalRow.status === "draft" ? "Continue draft" : "Open proposal") : "Build proposal"} →
+                </Link>
+              ) : (
+                proposalRow?.public_token && (
+                  <Link href={`/p/${proposalRow.public_token}`} className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-full bg-white text-[13.5px] font-medium text-black">
+                    {proposalRow.status === "approved" ? "View signed proposal" : "Review and sign"} →
+                  </Link>
+                )
+              )}
+            </div>
           )}
           <div className="rounded-[20px] border border-line p-6">
             <p className="eyebrow mb-3">Budget</p>

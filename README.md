@@ -23,7 +23,7 @@ Open http://localhost:3000. The marketing site works with no keys. The app (`/ap
 ### 1. Supabase (required for the app)
 
 1. Create a project at supabase.com.
-2. Go to **SQL Editor** and run each file in `supabase/migrations/` in order (`0001_init.sql`, `0002_design_build.sql`, `0003_api_grants.sql`, `0004_consultations.sql`, `0005_catalog.sql`, `0006_public_leads.sql`, then `0007_room_kinds.sql`). This creates the tables, row-level security, triggers, storage buckets, project financials, consultations, the product catalog and website lead capture.
+2. Go to **SQL Editor** and run each file in `supabase/migrations/` in order (`0001_init.sql`, `0002_design_build.sql`, `0003_api_grants.sql`, `0004_consultations.sql`, `0005_catalog.sql`, `0006_public_leads.sql`, `0007_room_kinds.sql`, then `0008_proposals.sql`). This creates the tables, row-level security, triggers, storage buckets, project financials, consultations, the product catalog, website lead capture and proposals with e-signature.
 
    Public business details shown on the website (phone, email, service area, licensing line, financing partner, Google Tag Manager id) are set with the `NEXT_PUBLIC_*` variables listed in `.env.example`. Anything left blank is hidden.
 3. In **Project Settings → API**, copy the URL, the `anon` key and the `service_role` key into `.env.local`.

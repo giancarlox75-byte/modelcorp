@@ -178,7 +178,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
       .lte("starts_at", in14)
       .order("starts_at")
       .limit(8),
-    supabase.from("proposals").select("id, status, revision, sent_at, signed_at, created_at, projects(name)").order("created_at", { ascending: false }).limit(6),
+    supabase.from("proposals").select("id, project_id, status, revision, sent_at, signed_at, created_at, projects(name)").order("created_at", { ascending: false }).limit(6),
     supabase.from("projects").select("status, channel"),
     supabase.from("contractors").select("id", { count: "exact", head: true }).eq("status", "pending"),
     finance ? supabase.from("project_profitability").select("*").neq("status", "cancelled") : Promise.resolve({ data: null }),
@@ -223,6 +223,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
     })),
     proposals: (proposals.data ?? []).map((p) => ({
       id: p.id,
+      projectId: p.project_id as string,
       status: p.status,
       revision: p.revision,
       sent_at: p.sent_at,

@@ -1,0 +1,362 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ProposalDocument } from "./ProposalDocument";
+import { PROPOSAL_STATUS, paymentAmounts, scopeFromEstimate, sectionsFromEstimate, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import type { ProposalActionResult, ProposalDraft } from "@/app/app/projects/[id]/proposal/actions";
+
+const input = "w-full rounded-xl border border-line-strong bg-transparent px-3.5 py-2.5 text-[15px] text-white placeholder:text-white/25 outline-none transition-colors focus:border-white";
+const label = "font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45";
+
+export interface EstimateForProposal {
+  id: string;
+  total_cents: number;
+  created_at: string;
+  lines: { category: string; label: string; basis?: string; amount: number }[];
+  contingency: number;
+}
+export interface ProposalSummary {
+  id: string;
+  revision: number;
+  status: string;
+  total_cents: number | null;
+  sent_at: string | null;
+  signed_at: string | null;
+  signer_name: string | null;
+  declined_at: string | null;
+  decline_reason: string | null;
+  viewed_at: string | null;
+  public_token: string | null;
+}
+
+interface Props {
+  projectId: string;
+  project: { name: string; address: string | null };
+  estimate: EstimateForProposal | null;
+  initial: { id: string | null; revision: number; title: string; markup_pct: number; valid_until: string | null; estimate_id: string | null; content: ProposalContent };
+  history: ProposalSummary[];
+  siteUrl: string;
+  customer: { name: string | null; email: string | null; phone: string | null };
+  signed: boolean;
+  actions: {
+    save: (projectId: string, d: ProposalDraft) => Promise<ProposalActionResult>;
+    send: (projectId: string, id: string) => Promise<ProposalActionResult>;
+    discard: (projectId: string, id: string) => Promise<ProposalActionResult>;
+  };
+}
+
+const dollars = (cents: number) => (cents / 100).toString();
+const toCents = (s: string) => {
+  const n = Number(s.replace(/[$,\s]/g, ""));
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : 0;
+};
+
+function Area({ value, onChange, rows = 5, placeholder }: { value: string; onChange: (v: string) => void; rows?: number; placeholder?: string }) {
+  return <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className={`${input} mt-2 leading-relaxed`} />;
+}
+
+export function ProposalBuilder({ projectId, project, estimate, initial, history, siteUrl, customer, signed, actions }: Props) {
+  const router = useRouter();
+  const [draftId, setDraftId] = useState(initial.id);
+  const [title, setTitle] = useState(initial.title);
+  const [markup, setMarkup] = useState(initial.markup_pct);
+  const [validUntil, setValidUntil] = useState(initial.valid_until ?? "");
+  const [c, setC] = useState<ProposalContent>(initial.content);
+  const [view, setView] = useState<"edit" | "preview">("edit");
+  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [sentToken, setSentToken] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const total = totalOf(c);
+  const pctSum = c.payments.reduce((a, m) => a + (Number(m.pct) || 0), 0);
+  const amounts = useMemo(() => paymentAmounts(total, c.payments), [total, c.payments]);
+  const cost = estimate?.total_cents ?? null;
+  const margin = cost != null && total > 0 ? (total - cost) / total : null;
+
+  const set = <K extends keyof ProposalContent>(k: K, v: ProposalContent[K]) => setC((p) => ({ ...p, [k]: v }));
+  const setSection = (si: number, f: (s: ProposalContent["sections"][number]) => ProposalContent["sections"][number]) =>
+    set("sections", c.sections.map((s, i) => (i === si ? f(s) : s)));
+
+  const reprice = () => {
+    if (!estimate) return;
+    set("sections", sectionsFromEstimate(estimate.lines, estimate.contingency, markup));
+    if (!c.scope.trim()) set("scope", scopeFromEstimate(estimate.lines));
+  };
+
+  const draft = (): ProposalDraft => ({ title, estimate_id: estimate?.id ?? initial.estimate_id, markup_pct: markup, valid_until: validUntil || null, content: c });
+
+  const save = (then?: (id: string) => Promise<void>) =>
+    start(async () => {
+      setMsg(null);
+      const r = await actions.save(projectId, draft());
+      if (!r.ok) return setMsg({ tone: "err", text: r.error });
+      setDraftId(r.id);
+      if (then) await then(r.id);
+      else setMsg({ tone: "ok", text: "Draft saved." });
+      router.refresh();
+    });
+
+  const send = () => {
+    if (!confirm(`Send this proposal (${usd(total)}) to the customer? They'll be able to open, sign or decline it from the link.`)) return;
+    save(async (id) => {
+      const r = await actions.send(projectId, id);
+      if (!r.ok) return setMsg({ tone: "err", text: r.error });
+      setSentToken(r.token ?? null);
+      setDraftId(null);
+      setMsg({ tone: "ok", text: "Sent. Share the link below with the customer." });
+    });
+  };
+
+  const discard = () => {
+    if (!draftId || !confirm("Delete this unsent draft?")) return;
+    start(async () => {
+      const r = await actions.discard(projectId, draftId);
+      if (!r.ok) return setMsg({ tone: "err", text: r.error });
+      setDraftId(null);
+      router.refresh();
+      setMsg({ tone: "ok", text: "Draft deleted." });
+    });
+  };
+
+  const linkFor = (t: string) => `${siteUrl}/p/${t}`;
+  const copy = async (t: string) => {
+    await navigator.clipboard.writeText(linkFor(t));
+    setCopied(t);
+    setTimeout(() => setCopied(null), 1800);
+  };
+  const shareText = (t: string) => `Hi${customer.name ? ` ${customer.name.split(" ")[0]}` : ""}, here is your proposal for ${project.name}. You can review and sign it here: ${linkFor(t)}`;
+
+  const ShareRow = ({ t }: { t: string }) => (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <button type="button" onClick={() => copy(t)} className="inline-flex h-9 items-center rounded-full bg-white px-4 text-[12.5px] font-medium text-black">
+        {copied === t ? "Copied ✓" : "Copy link"}
+      </button>
+      {customer.email && (
+        <a href={`mailto:${customer.email}?subject=${encodeURIComponent(`Your proposal: ${project.name}`)}&body=${encodeURIComponent(shareText(t))}`} className="inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-[12.5px] text-white/80 hover:border-white">
+          Email
+        </a>
+      )}
+      {customer.phone && (
+        <a href={`sms:${customer.phone.replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(shareText(t))}`} className="inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-[12.5px] text-white/80 hover:border-white">
+          Text
+        </a>
+      )}
+      <a href={`/p/${t}`} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-[12.5px] text-white/80 hover:border-white">
+        Open customer view ↗
+      </a>
+    </div>
+  );
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-12">
+      <div className="lg:col-span-8">
+        {signed ? (
+          <p className="rounded-2xl border border-line p-5 text-[14px] text-white/70">This project&apos;s proposal is signed. Changes after signing go through a change order. The signed proposal is in the history.</p>
+        ) : (
+          <>
+            <div className="mb-6 flex items-center gap-2">
+              {(["edit", "preview"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} className={`h-9 rounded-full px-4 text-[13px] ${view === v ? "bg-white text-black" : "border border-line-strong text-white/65 hover:text-white"}`}>
+                  {v === "edit" ? "Edit" : "Customer preview"}
+                </button>
+              ))}
+              <span className="ml-auto font-mono text-[11px] text-white/40">{draftId ? `Draft · rev. ${initial.revision}` : `New · rev. ${initial.revision}`}</span>
+            </div>
+
+            {view === "preview" ? (
+              <ProposalDocument title={title} revision={initial.revision} content={c} project={project} sentAt={new Date().toISOString()} validUntil={validUntil || null} />
+            ) : (
+              <div className="space-y-8">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <label className="block sm:col-span-2">
+                    <span className={label}>Title</span>
+                    <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} className={`${input} mt-2`} />
+                  </label>
+                  <label className="block">
+                    <span className={label}>Valid until</span>
+                    <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={`${input} mt-2 [color-scheme:dark]`} />
+                  </label>
+                </div>
+
+                <div className="rounded-2xl border border-line bg-ink-2 p-5">
+                  <div className="flex flex-wrap items-end gap-4">
+                    <label className="block">
+                      <span className={label}>Markup on estimate</span>
+                      <div className="mt-2 flex items-center gap-2">
+                        <input type="number" min={0} max={300} step={1} value={markup} onChange={(e) => setMarkup(Math.max(0, Math.min(300, Number(e.target.value) || 0)))} className={`${input} w-24`} />
+                        <span className="text-white/50">%</span>
+                      </div>
+                    </label>
+                    <button type="button" onClick={reprice} disabled={!estimate} className="h-11 rounded-full border border-line-strong px-5 text-[13px] text-white/80 hover:border-white disabled:opacity-40">
+                      {c.sections.length ? "Reprice from estimate" : "Build price from estimate"}
+                    </button>
+                    <div className="ml-auto text-right text-[12.5px] text-white/50">
+                      <p>Cost basis {cost != null ? usd(cost) : "—"} <span className="text-white/30">(staff only)</span></p>
+                      <p className="mt-0.5">Margin {margin != null ? `${(margin * 100).toFixed(1)}%` : "—"}</p>
+                    </div>
+                  </div>
+                  {!estimate && (
+                    <p className="mt-3 text-[13px] text-white/50">
+                      No saved estimate yet. <Link href={`/app/projects/${projectId}/studio`} className="underline underline-offset-2">Save one in the 3D studio</Link>, or enter prices by hand below.
+                    </p>
+                  )}
+                  {c.sections.length > 0 && estimate && <p className="mt-3 text-[12px] text-white/40">Repricing replaces the price sections below with the estimate × markup. Hand edits to prices are lost.</p>}
+                </div>
+
+                <label className="block">
+                  <span className={label}>Introduction</span>
+                  <Area value={c.intro} onChange={(v) => set("intro", v)} rows={3} />
+                </label>
+
+                <div>
+                  <div className="flex items-center justify-between gap-4">
+                    <span className={label}>Price · {usd(total)}</span>
+                    <label className="flex items-center gap-2 text-[13px] text-white/60">
+                      <input type="checkbox" checked={c.show_line_prices} onChange={(e) => set("show_line_prices", e.target.checked)} className="accent-white" />
+                      Show line prices to customer
+                    </label>
+                  </div>
+                  <div className="mt-3 space-y-4">
+                    {c.sections.map((sec, si) => (
+                      <div key={si} className="rounded-2xl border border-line p-4">
+                        <div className="flex gap-2">
+                          <input value={sec.title} onChange={(e) => setSection(si, (s) => ({ ...s, title: e.target.value }))} className={`${input} font-medium`} />
+                          <button type="button" onClick={() => set("sections", c.sections.filter((_, i) => i !== si))} className="shrink-0 rounded-xl border border-line-strong px-3 text-[12px] text-white/50 hover:text-white" aria-label="Remove section">
+                            Remove
+                          </button>
+                        </div>
+                        <div className="mt-3 space-y-2">
+                          {sec.items.map((it, ii) => (
+                            <div key={ii} className="flex gap-2">
+                              <input value={it.label} onChange={(e) => setSection(si, (s) => ({ ...s, items: s.items.map((x, j) => (j === ii ? { ...x, label: e.target.value } : x)) }))} placeholder="Description" className={`${input} text-[14px]`} />
+                              <div className="relative w-36 shrink-0">
+                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">$</span>
+                                <input inputMode="decimal" defaultValue={dollars(it.amount_cents)} key={`${si}-${ii}-${it.amount_cents}`} onBlur={(e) => setSection(si, (s) => ({ ...s, items: s.items.map((x, j) => (j === ii ? { ...x, amount_cents: toCents(e.target.value) } : x)) }))} className={`${input} pl-7 text-right text-[14px] tabular-nums`} />
+                              </div>
+                              <button type="button" onClick={() => setSection(si, (s) => ({ ...s, items: s.items.filter((_, j) => j !== ii) }))} className="shrink-0 px-2 text-white/35 hover:text-white" aria-label="Remove line">
+                                ×
+                              </button>
+                            </div>
+                          ))}
+                          <button type="button" onClick={() => setSection(si, (s) => ({ ...s, items: [...s.items, { label: "", amount_cents: 0 }] }))} className="text-[12.5px] text-white/55 hover:text-white">
+                            + Add line
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => set("sections", [...c.sections, { title: "New section", items: [{ label: "", amount_cents: 0 }] }])} className="h-10 rounded-full border border-dashed border-line-strong px-4 text-[13px] text-white/60 hover:text-white">
+                      + Add section
+                    </button>
+                  </div>
+                </div>
+
+                <label className="block">
+                  <span className={label}>Scope of work · one item per line</span>
+                  <Area value={c.scope} onChange={(v) => set("scope", v)} rows={8} placeholder="Remove existing vanity and tile…" />
+                </label>
+                <label className="block">
+                  <span className={label}>Not included · one per line</span>
+                  <Area value={c.exclusions} onChange={(v) => set("exclusions", v)} />
+                </label>
+                <label className="block">
+                  <span className={label}>Assumptions · one per line</span>
+                  <Area value={c.assumptions} onChange={(v) => set("assumptions", v)} />
+                </label>
+
+                <div>
+                  <span className={label}>
+                    Payment schedule · <span className={Math.abs(pctSum - 100) > 0.001 ? "text-red-300" : ""}>{pctSum}% of 100%</span>
+                  </span>
+                  <div className="mt-3 space-y-2">
+                    {c.payments.map((m, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <input value={m.label} onChange={(e) => set("payments", c.payments.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className={`${input} text-[14px]`} />
+                        <input type="number" min={0} max={100} step={1} value={m.pct} onChange={(e) => set("payments", c.payments.map((x, j) => (j === i ? { ...x, pct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } : x)))} className={`${input} w-20 shrink-0 text-right text-[14px]`} />
+                        <span className="w-24 shrink-0 text-right text-[13px] tabular-nums text-white/50">{usd(amounts[i])}</span>
+                        <button type="button" onClick={() => set("payments", c.payments.filter((_, j) => j !== i))} className="shrink-0 px-2 text-white/35 hover:text-white" aria-label="Remove payment">
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => set("payments", [...c.payments, { label: "Milestone", pct: 0 }])} className="text-[12.5px] text-white/55 hover:text-white">
+                      + Add payment
+                    </button>
+                  </div>
+                </div>
+
+                <label className="block">
+                  <span className={label}>Who does the work</span>
+                  <Area value={c.performed_by} onChange={(v) => set("performed_by", v)} rows={2} />
+                </label>
+                <label className="block">
+                  <span className={label}>Terms · one per line</span>
+                  <Area value={c.terms} onChange={(v) => set("terms", v)} rows={6} />
+                </label>
+              </div>
+            )}
+
+            {msg && <p className={`mt-6 rounded-xl border px-4 py-3 text-[13.5px] ${msg.tone === "err" ? "border-red-400/40 text-red-200" : "border-line-strong text-white/80"}`}>{msg.text}</p>}
+            {sentToken && (
+              <div className="mt-4 rounded-2xl border border-white/30 p-5">
+                <p className="text-[14px]">Proposal link</p>
+                <p className="mt-1 break-all font-mono text-[12px] text-white/55">{linkFor(sentToken)}</p>
+                <ShareRow t={sentToken} />
+              </div>
+            )}
+
+            <div className="sticky bottom-0 mt-8 flex flex-wrap items-center gap-3 border-t border-line bg-ink/95 py-4 backdrop-blur">
+              <button type="button" disabled={pending} onClick={() => save()} className="h-11 rounded-full border border-line-strong px-6 text-[13.5px] text-white hover:border-white disabled:opacity-40">
+                Save draft
+              </button>
+              <button type="button" disabled={pending || total <= 0} onClick={send} className="h-11 rounded-full bg-white px-6 text-[13.5px] font-medium text-black disabled:opacity-40">
+                {pending ? "Working…" : `Send to customer · ${usd(total)}`}
+              </button>
+              {draftId && (
+                <button type="button" disabled={pending} onClick={discard} className="ml-auto text-[13px] text-white/45 hover:text-red-200">
+                  Delete draft
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      <aside className="space-y-4 lg:col-span-4">
+        <div className="rounded-[20px] border border-line p-5">
+          <p className="eyebrow">Customer</p>
+          <p className="mt-3 text-[15px]">{customer.name ?? "No customer on file"}</p>
+          <p className="mt-1 text-[13px] text-white/50">{[customer.email, customer.phone].filter(Boolean).join(" · ") || "Add contact details on the lead to email or text the link."}</p>
+        </div>
+        <div className="rounded-[20px] border border-line p-5">
+          <p className="eyebrow">History</p>
+          {history.length === 0 ? (
+            <p className="mt-3 text-[13px] text-white/50">Nothing sent yet.</p>
+          ) : (
+            <ul className="mt-3 space-y-4">
+              {history.map((h) => (
+                <li key={h.id} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-[14px]">Rev. {h.revision}</p>
+                    <span className={`font-mono text-[10.5px] uppercase tracking-[0.1em] ${PROPOSAL_STATUS[h.status]?.tone === "good" ? "text-emerald-300" : PROPOSAL_STATUS[h.status]?.tone === "bad" ? "text-red-300" : "text-white/50"}`}>{PROPOSAL_STATUS[h.status]?.l ?? h.status}</span>
+                  </div>
+                  <p className="mt-1 text-[13px] tabular-nums text-white/60">{usd(h.total_cents)}</p>
+                  <p className="mt-1 text-[12px] text-white/40">
+                    {h.sent_at && `Sent ${new Date(h.sent_at).toLocaleDateString()}`}
+                    {h.viewed_at && ` · opened ${new Date(h.viewed_at).toLocaleDateString()}`}
+                    {h.signed_at && ` · signed by ${h.signer_name} ${new Date(h.signed_at).toLocaleDateString()}`}
+                    {h.declined_at && ` · declined ${new Date(h.declined_at).toLocaleDateString()}`}
+                  </p>
+                  {h.decline_reason && <p className="mt-1 text-[12.5px] text-white/60">“{h.decline_reason}”</p>}
+                  {h.public_token && h.status !== "draft" && <ShareRow t={h.public_token} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
