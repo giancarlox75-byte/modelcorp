@@ -96,7 +96,7 @@ export function ThreadView({
           lastDay = d;
           return (
             <div key={m.id}>
-              {showDay && <p className="my-5 text-center font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/30">{d}</p>}
+              {showDay && <p suppressHydrationWarning className="my-5 text-center font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/30">{d}</p>}
               <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                 <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${mine ? "bg-white text-black" : "border border-line bg-ink-2"}`}>
                   {!mine && (
@@ -106,7 +106,7 @@ export function ThreadView({
                   )}
                   {m.body !== "(attachment)" && <p className="whitespace-pre-wrap break-words text-[14.5px] leading-relaxed">{m.body}</p>}
                   {m.attachment_paths && m.attachment_paths.length > 0 && <Photos paths={m.attachment_paths} urls={urls} />}
-                  <p className={`mt-1 text-right text-[10.5px] ${mine ? "text-black/45" : "text-white/35"}`}>
+                  <p suppressHydrationWarning className={`mt-1 text-right text-[10.5px] ${mine ? "text-black/45" : "text-white/35"}`}>
                     {new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                     {m.id === lastMine?.id && seenBy.length > 0 && ` · Read by ${seenBy.join(", ")}`}
                   </p>
