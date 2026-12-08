@@ -67,8 +67,12 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
     for (const p of (extra ?? []) as StudioProduct[]) products.push({ ...normalizeProduct(p), archived: true } as StudioProduct & { archived: boolean });
   }
 
+  const { data: card } = await supabase.rpc("get_rate_card");
+  const rates = ((card as { rates?: Record<string, number> } | null)?.rates ?? null);
+
   return (
     <Studio
+      rates={rates}
       project={{ id: project.id, name: project.name }}
       initialScene={initialScene}
       versions={versions}

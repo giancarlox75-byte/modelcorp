@@ -44,6 +44,8 @@ export interface StudioProps {
   backHref: string;
   /** Real products from the catalog that can stand in for fixtures and finishes. */
   products?: StudioCatalogProduct[];
+  /** Owner's rate card overrides ("table.key" → number). */
+  rates?: Record<string, number> | null;
 }
 
 type ViewMode = "3d" | "plan";
@@ -58,7 +60,7 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function Studio({ project, initialScene, versions: initialVersions, initialVersionId, roomSource, lastEstimate, actions, backHref, products = [] }: StudioProps) {
+export function Studio({ project, initialScene, versions: initialVersions, initialVersionId, roomSource, lastEstimate, actions, backHref, products = [], rates = null }: StudioProps) {
   const h = useHistory<DesignScene>(initialScene);
   const scene = h.value;
   const { width: W, depth: D, height: H } = scene.room;
@@ -85,7 +87,7 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
   const sel = scene.objects.find((o) => o.id === selected) ?? null;
   const dirty = key(scene) !== savedKey;
   const productMap = useMemo(() => Object.fromEntries(products.map((p) => [p.id, p])), [products]);
-  const est = useMemo(() => estimateFromScene(scene, { products: productMap }), [scene, productMap]);
+  const est = useMemo(() => estimateFromScene(scene, { products: productMap, rates }), [scene, productMap, rates]);
   const accent = accentFor(scene.room.type);
   const overlapsList = useMemo(() => findOverlaps(scene), [scene]);
   const currentVersion = versions.find((v) => v.id === versionId) ?? null;

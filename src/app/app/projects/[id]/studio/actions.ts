@@ -56,7 +56,9 @@ export async function saveEstimate(projectId: string, versionId: string): Promis
     const { data: rows } = await supabase.from("catalog_products").select(STUDIO_PRODUCT_COLUMNS).in("id", ids);
     for (const r of (rows ?? []) as StudioProduct[]) products[r.id] = normalizeProduct(r);
   }
-  const est = estimateFromScene(scene, { products });
+  const { data: card } = await supabase.rpc("get_rate_card");
+  const rates = (card as { rates?: Record<string, number> } | null)?.rates ?? null;
+  const est = estimateFromScene(scene, { products, rates });
   const { data, error } = await supabase
     .from("estimates")
     .insert({

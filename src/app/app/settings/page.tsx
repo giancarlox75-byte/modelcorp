@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { ROLE_LABEL } from "@/lib/projects/types";
 import { Card, CardHeader, PageHeader } from "@/components/app/ui";
@@ -37,6 +38,15 @@ export default async function SettingsPage() {
             </div>
           </dl>
         </Card>
+        {["owner", "admin", "consultant"].includes(role) && (
+          <Card className="md:p-9 lg:col-span-2">
+            <CardHeader label="Pricing" />
+            <p className="text-[14px] leading-relaxed text-white/60">The planning rates the 3D studio prices designs with. Set them from your partner contractor&apos;s quotes and your supplier prices.</p>
+            <Link href="/app/settings/rates" className="mt-5 inline-flex h-10 items-center rounded-full bg-white px-5 text-[13.5px] font-medium text-black">
+              Open rate card
+            </Link>
+          </Card>
+        )}
       </div>
     </div>
   );

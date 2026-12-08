@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0011)
+## Data model (supabase/migrations/0001–0012)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -148,3 +148,12 @@ The default arrangement (`delivery_model = partner_gc_prime`) works like this:
 - Signing sets the contract price, contractor price, fee and prime contractor on `project_financials`. It books Model Corp.'s fee as a scheduled `fee` receipt from the contractor, not the homeowner's payments. It also marks the quote accepted and the contractor active. The contractor sees "View signed agreement" on their job.
 - Awarding a general contractor's quote under this arrangement is not a Model Corp. cost. `project_profitability.revenue_cents` is the fee in this arrangement and the contract price when Model Corp. holds the contract. Margin and "still owed" use it, and so does the owner dashboard.
 - Contractors carry their license number and state, insurance carrier and expiry, and address. A general contractor can't be marked verified without a license number.
+
+## Rate card (0012)
+
+The estimator's planning rates live in `src/lib/estimate/scene.ts` as built-in defaults. The owner can
+override any of them at **Settings → Rate card** (`/app/settings/rates`); overrides are stored as
+`platform_settings('rate_card') = { rates: { "table.key": n }, reviewed_on, note }` and read with
+`get_rate_card()`. The studio (client preview) and `saveEstimate` (server, authoritative) both pass the
+overrides to `estimateFromScene`, which calls `applyRates()` first. These are planning numbers for the
+first conversation; the customer's contract price comes from the partner contractor's quote plus the fee.

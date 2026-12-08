@@ -102,34 +102,59 @@ export const RATES = {
   rangePct: 0.15,
 };
 
+/** Bathroom fixture allowances (material, mid-grade), in dollars. Editable in the rate card. */
+export const FIXTURE_ALLOW = {
+  vanityFloatingDouble: 2400,
+  vanityFloatingSingle: 1100,
+  vanityDouble: 2000,
+  vanitySingle: 900,
+  faucetTrim: 320,
+  tubFreestanding: 2800,
+  tubFreestandingTrim: 900,
+  tubBuiltin: 1100,
+  tubBuiltinTrim: 450,
+  showerPan: 1200,
+  showerGlassLarge: 2400,
+  showerGlass: 1800,
+  showerTrim: 750,
+  toiletWallHung: 1300,
+  toiletTrim: 120,
+  mirrorLarge: 650,
+  mirror: 450,
+  pendantWet: 380,
+  towelWarmer: 520,
+  shelf: 160,
+};
+
 /** Fixture allowances (material) keyed by object kind and size. */
 function fixtureAllowance(o: SceneObject): { label: string; amount: number; trim: number } | null {
   const [w] = o.size;
+  const F = FIXTURE_ALLOW;
   switch (o.kind) {
     case "vanity_floating":
-      return w >= 1.2 ? { label: "Double floating vanity, stone top", amount: 2400, trim: 2 * 320 } : { label: "Single floating vanity, stone top", amount: 1100, trim: 320 };
+      return w >= 1.2 ? { label: "Double floating vanity, stone top", amount: F.vanityFloatingDouble, trim: 2 * F.faucetTrim } : { label: "Single floating vanity, stone top", amount: F.vanityFloatingSingle, trim: F.faucetTrim };
     case "vanity_double":
-      return { label: "Double floor-standing vanity, stone top", amount: 2000, trim: 2 * 320 };
+      return { label: "Double floor-standing vanity, stone top", amount: F.vanityDouble, trim: 2 * F.faucetTrim };
     case "vanity_single":
-      return { label: "Single floor-standing vanity", amount: 900, trim: 320 };
+      return { label: "Single floor-standing vanity", amount: F.vanitySingle, trim: F.faucetTrim };
     case "tub_freestanding":
-      return { label: "Freestanding soaking tub", amount: 2800, trim: 900 };
+      return { label: "Freestanding soaking tub", amount: F.tubFreestanding, trim: F.tubFreestandingTrim };
     case "tub_builtin":
-      return { label: "Built-in alcove tub", amount: 1100, trim: 450 };
+      return { label: "Built-in alcove tub", amount: F.tubBuiltin, trim: F.tubBuiltinTrim };
     case "shower_walkin": {
       const large = w * o.size[2] >= 1.6;
-      return { label: large ? "Walk-in shower, large glass enclosure" : "Walk-in shower, glass panel", amount: 1200 + (large ? 2400 : 1800), trim: 750 };
+      return { label: large ? "Walk-in shower, large glass enclosure" : "Walk-in shower, glass panel", amount: F.showerPan + (large ? F.showerGlassLarge : F.showerGlass), trim: F.showerTrim };
     }
     case "toilet":
-      return { label: "Wall-hung toilet with in-wall carrier", amount: 1300, trim: 120 };
+      return { label: "Wall-hung toilet with in-wall carrier", amount: F.toiletWallHung, trim: F.toiletTrim };
     case "mirror":
-      return { label: "Backlit mirror", amount: w >= 1.2 ? 650 : 450, trim: 0 };
+      return { label: "Backlit mirror", amount: w >= 1.2 ? F.mirrorLarge : F.mirror, trim: 0 };
     case "pendant":
-      return { label: "Pendant light (wet-rated)", amount: 380, trim: 0 };
+      return { label: "Pendant light (wet-rated)", amount: F.pendantWet, trim: 0 };
     case "towel_rack":
-      return { label: "Heated towel warmer", amount: 520, trim: 0 };
+      return { label: "Heated towel warmer", amount: F.towelWarmer, trim: 0 };
     case "shelf":
-      return { label: "Floating shelf", amount: 160, trim: 0 };
+      return { label: "Floating shelf", amount: F.shelf, trim: 0 };
     default:
       return null; // decor is not priced
   }
@@ -154,6 +179,8 @@ export interface SceneEstimateOptions {
   products?: Record<string, StudioProduct>;
   /** For price-age checks (defaults to now). */
   now?: number;
+  /** Owner's rate card overrides ("table.key" → number); built-in planning rates otherwise. */
+  rates?: Record<string, number> | null;
 }
 
 const usd0 = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -181,6 +208,7 @@ function surfaceFromCatalog(spec: SurfaceSpec, sqft: number, opts: SceneEstimate
 }
 
 export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions = {}): SceneEstimate {
+  applyRates(opts.rates);
   if (scene.room.type !== "bathroom") return estimateRoom(scene, opts);
   const { room, objects } = scene;
   const floorSqft = room.width * room.depth * M2_TO_SQFT;
@@ -409,21 +437,41 @@ const ROOM_RATES = {
   backsplashLaborSqft: 18,
   framingInsulDrywallSqft: 9,
   ceilingDrywallSqft: 4,
+  openShelvingLf: 120,
+  demoSqftLight: 3,
+  basementPrepSqft: 1.5,
+  disposalSmall: 400,
+  wetBarPlumbing: 3500,
+  electricalKitchen: 2800,
+  electricalBasement: 1800,
+  electricalRoom: 600,
+  carpentryBase: 600,
+  carpentryPerItem: 60,
+  range48: 7500,
+  range36: 3500,
+  range30: 1800,
+  wallOven: 4200,
+  fridgePanel: 7000,
+  fridge: 2400,
+  dishwasher: 900,
+  hood36: 1100,
+  hood30: 800,
 };
 
 function applianceAllowance(o: SceneObject): { label: string; amount: number } | null {
   const w = o.size[0];
+  const R = ROOM_RATES;
   switch (o.kind) {
     case "range":
-      return w > 1.0 ? { label: "Pro range, 48″", amount: 7500 } : w > 0.85 ? { label: "Range, 36″", amount: 3500 } : { label: "Range, 30″", amount: 1800 };
+      return w > 1.0 ? { label: "Pro range, 48″", amount: R.range48 } : w > 0.85 ? { label: "Range, 36″", amount: R.range36 } : { label: "Range, 30″", amount: R.range30 };
     case "cooktop_wall_oven":
-      return { label: "Double wall oven", amount: 4200 };
+      return { label: "Double wall oven", amount: R.wallOven };
     case "fridge":
-      return o.props?.panel ? { label: "Panel-ready built-in refrigerator", amount: 7000 } : { label: "Refrigerator", amount: 2400 };
+      return o.props?.panel ? { label: "Panel-ready built-in refrigerator", amount: R.fridgePanel } : { label: "Refrigerator", amount: R.fridge };
     case "dishwasher":
-      return { label: "Dishwasher", amount: 900 };
+      return { label: "Dishwasher", amount: R.dishwasher };
     case "range_hood":
-      return { label: w > 0.85 ? "Range hood, 36″" : "Range hood, 30″", amount: w > 0.85 ? 1100 : 800 };
+      return { label: w > 0.85 ? "Range hood, 36″" : "Range hood, 30″", amount: w > 0.85 ? R.hood36 : R.hood30 };
     default:
       return null;
   }
@@ -513,7 +561,7 @@ function estimateRoom(scene: DesignScene, opts: SceneEstimateOptions): SceneEsti
         break;
       case "cabinet_wall":
         cabinetLf += lf(o);
-        a = { label: o.props?.open ? "Open shelving" : o.props?.glass ? "Glass-front wall cabinet" : "Wall cabinet", amount: lf(o) * (o.props?.open ? 120 : R.wallCabLf), basis: `${lf(o).toFixed(1)} lf @ $${o.props?.open ? 120 : R.wallCabLf}/lf` };
+        a = { label: o.props?.open ? "Open shelving" : o.props?.glass ? "Glass-front wall cabinet" : "Wall cabinet", amount: lf(o) * (o.props?.open ? R.openShelvingLf : R.wallCabLf), basis: `${lf(o).toFixed(1)} lf @ $${o.props?.open ? R.openShelvingLf : R.wallCabLf}/lf` };
         break;
       case "cabinet_tall":
         cabinetLf += lf(o);
@@ -572,8 +620,8 @@ function estimateRoom(scene: DesignScene, opts: SceneEstimateOptions): SceneEsti
 
   // Labor and trades
   const floorLabor = R.floorLabor[room.floor.material] ?? 6;
-  lines.push({ id: "demo", category: "Labor & trades", label: basement ? "Site prep" : "Demolition", basis: basement ? `${sq(floorSqft)} @ $1.5/sq ft` : `${sq(floorSqft)} @ $${kitchen ? RATES.demolitionSqft : 3}/sq ft`, amount: floorSqft * (basement ? 1.5 : kitchen ? RATES.demolitionSqft : 3) });
-  lines.push({ id: "disposal", category: "Labor & trades", label: "Disposal and dumpster", basis: "flat", amount: kitchen || basement ? RATES.disposal : 400 });
+  lines.push({ id: "demo", category: "Labor & trades", label: basement ? "Site prep" : "Demolition", basis: basement ? `${sq(floorSqft)} @ $${R.basementPrepSqft}/sq ft` : `${sq(floorSqft)} @ $${kitchen ? RATES.demolitionSqft : R.demoSqftLight}/sq ft`, amount: floorSqft * (basement ? R.basementPrepSqft : kitchen ? RATES.demolitionSqft : R.demoSqftLight) });
+  lines.push({ id: "disposal", category: "Labor & trades", label: "Disposal and dumpster", basis: "flat", amount: kitchen || basement ? RATES.disposal : R.disposalSmall });
   if (basement) {
     const wallSqft = totalWallSqft - openingsSqft;
     lines.push({ id: "frame", category: "Labor & trades", label: "Framing, insulation and drywall · walls", basis: `${sq(wallSqft)} @ $${R.framingInsulDrywallSqft}/sq ft`, amount: wallSqft * R.framingInsulDrywallSqft });
@@ -583,12 +631,12 @@ function estimateRoom(scene: DesignScene, opts: SceneEstimateOptions): SceneEsti
   if (accentSqft > 0 && accent.material !== "paint" && accent.material !== "wallpaper") lines.push({ id: "accentLabor", category: "Labor & trades", label: kitchen ? "Backsplash installation" : "Accent wall installation", basis: `${sq(accentSqft)} @ $${R.backsplashLaborSqft}/sq ft`, amount: accentSqft * R.backsplashLaborSqft });
   if (cabinetLf > 0) lines.push({ id: "cabinstall", category: "Labor & trades", label: "Cabinet and built-in installation", basis: `${cabinetLf.toFixed(1)} lf @ $${R.cabinetInstallLf}/lf`, amount: cabinetLf * R.cabinetInstallLf });
   if (wet > 0) {
-    const base = kitchen ? RATES.plumbing : 3500;
+    const base = kitchen ? RATES.plumbing : R.wetBarPlumbing;
     lines.push({ id: "plumb", category: "Labor & trades", label: kitchen ? "Plumbing: sink, dishwasher, ice maker" : "Plumbing for the wet bar", basis: `base $${base.toLocaleString()} + ${Math.ceil(wet)} connections${basement ? " · a drain below the sewer line may need a pump, confirmed on site" : ""}`, amount: base + Math.ceil(wet) * RATES.plumbingPerWetFixture });
   }
-  const elecBase = kitchen ? 2800 : basement ? 1800 : 600;
+  const elecBase = kitchen ? R.electricalKitchen : basement ? R.electricalBasement : R.electricalRoom;
   lines.push({ id: "elec", category: "Labor & trades", label: kitchen ? "Electrical: appliance circuits, outlets, lighting" : "Electrical: outlets, switches, lighting", basis: `base $${elecBase.toLocaleString()} + ${lights} lighting points @ $${RATES.electricalPerLight}`, amount: elecBase + lights * RATES.electricalPerLight });
-  if (fixtures > 0 && !kitchen) lines.push({ id: "install", category: "Labor & trades", label: "Finish carpentry and installation", basis: `${fixtures} items`, amount: 600 + fixtures * 60 });
+  if (fixtures > 0 && !kitchen) lines.push({ id: "install", category: "Labor & trades", label: "Finish carpentry and installation", basis: `${fixtures} items`, amount: R.carpentryBase + fixtures * R.carpentryPerItem });
 
   for (const l of lines) l.amount = Math.round(l.amount);
   const subtotal = lines.reduce((s2, l) => s2 + l.amount, 0);
@@ -625,4 +673,35 @@ function estimateRoom(scene: DesignScene, opts: SceneEstimateOptions): SceneEsti
     catalog,
     status: "preliminary",
   };
+}
+
+/* ───────────────── Rate card ───────────────── */
+
+/** Every planning rate the estimator uses, by table. Owner overrides are stored as "table.key" → number. */
+const RATE_TABLES = {
+  base: RATES as unknown as Record<string, number>,
+  room: ROOM_RATES as unknown as Record<string, number>,
+  floorLabor: ROOM_RATES.floorLabor as Record<string, number>,
+  surface: SURFACE_ALLOWANCE as Record<string, number>,
+  counter: COUNTER_ALLOWANCE,
+  fixture: FIXTURE_ALLOW as unknown as Record<string, number>,
+};
+export type RateTable = keyof typeof RATE_TABLES;
+const snapshot = (t: Record<string, unknown>) => Object.fromEntries(Object.entries(t).filter(([, v]) => typeof v === "number")) as Record<string, number>;
+/** The built-in planning rates, before any owner override. */
+export const DEFAULT_RATES: Record<RateTable, Record<string, number>> = Object.fromEntries(Object.entries(RATE_TABLES).map(([k, t]) => [k, snapshot(t)])) as Record<RateTable, Record<string, number>>;
+
+/**
+ * Reset every table to the built-in defaults, then apply owner overrides.
+ * The estimator is synchronous, so applying at the start of each estimate is safe.
+ */
+export function applyRates(overrides: Record<string, number> | null | undefined) {
+  for (const [table, defaults] of Object.entries(DEFAULT_RATES)) Object.assign(RATE_TABLES[table as RateTable], defaults);
+  if (!overrides) return;
+  for (const [k, v] of Object.entries(overrides)) {
+    const [table, key] = k.split(".") as [RateTable, string];
+    const t = RATE_TABLES[table];
+    if (!t || !(key in DEFAULT_RATES[table]) || typeof v !== "number" || !Number.isFinite(v) || v < 0) continue;
+    t[key] = v;
+  }
 }
