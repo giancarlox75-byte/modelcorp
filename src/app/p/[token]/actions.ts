@@ -43,3 +43,14 @@ export async function declineProposal(token: string, _: PublicProposalState, for
   revalidatePath(`/p/${token}`);
   return { ok: true };
 }
+
+export async function requestProposalChanges(token: string, _: PublicProposalState, form: FormData): Promise<PublicProposalState> {
+  if (!TOKEN.test(token)) return { error: "This proposal link isn't valid." };
+  const note = String(form.get("note") ?? "").trim();
+  if (note.length < 3) return { error: "Tell us what you'd like changed." };
+  const { supabase } = await client();
+  const { error } = await supabase.rpc("request_proposal_changes", { p_token: token, p_note: note.slice(0, 4000) });
+  if (error) return { error: error.code === "22023" ? error.message : "Something went wrong. Please try again." };
+  revalidatePath(`/p/${token}`);
+  return { ok: true };
+}

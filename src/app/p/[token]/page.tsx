@@ -7,7 +7,7 @@ import { site, telHref } from "@/lib/site";
 import { ProposalDocument } from "@/components/proposals/ProposalDocument";
 import { PrintButton, SignPanel } from "@/components/proposals/SignPanel";
 import { totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
-import { declineProposal, signProposal } from "./actions";
+import { declineProposal, requestProposalChanges, signProposal } from "./actions";
 
 // A private link: never indexed, never cached.
 export const dynamic = "force-dynamic";
@@ -25,6 +25,8 @@ interface PublicProposal {
   signature: string | null;
   declined_at: string | null;
   superseded: boolean;
+  change_request?: string | null;
+  change_requested_at?: string | null;
   project: { name: string; room_type: string | null; address: string | null };
 }
 
@@ -44,6 +46,7 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
   if (p.status === "approved") banner = k ? `Signed. Thank you! ${k} will contact you about the deposit, and we'll schedule the site verification.` : "Signed. Thank you! We'll be in touch to collect the deposit and schedule the site verification.";
   else if (p.status === "declined") banner = "You declined this proposal. If you'd like a revised version, just let us know.";
   else if (p.status === "revised" || p.superseded) banner = "A newer version of this proposal has been sent. Please use the latest link we sent you.";
+  else if (p.change_requested_at && open) banner = "You asked for changes. We're preparing a revised proposal; you can still sign this version if you prefer.";
   else if (expired) banner = "This proposal has expired. Contact us and we'll send an updated one.";
 
   return (
@@ -65,7 +68,7 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
         signed={p.signed_at && p.signer_name ? { name: p.signer_name, at: p.signed_at, signature: p.signature } : null}
         declinedAt={p.declined_at}
       />
-      {open && <SignPanel sign={signProposal.bind(null, token)} decline={declineProposal.bind(null, token)} total={usd(totalOf(p.content))} contractor={k} />}
+      {open && <SignPanel sign={signProposal.bind(null, token)} decline={declineProposal.bind(null, token)} changes={requestProposalChanges.bind(null, token)} total={usd(totalOf(p.content))} contractor={k} requested={p.change_request ?? null} />}
       {contact.length > 0 && (
         <p className="mx-auto mt-8 max-w-[860px] text-center text-[13px] text-white/50 print:hidden">
           Questions? {contact.reduce<ReactNode[]>((a, c, i) => (i ? [...a, " · ", c] : [c]), [])}

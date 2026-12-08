@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0017)
+## Data model (supabase/migrations/0001–0019)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -211,3 +211,13 @@ The customer dashboard shows a "Needs your decision" list (designs to approve, c
   - once verified, a contractor can't edit its own license or insurance details.
   Internal notes moved to `contractor_notes` (staff only); the contractor can read its own `contractors` row, so notes there were visible to them.
 - **Invitations.** Staff create a link (`contractor_invites`, 14 days) for an existing record or a new company. `/join/[token]` lets the contractor create a login (the invite is claimed during sign-up) or sign in and accept. Contractors who sign up without one apply at `/app/profile` and upload their documents there.
+
+## Admin: calendar, messages, proposals, reports, documents (0018–0019)
+
+- **Calendar** (`/app/calendar`, month / week / day). `appointments` are calendar events: kind (consultation, site measure, property inspection, contractor visit, construction start, install, delivery, milestone, permit inspection, final walkthrough, meeting, other), title, project, team member (`assigned_to`), contractor, all-day, location, notes, and whether the homeowner sees it. Times are entered and shown in the browser's timezone. Saving checks `calendar_conflicts()`: overlapping events for the same team member or contractor, and contractor days off (`contractor_unavailability`); staff can save anyway. A new contractor on an event, a reschedule or a cancellation notifies the contractor and (if visible) the homeowner; notification text gives the time in UTC. Contractors see their own events under "Schedule" and mark their own days off. Project milestones show on the calendar.
+- **Messages.** Each project has an internal thread (channel `internal`) only staff can read, alongside the homeowner and contractor threads. Messages can carry photos and files (`messages.attachment_paths`, checked by `valid_message_paths()`; files live in `project-media` under `<project>/msg/<sender>/`, or `<project>/docs/internal-msg/` for internal threads, which only staff can read). Each thread shows who has read the latest message (`thread_read_by()`).
+- **Proposals.** Sections can be marked taxable; a sales tax rate and a discount (with a reason) are optional. The total is subtotal − discount + tax on the taxable share after discount (`breakdown()` in `src/lib/proposals/types.ts`); the stored total and the payment schedule use it. Sales tax is excluded from Model Corp.'s fee on partner contracts. From the private link the homeowner can sign, decline, or request changes (`request_proposal_changes()`), which notifies staff and shows on the proposal page; the proposal stays open.
+- **Walkthrough sign-off** takes an optional 1–5 rating, used by the satisfaction report.
+- **Reports** (`/app/reports`, owner and admin): revenue by month (contracted vs cash), revenue by project, expenses by project, gross profit (projected and actual cash), contractor performance, completion times, delayed projects, lead conversion (by month and source), customer satisfaction. Each exports as CSV (`/app/reports/export`). All figures come from records; empty tables mean no records yet.
+- **Overview dashboard** (staff): attention required (delayed projects, overdue and blocked tasks, contractor issues, customers waiting on us, change orders awaiting approval, invoices and overdue customer payments, upcoming deadlines), project / customer / contractor counts, and for the owner and admins: customer payments outstanding, contractor payments pending, expenses, estimated profit and a six-month revenue chart, plus recent activity.
+- **Documents** (`/app/documents`, staff): every project's documents with filters by project, type, visibility and search; upload to any project and change who can see each file.

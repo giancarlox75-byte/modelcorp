@@ -30,7 +30,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
     supabase.from("estimates").select("id, total_cents, created_at, line_items").eq("project_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase
       .from("proposals")
-      .select("id, revision, status, title, total_cents, markup_pct, valid_until, estimate_id, content, sent_at, viewed_at, signed_at, signer_name, declined_at, decline_reason, public_token, delivery_model, contractor_id, quote_id, fee_pct, contractor_price_cents, contractor_approved_at")
+      .select("id, revision, status, title, total_cents, markup_pct, valid_until, estimate_id, content, sent_at, viewed_at, signed_at, signer_name, declined_at, decline_reason, change_request, change_requested_at, public_token, delivery_model, contractor_id, quote_id, fee_pct, contractor_price_cents, contractor_approved_at")
       .eq("project_id", id)
       .order("revision", { ascending: false }),
     project.lead_id ? supabase.from("leads").select("full_name, email, phone").eq("id", project.lead_id).maybeSingle() : Promise.resolve({ data: null }),

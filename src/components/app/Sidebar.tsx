@@ -32,6 +32,8 @@ export const ICONS = {
   bell: I("M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"),
   hardhat: I("M2 18h20M4 18v-3a8 8 0 0 1 16 0v3M10 7V4h4v3M12 4v4"),
   calendar: I("M4 6h16v15H4zM4 10h16M9 3v4M15 3v4"),
+  docs: I("M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"),
+  chart: I("M4 20V10M10 20V4M16 20v-7M22 20H2"),
   settings: I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1"),
 };
 
@@ -41,10 +43,11 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
   const main: NavItem[] = [
     { href: "/app", l: "Overview", icon: ICONS.overview },
   ];
-  if (contractor) main.push({ href: "/app/jobs", l: "My jobs", icon: ICONS.hardhat }, { href: "/app/bids", l: "Bid requests", icon: ICONS.estimate }, { href: "/app/profile", l: "Company profile", icon: ICONS.pros });
+  if (contractor) main.push({ href: "/app/jobs", l: "My jobs", icon: ICONS.hardhat }, { href: "/app/calendar", l: "Schedule", icon: ICONS.calendar }, { href: "/app/bids", l: "Bid requests", icon: ICONS.estimate }, { href: "/app/profile", l: "Company profile", icon: ICONS.pros });
   else main.push({ href: "/app/projects", l: "Projects", icon: ICONS.projects });
   if (!contractor) main.push({ href: "/app/projects/new", l: staff ? "New project" : "Start a project", icon: ICONS.plus });
-  if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/proposals", l: "Proposals", icon: ICONS.estimate }, { href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros }, { href: "/app/bids", l: "Bids", icon: ICONS.estimate });
+  if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/proposals", l: "Proposals", icon: ICONS.estimate }, { href: "/app/calendar", l: "Calendar", icon: ICONS.calendar }, { href: "/app/consult", l: "Consultations", icon: ICONS.studio }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros }, { href: "/app/bids", l: "Bids", icon: ICONS.estimate }, { href: "/app/documents", l: "Documents", icon: ICONS.docs }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog });
+  if (role === "owner" || role === "admin") main.push({ href: "/app/reports", l: "Reports", icon: ICONS.chart });
   if (!staff && !contractor) main.push({ href: "/app/proposals", l: "Proposals", icon: ICONS.estimate });
   main.push({ href: "/app/messages", l: "Messages", icon: ICONS.messages });
   main.push({ href: "/app/notifications", l: "Notifications", icon: ICONS.bell });

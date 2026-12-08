@@ -10,6 +10,8 @@ export interface ProposalItem {
 export interface ProposalSection {
   title: string;
   items: ProposalItem[];
+  /** Sales tax applies to this section (materials, usually). */
+  taxable?: boolean;
 }
 export interface PaymentMilestone {
   label: string;
@@ -37,6 +39,11 @@ export interface ProposalContent {
   payments: PaymentMilestone[];
   terms: string;
   performed_by: string;
+  /** A discount off the subtotal, in cents, with the reason printed. */
+  discount_cents?: number;
+  discount_label?: string;
+  /** Sales tax rate (%) applied to taxable sections. Enter the rate the contractor actually collects. */
+  tax_pct?: number;
 }
 
 export const PROPOSAL_STATUS: Record<string, { l: string; tone: "muted" | "live" | "good" | "bad" }> = {
@@ -122,7 +129,21 @@ export function scopeFromEstimate(lines: EstimateLine[]): string {
     .join("\n");
 }
 
-export const totalOf = (c: Pick<ProposalContent, "sections">) => c.sections.reduce((s, sec) => s + sec.items.reduce((a, i) => a + (i.amount_cents || 0), 0), 0);
+type Priced = Pick<ProposalContent, "sections" | "discount_cents" | "tax_pct">;
+
+/** Subtotal, discount, tax (on taxable sections, after their share of the discount) and total, in cents. */
+export function breakdown(c: Priced) {
+  const sum = (sec: ProposalSection) => sec.items.reduce((a, i) => a + (i.amount_cents || 0), 0);
+  const subtotal = c.sections.reduce((s, sec) => s + sum(sec), 0);
+  const discount = Math.min(Math.max(Math.round(c.discount_cents ?? 0), 0), subtotal);
+  const taxableRaw = c.sections.filter((s) => s.taxable).reduce((s, sec) => s + sum(sec), 0);
+  const taxable = subtotal > 0 ? Math.round(taxableRaw * (1 - discount / subtotal)) : 0;
+  const rate = Math.min(Math.max(c.tax_pct ?? 0, 0), 25);
+  const tax = Math.round((taxable * rate) / 100);
+  return { subtotal, discount, taxable, rate, tax, total: subtotal - discount + tax };
+}
+
+export const totalOf = (c: Priced) => breakdown(c).total;
 
 /** Each milestone's amount; the last absorbs rounding, the same as the database. */
 export function paymentAmounts(total: number, payments: PaymentMilestone[]): number[] {

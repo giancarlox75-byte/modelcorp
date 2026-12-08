@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ProposalDocument } from "./ProposalDocument";
-import { PROPOSAL_STATUS, partnerPerformedBy, partnerTerms, paymentAmounts, scopeFromEstimate, sectionsFromEstimate, sectionsFromQuote, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import { PROPOSAL_STATUS, breakdown, partnerPerformedBy, partnerTerms, paymentAmounts, scopeFromEstimate, sectionsFromEstimate, sectionsFromQuote, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
 import { TRADE_LABEL, type Trade } from "@/lib/finance/types";
 import { site } from "@/lib/site";
 
@@ -31,6 +31,8 @@ export interface ProposalSummary {
   signer_name: string | null;
   declined_at: string | null;
   decline_reason: string | null;
+  change_request?: string | null;
+  change_requested_at?: string | null;
   viewed_at: string | null;
   public_token: string | null;
 }
@@ -127,7 +129,7 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
     contractor_price_cents: partner ? contractorPrice : null,
     contractor_approved: partner && approved,
   });
-  const fee = partner && contractorPrice != null ? total - contractorPrice : null;
+  const fee = partner && contractorPrice != null ? total - breakdown(c).tax - contractorPrice : null;
 
   // Partner: the customer price is the contractor's quote grossed up by Model Corp.'s fee.
   const priceFromQuote = (qid: string) => {
@@ -368,6 +370,10 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
                       <div key={si} className="rounded-2xl border border-line p-4">
                         <div className="flex gap-2">
                           <input value={sec.title} onChange={(e) => setSection(si, (s) => ({ ...s, title: e.target.value }))} className={`${input} font-medium`} />
+                          <label className="flex shrink-0 items-center gap-1.5 px-1 text-[12px] text-white/55" title="Sales tax applies to this section">
+                            <input type="checkbox" checked={!!sec.taxable} onChange={(e) => setSection(si, (s) => ({ ...s, taxable: e.target.checked }))} className="accent-white" />
+                            Taxable
+                          </label>
                           <button type="button" onClick={() => set("sections", c.sections.filter((_, i) => i !== si))} className="shrink-0 rounded-xl border border-line-strong px-3 text-[12px] text-white/50 hover:text-white" aria-label="Remove section">
                             Remove
                           </button>
@@ -394,6 +400,23 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
                     <button type="button" onClick={() => set("sections", [...c.sections, { title: "New section", items: [{ label: "", amount_cents: 0 }] }])} className="h-10 rounded-full border border-dashed border-line-strong px-4 text-[13px] text-white/60 hover:text-white">
                       + Add section
                     </button>
+                    <div className="grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-[1fr_9rem_7rem]">
+                      <input value={c.discount_label ?? ""} onChange={(e) => set("discount_label", e.target.value)} placeholder="Discount reason (optional)" className={`${input} text-[14px]`} />
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">−$</span>
+                        <input inputMode="decimal" aria-label="Discount amount" defaultValue={c.discount_cents ? dollars(c.discount_cents) : ""} key={`disc-${c.discount_cents ?? 0}`} onBlur={(e) => set("discount_cents", toCents(e.target.value))} placeholder="0" className={`${input} pl-8 text-right text-[14px] tabular-nums`} />
+                      </div>
+                      <div className="relative">
+                        <input inputMode="decimal" aria-label="Sales tax rate" defaultValue={c.tax_pct ? String(c.tax_pct) : ""} key={`tax-${c.tax_pct ?? 0}`} onBlur={(e) => set("tax_pct", Math.min(Math.max(Number(e.target.value.replace(/[^0-9.]/g, "")) || 0, 0), 25))} placeholder="0" className={`${input} pr-12 text-right text-[14px] tabular-nums`} />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-white/35">% tax</span>
+                      </div>
+                      <p className="text-[12px] text-white/40 sm:col-span-3">
+                        {(() => {
+                          const b = breakdown(c);
+                          return `Subtotal ${usd(b.subtotal)}${b.discount ? ` · discount −${usd(b.discount)}` : ""}${b.tax ? ` · tax ${usd(b.tax)} on ${usd(b.taxable)}` : ""} · total ${usd(b.total)}. Tax applies only to sections marked taxable; use the rate the contractor collects where the work is done.`;
+                        })()}
+                      </p>
+                    </div>
                   </div>
                 </div>
 
@@ -494,6 +517,12 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
                     {h.declined_at && ` · declined ${new Date(h.declined_at).toLocaleDateString()}`}
                   </p>
                   {h.decline_reason && <p className="mt-1 text-[12.5px] text-white/60">“{h.decline_reason}”</p>}
+                  {h.change_request && (
+                    <p className="mt-2 rounded-xl border border-amber-200/30 bg-amber-200/[0.04] px-3 py-2 text-[12.5px] text-white/75">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-amber-100/80">Changes requested{h.change_requested_at ? ` · ${new Date(h.change_requested_at).toLocaleDateString()}` : ""}</span>
+                      <br />“{h.change_request}”
+                    </p>
+                  )}
                   {h.public_token && h.status !== "draft" && <ShareRow t={h.public_token} />}
                 </li>
               ))}

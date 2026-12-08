@@ -32,7 +32,7 @@ export function Closeout({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (k: string) => setOpen(open === k ? null : k);
-  const underway = ["in_progress", "completed"].includes(projectStatus);
+  const underway = ["in_progress", "final_inspection", "completed"].includes(projectStatus);
   const remaining = items.filter((i) => i.status !== "accepted").length;
   const canAdd = underway && !signoff && (staff || customer);
 
@@ -125,6 +125,17 @@ export function Closeout({
                   <Label>Type your full name</Label>
                   <input name="signer_name" required minLength={2} maxLength={120} defaultValue={signerDefault} className={inputCls} />
                 </label>
+                <fieldset>
+                  <Label hint="optional">How did we do?</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <label key={n} className="cursor-pointer rounded-full border border-white/15 px-3.5 py-1.5 text-[13px] has-[:checked]:border-white has-[:checked]:bg-white has-[:checked]:text-black">
+                        <input type="radio" name="rating" value={n} className="sr-only" />
+                        {n} {n === 5 ? "· excellent" : n === 1 ? "· poor" : ""}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
                 <input name="note" maxLength={2000} placeholder="Comments (optional)" className={inputCls} />
               </ActionForm>
             )}

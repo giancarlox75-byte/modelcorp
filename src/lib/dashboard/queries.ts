@@ -1,4 +1,5 @@
 import "server-only";
+import { loadOps } from "./attention";
 import type { createClient } from "@/lib/supabase/server";
 import { integrations } from "@/lib/config";
 import { MEASUREMENT_LABEL, feetInches } from "@/lib/projects/types";
@@ -195,7 +196,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
   const finance = profile.role === "owner" || profile.role === "admin";
-  const [leads, recent, appts, proposals, projects, pending, profit] = await Promise.all([
+  const [leads, recent, appts, proposals, projects, pending, profit, ops] = await Promise.all([
     supabase.from("leads").select("status, created_at"),
     supabase.from("leads").select("id, full_name, city, region, source, status, created_at").order("created_at", { ascending: false }).limit(8),
     supabase
@@ -210,6 +211,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
     supabase.from("projects").select("status, channel"),
     supabase.from("contractors").select("id", { count: "exact", head: true }).eq("status", "pending"),
     finance ? supabase.from("project_profitability").select("*").neq("status", "cancelled") : Promise.resolve({ data: null }),
+    loadOps(supabase, finance),
   ]);
 
   const leadsByStatus: Record<string, number> = {};
@@ -263,6 +265,7 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
     projectsByChannel,
     wonThisMonth,
     contractorsPending: pending.count ?? 0,
+    ops,
     finance: finance ? summarizeFinance(((profit.data ?? []) as Record<string, unknown>[]).map(normalizeProfitability)) : null,
   };
 }

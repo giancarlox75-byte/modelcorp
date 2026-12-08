@@ -1,5 +1,5 @@
 import { site } from "@/lib/site";
-import { endSentence, lines, paymentAmounts, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import { breakdown, endSentence, lines, paymentAmounts, usd, type ProposalContent } from "@/lib/proposals/types";
 
 export interface ProposalDocProps {
   title: string;
@@ -34,7 +34,8 @@ function List({ title, body }: { title: string; body: string }) {
 
 /** The proposal as the customer reads, prints and signs it. Paper-style, black on white. */
 export function ProposalDocument({ title, revision, content: c, project, sentAt, validUntil, signed, declinedAt }: ProposalDocProps) {
-  const total = totalOf(c);
+  const b = breakdown(c);
+  const total = b.total;
   const k = c.contractor ?? null;
   const license = k?.license_number ? `License ${k.license_number}${k.license_state ? ` (${k.license_state})` : ""}` : null;
   const amounts = paymentAmounts(total, c.payments);
@@ -97,7 +98,10 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
             return (
               <div key={si} className="break-inside-avoid border-b border-black/10 last:border-b-0">
                 <div className="flex items-baseline justify-between gap-4 bg-black/[0.03] px-4 py-3">
-                  <p className="text-[14px] font-medium">{sec.title}</p>
+                  <p className="text-[14px] font-medium">
+                    {sec.title}
+                    {sec.taxable && (c.tax_pct ?? 0) > 0 && <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.1em] text-black/40">taxable</span>}
+                  </p>
                   <p className="text-[14px] font-medium tabular-nums">{usd(sub)}</p>
                 </div>
                 <ul>
@@ -114,6 +118,28 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
               </div>
             );
           })}
+          {(b.discount > 0 || b.tax > 0) && (
+            <div className="space-y-1.5 border-t border-black/10 px-4 py-3 text-[13.5px]">
+              <p className="flex justify-between gap-4 text-black/70">
+                <span>Subtotal</span>
+                <span className="tabular-nums">{usd(b.subtotal)}</span>
+              </p>
+              {b.discount > 0 && (
+                <p className="flex justify-between gap-4 text-black/70">
+                  <span>{c.discount_label || "Discount"}</span>
+                  <span className="tabular-nums">−{usd(b.discount)}</span>
+                </p>
+              )}
+              {b.tax > 0 && (
+                <p className="flex justify-between gap-4 text-black/70">
+                  <span>
+                    Sales tax {b.rate}% on {usd(b.taxable)} taxable
+                  </span>
+                  <span className="tabular-nums">{usd(b.tax)}</span>
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-4 bg-black px-4 py-4 text-white">
             <p className="text-[14px] font-medium">Total</p>
             <p className="text-[18px] font-semibold tabular-nums">{usd(total)}</p>

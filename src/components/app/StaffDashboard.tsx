@@ -3,6 +3,7 @@ import type { StaffDashboardData } from "@/lib/dashboard/types";
 import { STATUS_LABEL } from "@/lib/projects/types";
 import { money, pct } from "@/lib/finance/types";
 import { LEAD_PIPELINE, LEAD_STATUS_LABEL } from "@/lib/leads/status";
+import { ATTENTION_LABEL, type AttentionItem } from "@/lib/dashboard/attention";
 import { Card, CardHeader, Empty, PageHeader, Pill, PrimaryLink, Stat, StatGrid, relTime } from "./ui";
 
 const LEAD_STAGES: { key: string; l: string }[] = LEAD_PIPELINE.map((k) => ({ key: k, l: LEAD_STATUS_LABEL[k] }));
@@ -101,6 +102,89 @@ function FinanceBlock({ f }: { f: NonNullable<StaffDashboardData["finance"]> }) 
   );
 }
 
+function Attention({ items }: { items: AttentionItem[] }) {
+  const groups = (Object.keys(ATTENTION_LABEL) as AttentionItem["group"][]).map((g) => ({ g, list: items.filter((i) => i.group === g) })).filter((x) => x.list.length);
+  return (
+    <Card className="mt-4">
+      <CardHeader label="Attention required" right={items.length ? `${items.length} item${items.length === 1 ? "" : "s"}` : undefined} />
+      {groups.length === 0 ? (
+        <p className="text-[13.5px] text-white/45">Nothing needs attention right now: no delayed projects, overdue tasks, waiting customers, pending change orders or unreviewed invoices.</p>
+      ) : (
+        <div className="grid gap-x-8 gap-y-6 md:grid-cols-2 xl:grid-cols-3">
+          {groups.map(({ g, list }) => (
+            <div key={g}>
+              <p className="flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45">
+                {ATTENTION_LABEL[g]}
+                <span className="rounded-full bg-white px-1.5 text-[10px] text-black">{list.length}</span>
+              </p>
+              <ul className="mt-2 divide-y divide-line">
+                {list.slice(0, 5).map((i, k) => (
+                  <li key={k}>
+                    <Link href={i.href} className="block py-2 hover:text-white">
+                      <p className="truncate text-[13.5px]">{i.title}</p>
+                      {i.detail && <p className="truncate text-[12px] text-white/45">{i.detail}</p>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {list.length > 5 && <p className="mt-1 text-[12px] text-white/35">+{list.length - 5} more</p>}
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function RevenueChart({ months }: { months: { m: string; contracted: number; received: number; paid: number }[] }) {
+  const max = Math.max(1, ...months.flatMap((m) => [m.contracted, m.received, m.paid]));
+  const w = 100 / months.length;
+  const series = [
+    { k: "contracted" as const, l: "Contracted", fill: "white" },
+    { k: "received" as const, l: "Received", fill: "rgba(255,255,255,0.45)" },
+    { k: "paid" as const, l: "Paid out", fill: "rgba(255,255,255,0.18)" },
+  ];
+  const empty = months.every((m) => !m.contracted && !m.received && !m.paid);
+  return (
+    <Card className="lg:col-span-7">
+      <CardHeader label="Revenue · last 6 months" right={<Link href="/app/reports" className="hover:text-white">Reports →</Link>} />
+      <div className="flex flex-wrap gap-4 text-[12px] text-white/50">
+        {series.map((s) => (
+          <span key={s.k} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.fill }} /> {s.l}
+          </span>
+        ))}
+      </div>
+      {empty ? (
+        <p className="mt-6 text-[13px] text-white/40">No signed contracts or ledger entries in the last six months yet.</p>
+      ) : (
+        <>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-3 h-40 w-full" role="img" aria-label="Revenue by month">
+            {months.map((m, i) =>
+              series.map((s, j) => {
+                const h = (Math.max(m[s.k], 0) / max) * 38;
+                return (
+                  <rect key={`${i}-${j}`} x={i * w + w * (0.12 + j * 0.26)} y={39 - h} width={w * 0.22} height={h} fill={s.fill}>
+                    <title>{`${m.m} ${s.l.toLowerCase()}: ${money(m[s.k])}`}</title>
+                  </rect>
+                );
+              }),
+            )}
+            <line x1="0" x2="100" y1="39" y2="39" stroke="rgba(255,255,255,0.2)" strokeWidth="0.2" />
+          </svg>
+          <div className="mt-1 flex">
+            {months.map((m) => (
+              <span key={m.m} className="flex-1 text-center font-mono text-[10px] text-white/35">
+                {new Date(m.m + "-15T12:00:00Z").toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
+              </span>
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
 export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: number }) {
   const totalLeads = Object.values(data.leadsByStatus).reduce((a, b) => a + b, 0);
   const openLeads = totalLeads - (data.leadsByStatus.won ?? 0) - (data.leadsByStatus.lost ?? 0);
@@ -134,6 +218,58 @@ export function StaffDashboard({ data, now }: { data: StaffDashboardData; now: n
           <Stat label="Active projects" value={activeProjects} note={`${data.projectsByStatus.in_progress ?? 0} in construction · ${data.projectsByStatus.completed ?? 0} completed`} href="/app/projects" />
         </StatGrid>
       </div>
+
+      <div className="mt-4">
+        <StatGrid>
+          <Stat label="Active projects" value={data.ops.counts.active} note={`${data.ops.counts.upcoming} contracted or scheduled to start`} href="/app/projects" />
+          <Stat label="Completed projects" value={data.ops.counts.completed} />
+          <Stat label="Customers" value={data.ops.counts.customers} note="with a portal login" href="/app/leads" />
+          <Stat label="Approved contractors" value={data.ops.counts.contractors} note={data.contractorsPending ? `${data.contractorsPending} awaiting review` : undefined} href="/app/contractors" />
+        </StatGrid>
+      </div>
+
+      {data.ops.money && (
+        <div className="mt-4">
+          <StatGrid>
+            <Stat label="Customer payments outstanding" value={money(data.ops.money.customerOutstandingCents)} note={data.ops.money.customerOverdueCents ? `${money(data.ops.money.customerOverdueCents)} past due` : "scheduled in the ledger"} />
+            <Stat label="Contractor payments pending" value={money(data.ops.money.contractorPendingCents)} note="invoices submitted or approved, not paid" />
+            <Stat label="Expenses · 6 months" value={money(data.ops.money.expensesCents)} note="completed payouts and expenses" />
+            <Stat label="Estimated profit" value={data.finance ? money(data.finance.grossProfitCents) : "—"} note={data.finance?.margin != null ? `${(data.finance.margin * 100).toFixed(1)}% projected margin` : "revenue − projected cost"} href="/app/reports?r=profit" />
+          </StatGrid>
+        </div>
+      )}
+
+      <Attention items={data.ops.attention} />
+
+      {(data.ops.money || data.ops.activity.length > 0) && (
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-12">
+          {data.ops.money && <RevenueChart months={data.ops.money.months} />}
+          <Card className={data.ops.money ? "lg:col-span-5" : "lg:col-span-12"}>
+            <CardHeader label="Recent activity" right={<Link href="/app/notifications" className="hover:text-white">All →</Link>} />
+            {data.ops.activity.length === 0 ? (
+              <p className="text-[13px] text-white/40">No activity yet.</p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {data.ops.activity.map((a, i) => (
+                  <li key={i} className="py-2">
+                    {a.href ? (
+                      <Link href={a.href} className="text-[13.5px] hover:underline">
+                        {a.title}
+                      </Link>
+                    ) : (
+                      <p className="text-[13.5px]">{a.title}</p>
+                    )}
+                    <p className="truncate text-[12px] text-white/40">
+                      {relTime(a.at, now)}
+                      {a.body ? ` · ${a.body}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      )}
 
       {data.finance && <FinanceBlock f={data.finance} />}
 

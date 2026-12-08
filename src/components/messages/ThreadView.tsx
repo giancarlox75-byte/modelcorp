@@ -3,7 +3,9 @@
 import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useState } from "react";
 import type { SendState } from "@/app/app/messages/actions";
+import { Photos, SiteUpload } from "@/components/jobsite/kit";
 
 export interface ThreadMessage {
   id: string;
@@ -12,6 +14,7 @@ export interface ThreadMessage {
   sender_id: string;
   sender_name: string | null;
   sender_role: string | null;
+  attachment_paths?: string[];
 }
 
 const ROLE: Record<string, string> = { owner: "Model Corp.", admin: "Model Corp.", consultant: "Model Corp.", contractor: "Contractor", customer: "Homeowner" };
@@ -31,13 +34,25 @@ export function ThreadView({
   messages,
   send,
   placeholder,
+  urls = {},
+  readBy = [],
+  uploadFolder,
+  internal = false,
 }: {
   me: string;
   projectId: string;
   messages: ThreadMessage[];
   send: (s: SendState, f: FormData) => Promise<SendState>;
   placeholder: string;
+  urls?: Record<string, string>;
+  readBy?: { user_id: string; name: string | null; last_read_at: string }[];
+  uploadFolder?: string;
+  internal?: boolean;
 }) {
+  const [uploadKey, setUploadKey] = useState(0);
+  const [attach, setAttach] = useState(false);
+  const lastMine = [...messages].reverse().find((m) => m.sender_id === me);
+  const seenBy = lastMine ? readBy.filter((r) => r.last_read_at >= lastMine.created_at).map((r) => r.name?.split(" ")[0] ?? "Someone") : [];
   const router = useRouter();
   const [state, action, pending] = useActionState(send, undefined);
   const form = useRef<HTMLFormElement>(null);
@@ -45,7 +60,11 @@ export function ThreadView({
 
   // Clear the box after a successful send.
   useEffect(() => {
-    if (state?.ok) form.current?.reset();
+    if (state?.ok) {
+      form.current?.reset();
+      setUploadKey((k) => k + 1);
+      setAttach(false);
+    }
   }, [state]);
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages.length]);
 
@@ -85,8 +104,12 @@ export function ThreadView({
                       {m.sender_name ?? "Someone"} · {ROLE[m.sender_role ?? ""] ?? ""}
                     </p>
                   )}
-                  <p className="whitespace-pre-wrap break-words text-[14.5px] leading-relaxed">{m.body}</p>
-                  <p className={`mt-1 text-right text-[10.5px] ${mine ? "text-black/45" : "text-white/35"}`}>{new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
+                  {m.body !== "(attachment)" && <p className="whitespace-pre-wrap break-words text-[14.5px] leading-relaxed">{m.body}</p>}
+                  {m.attachment_paths && m.attachment_paths.length > 0 && <Photos paths={m.attachment_paths} urls={urls} />}
+                  <p className={`mt-1 text-right text-[10.5px] ${mine ? "text-black/45" : "text-white/35"}`}>
+                    {new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                    {m.id === lastMine?.id && seenBy.length > 0 && ` · Read by ${seenBy.join(", ")}`}
+                  </p>
                 </div>
               </div>
             </div>
@@ -94,13 +117,17 @@ export function ThreadView({
         })}
         <div ref={end} />
       </div>
-      <form ref={form} action={action} className="border-t border-line p-4 md:p-5">
+      <form ref={form} action={action} className={`border-t border-line p-4 md:p-5 ${internal ? "bg-amber-300/[0.03]" : ""}`}>
+        {uploadFolder && attach && (
+          <div className="mb-3">
+            <SiteUpload key={uploadKey} projectId={projectId} userId={me} name="attachments" folder={uploadFolder} accept="image/*,application/pdf" label="Photo or file" max={10} />
+          </div>
+        )}
         <div className="flex items-end gap-3">
           <textarea
             name="body"
             rows={2}
             maxLength={8000}
-            required
             placeholder={placeholder}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -110,6 +137,11 @@ export function ThreadView({
             }}
             className="min-h-[52px] w-full resize-y rounded-2xl border border-line-strong bg-transparent px-4 py-3 text-[15px] text-white outline-none placeholder:text-white/30 focus:border-white"
           />
+          {uploadFolder && (
+            <button type="button" onClick={() => setAttach((a) => !a)} aria-label="Attach photos or files" className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full border text-[20px] ${attach ? "border-white text-white" : "border-line-strong text-white/60 hover:text-white"}`}>
+              +
+            </button>
+          )}
           <button disabled={pending} className="h-[52px] shrink-0 rounded-full bg-white px-6 text-[14px] font-medium text-black disabled:opacity-40">
             {pending ? "Sending…" : "Send"}
           </button>

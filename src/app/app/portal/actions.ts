@@ -25,6 +25,7 @@ function refresh(projectId: string) {
   revalidatePath(`/app/projects/${projectId}/progress`);
   revalidatePath(`/app/projects/${projectId}`);
   revalidatePath("/app");
+  revalidatePath("/app/documents");
 }
 
 /* ───────────── Timeline ───────────── */
@@ -171,7 +172,8 @@ export async function reviewWalkthroughItem(projectId: string, id: string, accep
 
 export async function signoffWalkthrough(projectId: string, _: JobState, form: FormData): Promise<JobState> {
   const { supabase } = await getSessionProfile();
-  const { error } = await supabase.rpc("customer_signoff_walkthrough", { p_project: projectId, p_signer_name: text(form, "signer_name", 120), p_note: text(form, "note", 2000) || null });
+  const r = Number(form.get("rating"));
+  const { error } = await supabase.rpc("customer_signoff_walkthrough", { p_project: projectId, p_signer_name: text(form, "signer_name", 120), p_note: text(form, "note", 2000) || null, p_rating: r >= 1 && r <= 5 ? r : null });
   if (error) return fail(error, "Could not sign off.");
   refresh(projectId);
   return { ok: true };

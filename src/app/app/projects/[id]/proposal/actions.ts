@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessionProfile } from "@/lib/supabase/server";
-import { totalOf, type ProposalContent } from "@/lib/proposals/types";
+import { breakdown, totalOf, type ProposalContent } from "@/lib/proposals/types";
 
 const STAFF = ["owner", "admin", "consultant"];
 const Id = z.string().uuid();
@@ -25,6 +25,7 @@ const Content = z.object({
             }),
           )
           .max(200),
+        taxable: z.boolean().optional(),
       }),
     )
     .max(30),
@@ -36,6 +37,9 @@ const Content = z.object({
   terms: text(20000),
   performed_by: text(600),
   contractor: z.any().optional(),
+  discount_cents: z.number().int().min(0).max(100_000_000_00).optional(),
+  discount_label: text(160).optional(),
+  tax_pct: z.number().min(0).max(25).optional(),
 });
 
 const Draft = z.object({
@@ -86,6 +90,8 @@ export async function saveProposal(projectId: string, input: ProposalDraft): Pro
   }
 
   const total = totalOf(content);
+  // Sales tax is passed through to whoever collects it, never counted as fee.
+  const preTax = total - breakdown(content).tax;
   if (partner && d.quote_id) {
     const { data: q } = await s.supabase.from("quotes").select("contractor_id, total_cents").eq("id", d.quote_id).eq("project_id", projectId).maybeSingle();
     if (!q || q.contractor_id !== d.contractor_id) return { ok: false, error: "That quote isn't from the selected contractor on this project." };
@@ -104,7 +110,7 @@ export async function saveProposal(projectId: string, input: ProposalDraft): Pro
     quote_id: partner ? d.quote_id : null,
     fee_pct: partner ? d.fee_pct : null,
     contractor_price_cents: contractorPrice,
-    fee_cents: partner && contractorPrice != null ? Math.max(total - contractorPrice, 0) : null,
+    fee_cents: partner && contractorPrice != null ? Math.max(preTax - contractorPrice, 0) : null,
     contractor_approved_at: partner && d.contractor_approved ? new Date().toISOString() : null,
     contractor_approved_by: partner && d.contractor_approved ? s.user.id : null,
   };

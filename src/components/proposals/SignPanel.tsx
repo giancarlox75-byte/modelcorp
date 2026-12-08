@@ -59,11 +59,13 @@ function SignaturePad({ onChange }: { onChange: (path: string) => void }) {
   );
 }
 
-export function SignPanel({ sign, decline, total, contractor }: { sign: Action; decline: Action; total: string; contractor?: string | null }) {
+export function SignPanel({ sign, decline, changes, total, contractor, requested }: { sign: Action; decline: Action; changes: Action; total: string; contractor?: string | null; requested?: string | null }) {
   const [signState, signAction, signing] = useActionState(sign, undefined);
   const [declineState, declineAction, declining] = useActionState(decline, undefined);
+  const [changeState, changeAction, changing] = useActionState(changes, undefined);
   const [sig, setSig] = useState("");
-  const [mode, setMode] = useState<"sign" | "decline">("sign");
+  const [mode, setMode] = useState<"sign" | "decline" | "changes">("sign");
+  const [note, setNote] = useState("");
   // Controlled, so a failed attempt doesn't clear what the customer typed.
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -101,8 +103,33 @@ export function SignPanel({ sign, decline, total, contractor }: { sign: Action; 
             <button disabled={signing || !sig} className="inline-flex h-12 items-center rounded-full bg-black px-7 text-[14.5px] font-medium text-white disabled:opacity-40">
               {signing ? "Signing…" : "Sign proposal"}
             </button>
+            <button type="button" onClick={() => setMode("changes")} className="text-[13.5px] text-black/55 hover:text-black">
+              Request changes
+            </button>
             <button type="button" onClick={() => setMode("decline")} className="text-[13.5px] text-black/55 hover:text-black">
               Decline instead
+            </button>
+          </div>
+        </form>
+      ) : mode === "changes" ? (
+        <form action={changeAction}>
+          <h2 className="text-[22px] font-semibold tracking-[-0.03em]">Request changes</h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-black/60">Tell us what to change (scope, selections, timing or budget). This proposal stays open; we&apos;ll send a revised version and the price may change with it.</p>
+          {requested && !changeState?.ok && <p className="mt-4 rounded-lg border border-black/15 bg-black/[0.03] px-3 py-2 text-[13.5px] text-black/70">Your last request: {requested}</p>}
+          {changeState?.ok ? (
+            <p className="mt-5 rounded-lg border border-black/15 bg-black/[0.03] px-4 py-3 text-[14px]">Sent. The team has been notified and will follow up with a revised proposal.</p>
+          ) : (
+            <textarea name="note" value={note} onChange={(e) => setNote(e.target.value)} required rows={4} maxLength={4000} placeholder="For example: switch to the quartz countertop, remove the heated floor, start after March 1" className="mt-5 w-full rounded-lg border border-black/20 p-3 text-[15px] outline-none focus:border-black" />
+          )}
+          {changeState?.error && <p className="mt-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[13.5px] text-red-800">{changeState.error}</p>}
+          <div className="mt-5 flex flex-wrap items-center gap-4">
+            {!changeState?.ok && (
+              <button disabled={changing} className="inline-flex h-12 items-center rounded-full bg-black px-7 text-[14.5px] font-medium text-white disabled:opacity-40">
+                {changing ? "Sending…" : "Send request"}
+              </button>
+            )}
+            <button type="button" onClick={() => setMode("sign")} className="text-[13.5px] text-black/55 hover:text-black">
+              Back to signing
             </button>
           </div>
         </form>

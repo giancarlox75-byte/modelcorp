@@ -105,6 +105,8 @@ export interface StaffDashboardData {
   contractorsPending: number;
   /** Owner/admin only (null for consultants): totals from project_profitability. */
   finance: FinanceSummary | null;
+  /** Attention-required list, operating counts, money in motion and recent activity. */
+  ops: import("./attention").OpsSummary;
 }
 
 export interface FinanceSummary {
