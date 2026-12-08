@@ -56,6 +56,10 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
     const known = threads.find((t) => t.project_id === sel!.projectId && t.channel === sel!.channel && (t.contractor_id ?? null) === sel!.contractorId);
     let projectName = known?.project_name ?? null;
     let contractorName = known?.contractor_name ?? null;
+    if (!projectName && contractor) {
+      const { data: reqs } = await supabase.rpc("my_bid_requests");
+      projectName = ((reqs ?? []) as { project_id: string; project_name: string }[]).find((r) => r.project_id === sel!.projectId)?.project_name ?? null;
+    }
     if (!projectName && !contractor) {
       const { data: p } = await supabase.from("projects").select("name, owner_id").eq("id", sel.projectId).maybeSingle();
       projectName = p?.name ?? null;

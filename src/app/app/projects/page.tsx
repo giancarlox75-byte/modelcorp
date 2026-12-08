@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { loadProjects } from "@/lib/dashboard/queries";
 import { ProjectsBrowser } from "@/components/app/ProjectsBrowser";
@@ -7,6 +8,8 @@ export const metadata = { title: "Projects" };
 
 export default async function ProjectsPage() {
   const { supabase, profile } = await getSessionProfile();
+  // Contractors work from bid requests and jobs, not the project list.
+  if (profile?.role === "contractor") redirect("/app/bids");
   const { projects } = await loadProjects(supabase);
   const contractor = profile?.role === "contractor";
   return (

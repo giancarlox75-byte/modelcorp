@@ -38,17 +38,18 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
   const contractor = role === "contractor";
   const main: NavItem[] = [
     { href: "/app", l: "Overview", icon: ICONS.overview },
-    { href: "/app/projects", l: contractor ? "Assigned projects" : "Projects", icon: ICONS.projects },
   ];
+  if (contractor) main.push({ href: "/app/bids", l: "Bids and jobs", icon: ICONS.estimate });
+  else main.push({ href: "/app/projects", l: "Projects", icon: ICONS.projects });
   if (!contractor) main.push({ href: "/app/projects/new", l: staff ? "New project" : "Start a project", icon: ICONS.plus });
-  if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/proposals", l: "Proposals", icon: ICONS.estimate }, { href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros });
+  if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/proposals", l: "Proposals", icon: ICONS.estimate }, { href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros }, { href: "/app/bids", l: "Bids", icon: ICONS.estimate });
   if (!staff && !contractor) main.push({ href: "/app/proposals", l: "Proposals", icon: ICONS.estimate });
   main.push({ href: "/app/messages", l: "Messages", icon: ICONS.messages });
   main.push({ href: "/app/settings", l: "Settings", icon: ICONS.settings });
   const later: NavItem[] = staff
     ? []
     : contractor
-      ? [{ href: "#", l: "Quotes", icon: ICONS.estimate, soon: true }]
+      ? []
       : [];
   return { main, later };
 }

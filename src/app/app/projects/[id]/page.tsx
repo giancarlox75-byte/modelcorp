@@ -110,6 +110,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               )}
             </div>
           )}
+          {staff && (
+            <Link href={`/app/projects/${project.id}/bids`} className="group block rounded-[20px] border border-line p-6 transition-colors hover:border-white/40">
+              <p className="eyebrow">Contractor bids</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/50">
+                {(assigned ?? []).length ? `${(assigned ?? []).length} contractor${(assigned ?? []).length === 1 ? "" : "s"} on this project.` : "Invite contractors to price the work and compare quotes."}
+              </p>
+              <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open bids →</p>
+            </Link>
+          )}
           {profile?.role !== "contractor" && (
             <div className="rounded-[20px] border border-line p-6">
               <p className="eyebrow">Messages</p>

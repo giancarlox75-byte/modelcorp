@@ -272,18 +272,19 @@ export function summarizeFinance(rows: Profitability[]): FinanceSummary {
 
 export async function loadContractorDashboard(supabase: DB, userId: string, profile: { full_name: string | null } | null): Promise<ContractorDashboardData> {
   const { data: biz } = await supabase.from("contractors").select("id, business_name, status, verified_at, specialties").eq("profile_id", userId).maybeSingle();
-  const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
   if (!biz) return { firstName: profile?.full_name?.split(" ")[0] ?? null, business: null, credentials: [], invitations: [], quotes: [] };
   const [creds, inv, quotes] = await Promise.all([
     supabase.from("contractor_credentials").select("id, kind, expires_on, reviewed").eq("contractor_id", biz.id),
-    supabase.from("project_assignments").select("id, status, created_at, projects(name)").eq("contractor_id", biz.id).order("created_at", { ascending: false }),
-    supabase.from("quotes").select("id, status, total_cents, created_at, projects(name)").eq("contractor_id", biz.id).order("created_at", { ascending: false }),
+    // Contractors can't read projects directly; this returns names for their own invitations only.
+    supabase.rpc("my_bid_requests"),
+    supabase.from("quotes").select("id, status, total_cents, created_at, project_id").eq("contractor_id", biz.id).order("created_at", { ascending: false }),
   ]);
+  const invRows = (inv.data ?? []) as { assignment_id: string; project_id: string; project_name: string; status: string; invited_at: string }[];
   return {
     firstName: profile?.full_name?.split(" ")[0] ?? null,
     business: { name: biz.business_name, status: biz.status, verified_at: biz.verified_at, specialties: biz.specialties ?? [] },
     credentials: creds.data ?? [],
-    invitations: (inv.data ?? []).map((i) => ({ id: i.id, status: i.status, created_at: i.created_at, projectName: one(i.projects as { name: string } | { name: string }[] | null)?.name ?? null })),
-    quotes: (quotes.data ?? []).map((q) => ({ id: q.id, status: q.status, total_cents: q.total_cents, created_at: q.created_at, projectName: one(q.projects as { name: string } | { name: string }[] | null)?.name ?? null })),
+    invitations: invRows.map((i) => ({ id: i.assignment_id, status: i.status, created_at: i.invited_at, projectName: i.project_name })),
+    quotes: (quotes.data ?? []).map((q) => ({ id: q.id, status: q.status, total_cents: q.total_cents, created_at: q.created_at, projectName: invRows.find((i) => i.project_id === q.project_id)?.project_name ?? null })),
   };
 }

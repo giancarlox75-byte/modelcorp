@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0009)
+## Data model (supabase/migrations/0001–0010)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -89,7 +89,7 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 | 1 | Foundation, auth, role-aware dashboard (homeowner readiness + next step + activity; owner/consultant lead pipeline, appointments, proposals; contractor status), projects list, settings, photo upload, AI room analysis, AI redesign (whole and area), before/after, versions | **Built** |
 | 2 | Interactive 3D bathroom editor (select, move, rotate, resize within limits, add, delete, materials, finishes, undo/redo), catalog UI, design version saving, iPad consultation mode | **Guided iPad consultation built** (`/app/consult`, `/app/consult/[id]`: start now or book, customer details, photos, verified measurements, design brief and budget, brief-driven AI concept prompts, studio with return link, wrap-up checklist and notes; completing moves the lead to consult done and the project to designing). **Studio built** at `/app/projects/[id]/studio`: fixture library, drag/snap/nudge, size and position in ft-in, room inspector with measurement sources, 3D/plan views, camera presets, undo/redo, versions saved to `design_versions`, live takeoff, preliminary estimate saved to `estimates` (recomputed server-side), Present mode for sitting with a client. **Catalog built** (`/app/catalog`: products and suppliers, dated prices, 3D studio links; the studio offers matching catalog products per fixture, floor and wet wall, and the estimate uses their prices) |
 | 3 | Measurements → room geometry, 2D plans and elevations, takeoffs, cost estimation with regional rates, PDF package | Floor plan generator, estimator model, and scene takeoff (`src/lib/estimate/scene.ts`: areas, tile counts, line items from the 3D design) built |
-| 4 | Contractor management and portal, bid requests and comparison, scheduling, progress tracking, change orders, customer approvals, financial management | **Started:** contractor directory (`/app/contractors`), per-project financials (`/app/projects/[id]/financials`: contract and delivery arrangement, costs, payments ledger, profitability), owner dashboard revenue and gross profit |
+| 4 | Contractor management and portal, bid requests and comparison, scheduling, progress tracking, change orders, customer approvals, financial management | **Started:** contractor directory (`/app/contractors`), bid requests and quote comparison (`/app/projects/[id]/bids`, `/app/bids`), per-project financials (`/app/projects/[id]/financials`: contract and delivery arrangement, costs, payments ledger, profitability), owner dashboard revenue and gross profit |
 | 5 | Other room categories in 3D, mobile scanning (LiDAR / RoomPlan), DXF/IFC export | Schema and exporter hooks planned |
 
 
@@ -123,3 +123,11 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 - `my_threads()` returns the inbox (last message and per-user unread count from `message_reads`). `thread_messages()` returns a thread with sender names, since homeowners can't read staff profiles. `mark_thread_read()` runs when a thread is opened or a reply is sent.
 - `/app/messages` shows the inbox and thread. Projects have Message buttons for the homeowner and each assigned contractor. The sidebar shows the unread total. New messages arrive live through Supabase Realtime (`messages` is in the `supabase_realtime` publication); the page also refreshes on tab focus.
 - Not yet: email or text alerts for new messages (needs an email/SMS provider).
+
+## Contractor bids (0010)
+
+- Staff invite contractors from `/app/projects/[id]/bids`. Each invite has a written scope (prefilled from the estimate with quantities only, no rates or prices) and a due date. `/app/bids` lists every bid request.
+- A contractor with a login works from `/app/bids` and `/app/bids/[id]`. The packet (`bid_packet()`) has the scope, measurements, floor plan, fixtures and quantities from the latest 3D design. It never includes the estimate, the customer's price or contact details. The address appears once they agree to bid. They accept or decline, then submit an itemized quote by trade, with start date, duration, validity, exclusions and whether measurements were verified. They can revise (the revision number goes up) or withdraw.
+- Contractors can only read their own quotes and can't write to the table directly. All changes go through `submit_quote`, `withdraw_quote` and `respond_bid_invite`, so a contractor can't award themselves or touch another company's bid. Staff can record a quote that came by email or on paper (`record_quote`) for contractors without a login.
+- The comparison shows each quote against the cost estimate, and the margin against the customer's proposed or signed price. `award_quote` marks the quote awarded and the contractor active. It optionally marks the other quotes not selected, adds a committed cost line to `project_costs` (general contractor or subcontractor labor) and, for a general contractor, sets the project's prime contractor.
+- Contractors don't use the project list; `/app/projects` sends them to Bids and jobs. Photos aren't in the packet yet, because storage access is tied to project access.

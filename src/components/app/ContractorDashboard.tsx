@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ContractorDashboardData } from "@/lib/dashboard/types";
 import { ROOM_LABEL } from "@/lib/projects/types";
 import { usd } from "@/lib/estimate/model";
@@ -5,7 +6,7 @@ import { Card, CardHeader, Empty, PageHeader, Pill, Stat, StatGrid, relTime } fr
 
 const STATUS_COPY: Record<string, { t: string; d: string; tone: "default" | "ok" | "warn" }> = {
   pending: { t: "Verification in review", d: "Our team reviews your license and insurance before you can receive project invitations.", tone: "default" },
-  verified: { t: "Verified", d: "Your business is visible to homeowners and eligible for invitations in your service areas.", tone: "ok" },
+  verified: { t: "Verified", d: "You're eligible for bid requests from the Model Corp. team.", tone: "ok" },
   rejected: { t: "Not approved", d: "Your application wasn't approved. Contact support for details.", tone: "warn" },
   suspended: { t: "Suspended", d: "Your account is paused. Contact support to resolve it.", tone: "warn" },
 };
@@ -57,15 +58,15 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
 
           <div className="mt-4 grid gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-7">
-              <CardHeader label="Project invitations" />
+              <CardHeader label="Bid requests" right={<Link href="/app/bids" className="hover:text-white">All →</Link>} />
               {data.invitations.length === 0 ? (
-                <Empty title="No invitations yet">Homeowners and our team invite verified contractors to quote on designed projects.</Empty>
+                <Empty title="No invitations yet">The Model Corp. team invites contractors to price designed projects. Requests show up here and under Bids and jobs.</Empty>
               ) : (
                 <ul className="divide-y divide-line">
                   {data.invitations.map((i) => (
                     <li key={i.id} className="flex items-center justify-between gap-4 py-3 first:pt-0">
                       <div>
-                        <p className="text-[14px]">{i.projectName ?? "Project"}</p>
+                        <Link href={`/app/bids/${i.id}`} className="text-[14px] hover:underline">{i.projectName ?? "Project"}</Link>
                         <p className="font-mono text-[11px] text-white/40">{relTime(i.created_at, now)}</p>
                       </div>
                       <Pill tone={i.status === "invited" ? "solid" : "default"}>{i.status}</Pill>
