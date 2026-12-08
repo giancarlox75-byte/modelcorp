@@ -59,7 +59,7 @@ function SignaturePad({ onChange }: { onChange: (path: string) => void }) {
   );
 }
 
-export function SignPanel({ sign, decline, total }: { sign: Action; decline: Action; total: string }) {
+export function SignPanel({ sign, decline, total, contractor }: { sign: Action; decline: Action; total: string; contractor?: string | null }) {
   const [signState, signAction, signing] = useActionState(sign, undefined);
   const [declineState, declineAction, declining] = useActionState(decline, undefined);
   const [sig, setSig] = useState("");
@@ -75,7 +75,9 @@ export function SignPanel({ sign, decline, total }: { sign: Action; decline: Act
       {mode === "sign" ? (
         <form action={signAction}>
           <h2 className="text-[22px] font-semibold tracking-[-0.03em]">Accept and sign</h2>
-          <p className="mt-2 text-[14px] leading-relaxed text-black/60">Signing accepts this proposal for {total}, its payment schedule and terms. We&apos;ll contact you to collect the deposit and schedule the site verification.</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-black/60">{contractor
+              ? `Signing makes this your agreement with ${contractor} for ${total}, with the payment schedule and terms above. ${contractor} will contact you about the deposit, and we'll schedule the site verification together.`
+              : `Signing accepts this proposal for ${total}, its payment schedule and terms. We'll contact you to collect the deposit and schedule the site verification.`}</p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="text-[12.5px] text-black/60">Full name</span>

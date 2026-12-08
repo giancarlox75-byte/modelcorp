@@ -40,7 +40,8 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
   const contact = [site.phone && <a key="p" href={telHref(site.phone)} className="underline underline-offset-2">{site.phone}</a>, site.email && <a key="e" href={`mailto:${site.email}`} className="underline underline-offset-2">{site.email}</a>].filter(Boolean);
 
   let banner: string | null = null;
-  if (p.status === "approved") banner = "Signed. Thank you! We'll be in touch to collect the deposit and schedule the site verification.";
+  const k = p.content.contractor?.name ?? null;
+  if (p.status === "approved") banner = k ? `Signed. Thank you! ${k} will contact you about the deposit, and we'll schedule the site verification.` : "Signed. Thank you! We'll be in touch to collect the deposit and schedule the site verification.";
   else if (p.status === "declined") banner = "You declined this proposal. If you'd like a revised version, just let us know.";
   else if (p.status === "revised" || p.superseded) banner = "A newer version of this proposal has been sent. Please use the latest link we sent you.";
   else if (expired) banner = "This proposal has expired. Contact us and we'll send an updated one.";
@@ -64,7 +65,7 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
         signed={p.signed_at && p.signer_name ? { name: p.signer_name, at: p.signed_at, signature: p.signature } : null}
         declinedAt={p.declined_at}
       />
-      {open && <SignPanel sign={signProposal.bind(null, token)} decline={declineProposal.bind(null, token)} total={usd(totalOf(p.content))} />}
+      {open && <SignPanel sign={signProposal.bind(null, token)} decline={declineProposal.bind(null, token)} total={usd(totalOf(p.content))} contractor={k} />}
       {contact.length > 0 && (
         <p className="mx-auto mt-8 max-w-[860px] text-center text-[13px] text-white/50 print:hidden">
           Questions? {contact.reduce<ReactNode[]>((a, c, i) => (i ? [...a, " · ", c] : [c]), [])}

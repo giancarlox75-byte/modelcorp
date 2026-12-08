@@ -54,6 +54,8 @@ const DealInput = z.object({
   delivery_model: z.enum(["partner_gc_prime", "modelcorp_prime"]),
   prime_contractor_id: optUuid,
   contract_price: dollars("a contract price", false),
+  contractor_price: dollars("the contractor's price", false),
+  fee: dollars("the fee", false),
   contract_signed_on: optDate,
   notes: optText(4000),
 });
@@ -79,6 +81,9 @@ export async function saveDeal(projectId: string, _: ActionState, form: FormData
     // When Model Corp. is prime there is no partner GC on the contract.
     prime_contractor_id: d.delivery_model === "partner_gc_prime" ? d.prime_contractor_id : null,
     contract_price_cents: d.contract_price,
+    contractor_price_cents: d.delivery_model === "partner_gc_prime" ? d.contractor_price : null,
+    fee_cents: d.delivery_model === "partner_gc_prime" ? d.fee : null,
+    fee_pct: d.delivery_model === "partner_gc_prime" && d.fee != null && d.contract_price ? Math.round((d.fee / d.contract_price) * 10000) / 100 : null,
     contract_signed_on: d.contract_signed_on,
     notes: d.notes,
     updated_by: f.user.id,

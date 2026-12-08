@@ -35,6 +35,7 @@ export default async function BidPacketPage({ params }: { params: Promise<{ id: 
   const { data } = await supabase.rpc("bid_packet", { p_assignment: id });
   if (!data) notFound();
   const p = data as Packet;
+  const { data: contractToken } = await supabase.rpc("contract_link_for_contractor", { p_assignment: id });
   const a = p.assignment;
   const q = p.quote;
 
@@ -88,7 +89,18 @@ export default async function BidPacketPage({ params }: { params: Promise<{ id: 
           <InviteResponse accept={respondInvite.bind(null, a.id, true)} decline={respondInvite.bind(null, a.id, false)} />
         </div>
       )}
-      {a.status === "active" && <p className="mt-8 rounded-2xl border border-emerald-400/40 px-5 py-4 text-[14px] text-emerald-100">Awarded{q?.decided_at ? ` on ${fmtDate(q.decided_at)}` : ""}. The team will message you about scheduling.</p>}
+      {a.status === "active" && (
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-400/40 px-5 py-4 text-[14px] text-emerald-100">
+          <span>
+            Awarded{q?.decided_at ? ` on ${fmtDate(q.decided_at)}` : ""}. {contractToken ? "The homeowner signed the agreement with you." : "The team will message you about scheduling."}
+          </span>
+          {contractToken && (
+            <Link href={`/p/${contractToken}`} className="h-10 rounded-full bg-white px-5 text-[13px] font-medium leading-10 text-black">
+              View signed agreement
+            </Link>
+          )}
+        </div>
+      )}
       {q?.status === "declined" && <p className="mt-8 rounded-2xl border border-line-strong px-5 py-4 text-[14px] text-white/70">This bid wasn&apos;t selected. Thank you for pricing it.</p>}
 
       <div className="mt-10 grid gap-8 lg:grid-cols-12">

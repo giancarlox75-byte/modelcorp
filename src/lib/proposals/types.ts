@@ -15,8 +15,20 @@ export interface PaymentMilestone {
   label: string;
   pct: number;
 }
+/** The contractor who holds the agreement, as printed (snapshotted when the proposal is sent). */
+export interface ContractorParty {
+  name: string;
+  license_number?: string | null;
+  license_state?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  insurance_carrier?: string | null;
+}
+
 export interface ProposalContent {
   intro: string;
+  contractor?: ContractorParty | null;
   sections: ProposalSection[];
   show_line_prices: boolean;
   scope: string;
@@ -126,3 +138,39 @@ export const usd = (cents: number | null | undefined) =>
   cents == null ? "—" : (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: cents % 100 ? 2 : 0 });
 
 export const lines = (s: string | undefined) => (s ?? "").split("\n").map((x) => x.trim()).filter(Boolean);
+
+/* ───────── Partner contractor holds the contract ───────── */
+
+/** End a sentence after a name without doubling a period ("Acme Co." → "Acme Co."). */
+export const endSentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
+export function partnerTerms(c: string, company: string) {
+  return [
+    `This agreement is between you and ${c}, the licensed contractor who performs the work, pulls the required permits and carries the insurance.`,
+    `${company} prepared the design and this proposal and coordinates the project with you and ${endSentence(c)} ${company} is paid by ${c} out of the price shown; it is not added to your total.`,
+    `Payments are made to ${c} on the milestones listed. Work may pause if a milestone payment is more than 10 days late.`,
+    "Any change to scope, selections or price is made by written change order signed by you before the change is made.",
+    "You may cancel within three business days of signing for a full refund of any deposit, in addition to any other rights you have under law.",
+  ].join("\n");
+}
+
+export function partnerPerformedBy(c: string, company: string) {
+  return `${c} holds the construction contract, performs the work, pulls permits and carries liability insurance. ${company} manages design, selections, scheduling and communication.`;
+}
+
+/**
+ * Customer price from a contractor's quote and Model Corp.'s fee (a share of
+ * the customer price), so the contractor nets exactly their quoted amount.
+ * Each line is grossed up and rounded to whole dollars.
+ */
+export function sectionsFromQuote(items: { description: string; trade?: string; amount_cents: number }[], feePct: number, tradeLabel: (t: string) => string): ProposalSection[] {
+  const f = 1 / (1 - Math.min(Math.max(feePct, 0), 90) / 100);
+  const by = new Map<string, ProposalItem[]>();
+  for (const it of items) {
+    const k = tradeLabel(it.trade ?? "general");
+    const list = by.get(k) ?? [];
+    list.push({ label: it.description, amount_cents: Math.round((it.amount_cents * f) / 100) * 100 });
+    by.set(k, list);
+  }
+  return [...by.entries()].map(([title, items]) => ({ title, items }));
+}

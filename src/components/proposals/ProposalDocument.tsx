@@ -1,5 +1,5 @@
 import { site } from "@/lib/site";
-import { lines, paymentAmounts, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import { endSentence, lines, paymentAmounts, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
 
 export interface ProposalDocProps {
   title: string;
@@ -35,6 +35,8 @@ function List({ title, body }: { title: string; body: string }) {
 /** The proposal as the customer reads, prints and signs it. Paper-style, black on white. */
 export function ProposalDocument({ title, revision, content: c, project, sentAt, validUntil, signed, declinedAt }: ProposalDocProps) {
   const total = totalOf(c);
+  const k = c.contractor ?? null;
+  const license = k?.license_number ? `License ${k.license_number}${k.license_state ? ` (${k.license_state})` : ""}` : null;
   const amounts = paymentAmounts(total, c.payments);
   return (
     <article className="proposal-doc mx-auto max-w-[860px] rounded-[18px] bg-white px-6 py-10 text-black shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:px-0 print:py-0 print:shadow-none">
@@ -43,22 +45,37 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
           <p className="text-[22px] font-semibold tracking-[-0.03em]">{site.name}</p>
           <p className="mt-1 text-[12.5px] text-black/50">{site.tagline}</p>
         </div>
-        <div className="text-right text-[12.5px] leading-relaxed text-black/60">
-          {site.legalName && <p>{site.legalName}</p>}
-          {site.address && <p>{site.address}</p>}
-          {site.phone && <p>{site.phone}</p>}
-          {site.email && <p>{site.email}</p>}
-        </div>
+        {k ? (
+          <div className="text-right text-[12.5px] leading-relaxed text-black/60">
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-black/40">Contractor</p>
+            <p className="text-[14px] font-medium text-black">{k.name}</p>
+            {license && <p>{license}</p>}
+            {k.address && <p>{k.address}</p>}
+            {[k.phone, k.email].filter(Boolean).length > 0 && <p>{[k.phone, k.email].filter(Boolean).join(" · ")}</p>}
+          </div>
+        ) : (
+          <div className="text-right text-[12.5px] leading-relaxed text-black/60">
+            {site.legalName && <p>{site.legalName}</p>}
+            {site.address && <p>{site.address}</p>}
+            {site.phone && <p>{site.phone}</p>}
+            {site.email && <p>{site.email}</p>}
+          </div>
+        )}
       </header>
 
       <div className="mt-10 flex flex-wrap items-end justify-between gap-6">
         <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Proposal · revision {revision}</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">{k ? "Proposal and agreement" : "Proposal"} · revision {revision}</p>
           <h1 className="mt-3 text-[clamp(1.8rem,4vw,2.6rem)] font-semibold leading-[1.05] tracking-[-0.035em]">{title}</h1>
           <p className="mt-3 text-[14px] text-black/60">
             {project.name}
             {project.address ? ` · ${project.address}` : ""}
           </p>
+          {k && (
+            <p className="mt-1 text-[12.5px] text-black/50">
+              Between you and {endSentence(k.name)} Designed and coordinated by {endSentence(site.name)}
+            </p>
+          )}
         </div>
         <div className="text-right">
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Total</p>
@@ -110,7 +127,7 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
 
       {c.payments.length > 0 && (
         <section className="mt-10 break-inside-avoid">
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Payment schedule</h2>
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Payment schedule{k ? ` · payable to ${k.name}` : ""}</h2>
           <table className="mt-3 w-full text-[13.5px]">
             <tbody>
               {c.payments.map((m, i) => (
@@ -129,12 +146,13 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
         <section className="mt-10 break-inside-avoid">
           <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Who does the work</h2>
           <p className="mt-3 whitespace-pre-wrap text-[14px] leading-relaxed text-black/80">{c.performed_by}</p>
+          {k?.insurance_carrier && <p className="mt-2 text-[12.5px] text-black/55">Liability insurance: {k.insurance_carrier}</p>}
         </section>
       )}
 
       <List title="Terms" body={c.terms} />
 
-      {site.licenseLine && <p className="mt-10 text-[12px] text-black/50">{site.licenseLine}</p>}
+      {!k && site.licenseLine && <p className="mt-10 text-[12px] text-black/50">{site.licenseLine}</p>}
 
       {signed && (
         <section className="mt-12 break-inside-avoid rounded-xl border border-black/15 p-5">

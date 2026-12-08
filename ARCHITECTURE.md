@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0010)
+## Data model (supabase/migrations/0001–0011)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -131,3 +131,20 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 - Contractors can only read their own quotes and can't write to the table directly. All changes go through `submit_quote`, `withdraw_quote` and `respond_bid_invite`, so a contractor can't award themselves or touch another company's bid. Staff can record a quote that came by email or on paper (`record_quote`) for contractors without a login.
 - The comparison shows each quote against the cost estimate, and the margin against the customer's proposed or signed price. `award_quote` marks the quote awarded and the contractor active. It optionally marks the other quotes not selected, adds a committed cost line to `project_costs` (general contractor or subcontractor labor) and, for a general contractor, sets the project's prime contractor.
 - Contractors don't use the project list; `/app/projects` sends them to Bids and jobs. Photos aren't in the packet yet, because storage access is tied to project access.
+
+## The partner contractor holds the contract (0011)
+
+The default arrangement (`delivery_model = partner_gc_prime`) works like this:
+
+- The homeowner's agreement is with a licensed, verified general contractor, and the homeowner pays the contractor. Model Corp. designs, sells and coordinates the job, and the contractor pays Model Corp. a fee (default 15% of the customer price, in `platform_settings.default_fee_pct`).
+- Order of work: design → bids → proposal. In the proposal builder, choose the contractor's quote. Each line is grossed up so the contractor nets exactly their quote and the difference is Model Corp.'s fee (`sectionsFromQuote`). The fee shows to staff only, but the terms say Model Corp. is paid by the contractor out of the price.
+- Sending requires all of the following:
+  - the contractor is a verified general contractor
+  - a license number is on file
+  - their insurance on file hasn't expired
+  - a contractor price is set and is not above the customer price
+  - staff confirm the contractor approved the proposal; any price change clears that confirmation
+- When sent, the contractor's name, license, contact details and insurance carrier are snapshotted into the proposal. The proposal reads "Proposal and agreement", names the contractor, and says payments are made to them.
+- Signing sets the contract price, contractor price, fee and prime contractor on `project_financials`. It books Model Corp.'s fee as a scheduled `fee` receipt from the contractor, not the homeowner's payments. It also marks the quote accepted and the contractor active. The contractor sees "View signed agreement" on their job.
+- Awarding a general contractor's quote under this arrangement is not a Model Corp. cost. `project_profitability.revenue_cents` is the fee in this arrangement and the contract price when Model Corp. holds the contract. Margin and "still owed" use it, and so does the owner dashboard.
+- Contractors carry their license number and state, insurance carrier and expiry, and address. A general contractor can't be marked verified without a license number.

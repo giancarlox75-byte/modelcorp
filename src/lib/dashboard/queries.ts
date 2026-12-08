@@ -240,9 +240,10 @@ export async function loadStaffDashboard(supabase: DB, profile: { full_name: str
 }
 
 export function summarizeFinance(rows: Profitability[]): FinanceSummary {
-  const priced = rows.filter((r) => r.contract_price_cents != null);
+  // Revenue is Model Corp.'s: the contract price, or the fee on partner-held contracts.
+  const priced = rows.filter((r) => r.revenue_cents != null);
   const sum = (f: (r: Profitability) => number) => priced.reduce((a, r) => a + f(r), 0);
-  const revenueCents = sum((r) => r.contract_price_cents ?? 0);
+  const revenueCents = sum((r) => r.revenue_cents ?? 0);
   const grossProfitCents = sum((r) => r.gross_profit_cents ?? 0);
   return {
     contracted: priced.length,

@@ -43,7 +43,7 @@ export default async function ProjectBidsPage({ params }: { params: Promise<{ id
         <p className="eyebrow">Contractor bids</p>
         <h1 className="display mt-4 text-[clamp(2.2rem,4.6vw,3.6rem)]">{project.name}</h1>
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-white/50">
-          Invite contractors to price the work, compare their quotes against your estimate and the customer&apos;s price, and award the job. Awarding books the quote as a committed cost in financials.
+          Invite contractors to price the work, compare quotes against your estimate, and award the job. When a partner general contractor holds the contract, their awarded quote becomes the price you build the proposal from (plus your fee). A trade contractor you hire directly is booked as a cost.
         </p>
       </div>
       {error && <p className="mt-6 rounded-xl border border-red-400/40 px-4 py-3 text-[13px] text-red-200">Couldn&apos;t load bids: {error.message}. If this is a new install, run migration 0010.</p>}

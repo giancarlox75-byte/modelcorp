@@ -203,7 +203,7 @@ function BidCard({ row, projectId, costEstimate, customerPrice, actions, anyAwar
 
               {q?.status === "submitted" && !anyAwarded && (
                 <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-line pt-5">
-                  <button disabled={pending} onClick={() => run(() => actions.award(q.id, declineOthers), `Award the job to ${row.contractor.name} for ${money(q.total_cents)}? This books it as a committed cost.`)} className="h-11 rounded-full bg-white px-6 text-[13.5px] font-medium text-black disabled:opacity-40">
+                  <button disabled={pending} onClick={() => run(() => actions.award(q.id, declineOthers), `Award the job to ${row.contractor.name} for ${money(q.total_cents)}?${row.contractor.gc ? " Next, build the proposal from this quote." : " This books it as a committed cost."}`)} className="h-11 rounded-full bg-white px-6 text-[13.5px] font-medium text-black disabled:opacity-40">
                     Award · {money(q.total_cents)}
                   </button>
                   <label className="flex items-center gap-2 text-[13px] text-white/60">
@@ -333,7 +333,7 @@ export function BidsBoard({ projectId, rows, contractors, defaultScope, costEsti
               </span>
             </div>
           </div>
-          <p className="mt-4 text-[12px] leading-relaxed text-white/40">Margin = customer price minus the quote, as a share of the customer price. Under 15% shows in red. It doesn&apos;t include materials you buy directly or other costs; see financials for the full picture.</p>
+          <p className="mt-4 text-[12px] leading-relaxed text-white/40">With a partner general contractor, build the proposal from their quote and your fee is added on top. Margin = customer price minus the quote, as a share of the customer price. Under 15% shows in red. It doesn&apos;t include materials you buy directly or other costs; see financials for the full picture.</p>
         </div>
       </aside>
     </div>

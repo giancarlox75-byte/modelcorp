@@ -26,16 +26,25 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const { data: project } = await supabase.from("projects").select("id, name, room_type, property_address, lead_id, owner_id").eq("id", id).single();
   if (!project) notFound();
 
-  const [{ data: est }, { data: rows }, lead, owner] = await Promise.all([
+  const [{ data: est }, { data: rows }, lead, owner, { data: setupData }, { data: quoteRows }, { data: gcs }] = await Promise.all([
     supabase.from("estimates").select("id, total_cents, created_at, line_items").eq("project_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     supabase
       .from("proposals")
-      .select("id, revision, status, title, total_cents, markup_pct, valid_until, estimate_id, content, sent_at, viewed_at, signed_at, signer_name, declined_at, decline_reason, public_token")
+      .select("id, revision, status, title, total_cents, markup_pct, valid_until, estimate_id, content, sent_at, viewed_at, signed_at, signer_name, declined_at, decline_reason, public_token, delivery_model, contractor_id, quote_id, fee_pct, contractor_price_cents, contractor_approved_at")
       .eq("project_id", id)
       .order("revision", { ascending: false }),
     project.lead_id ? supabase.from("leads").select("full_name, email, phone").eq("id", project.lead_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("profiles").select("full_name, phone").eq("id", project.owner_id).maybeSingle(),
+    supabase.rpc("project_contract_setup", { pid: id }),
+    supabase.from("quotes").select("id, contractor_id, status, revision, total_cents, line_items, submitted_at").eq("project_id", id).in("status", ["submitted", "accepted"]),
+    supabase.from("contractors").select("id, business_name, status, license_number, is_general_contractor").eq("is_general_contractor", true).neq("status", "rejected").order("business_name"),
   ]);
+  const setup = (setupData ?? { delivery_model: "partner_gc_prime", prime_contractor_id: null, default_fee_pct: 15 }) as { delivery_model: "partner_gc_prime" | "modelcorp_prime"; prime_contractor_id: string | null; default_fee_pct: number };
+  const gcList = (gcs ?? []).map((g) => ({ id: g.id, name: g.business_name, verified: g.status === "verified" && !!g.license_number }));
+  const gcName = new Map(gcList.map((g) => [g.id, g.name]));
+  const quotes = (quoteRows ?? [])
+    .filter((q) => gcName.has(q.contractor_id))
+    .map((q) => ({ id: q.id, contractor_id: q.contractor_id, contractor: gcName.get(q.contractor_id)!, status: q.status, revision: q.revision, total_cents: Number(q.total_cents), items: (q.line_items ?? []) as { description: string; trade?: string; amount_cents: number }[] }));
 
   const li = (est?.line_items ?? {}) as { lines?: EstimateForProposal["lines"]; contingency?: number };
   const estimate: EstimateForProposal | null = est ? { id: est.id, total_cents: est.total_cents, created_at: est.created_at, lines: li.lines ?? [], contingency: li.contingency ?? 0 } : null;
@@ -49,19 +58,27 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
   const performedBy = site.licenseLine ?? "Construction is performed by a licensed and insured contractor, named in writing before work begins. Model Corp. manages design, selections and scheduling.";
   const in30 = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10);
 
+  const partnerFrom = (p: { delivery_model: string | null; contractor_id: string | null; quote_id: string | null; fee_pct: number | null; contractor_price_cents: number | null } | null, keepApproval: boolean, approvedAt?: string | null) => ({
+    delivery_model: (p?.delivery_model as "partner_gc_prime" | "modelcorp_prime" | null) ?? setup.delivery_model,
+    contractor_id: p?.contractor_id ?? setup.prime_contractor_id ?? null,
+    quote_id: p?.quote_id ?? null,
+    fee_pct: p?.fee_pct != null ? Number(p.fee_pct) : Number(setup.default_fee_pct),
+    contractor_price_cents: p?.contractor_price_cents != null ? Number(p.contractor_price_cents) : null,
+    contractor_approved: keepApproval && !!approvedAt,
+  });
   let initial;
   if (draft) {
-    initial = { id: draft.id, revision: draft.revision, title: draft.title ?? `${room} remodel`, markup_pct: Number(draft.markup_pct ?? DEFAULT_MARKUP), valid_until: draft.valid_until, estimate_id: draft.estimate_id, content: draft.content as ProposalContent };
+    initial = { id: draft.id, revision: draft.revision, title: draft.title ?? `${room} remodel`, markup_pct: Number(draft.markup_pct ?? DEFAULT_MARKUP), valid_until: draft.valid_until, estimate_id: draft.estimate_id, content: draft.content as ProposalContent, ...partnerFrom(draft, true, draft.contractor_approved_at) };
   } else if (latest) {
     // A new revision starts from the last one sent.
-    initial = { id: null, revision: latest.revision + 1, title: latest.title ?? `${room} remodel`, markup_pct: Number(latest.markup_pct ?? DEFAULT_MARKUP), valid_until: in30, estimate_id: estimate?.id ?? latest.estimate_id, content: latest.content as ProposalContent };
+    initial = { id: null, revision: latest.revision + 1, title: latest.title ?? `${room} remodel`, markup_pct: Number(latest.markup_pct ?? DEFAULT_MARKUP), valid_until: in30, estimate_id: estimate?.id ?? latest.estimate_id, content: latest.content as ProposalContent, ...partnerFrom(latest, false) };
   } else {
     const content = defaultContent(room, performedBy);
     if (estimate) {
       content.sections = sectionsFromEstimate(estimate.lines, estimate.contingency, DEFAULT_MARKUP);
       content.scope = scopeFromEstimate(estimate.lines);
     }
-    initial = { id: null, revision: 1, title: `${room} remodel`, markup_pct: DEFAULT_MARKUP, valid_until: in30, estimate_id: estimate?.id ?? null, content };
+    initial = { id: null, revision: 1, title: `${room} remodel`, markup_pct: DEFAULT_MARKUP, valid_until: in30, estimate_id: estimate?.id ?? null, content, ...partnerFrom(null, false) };
   }
 
   const history: ProposalSummary[] = proposals.filter((p) => p.status !== "draft");
@@ -90,6 +107,8 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
           siteUrl={site.url}
           customer={{ name: l?.full_name ?? o?.full_name ?? null, email: l?.email ?? null, phone: l?.phone ?? o?.phone ?? null }}
           signed={signed}
+          quotes={quotes}
+          contractors={gcList}
           actions={{ save: saveProposal, send: sendProposal, discard: discardDraft }}
         />
       </div>

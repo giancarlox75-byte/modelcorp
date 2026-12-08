@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ProposalDocument } from "./ProposalDocument";
-import { PROPOSAL_STATUS, paymentAmounts, scopeFromEstimate, sectionsFromEstimate, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import { PROPOSAL_STATUS, partnerPerformedBy, partnerTerms, paymentAmounts, scopeFromEstimate, sectionsFromEstimate, sectionsFromQuote, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import { TRADE_LABEL, type Trade } from "@/lib/finance/types";
+import { site } from "@/lib/site";
+
+const siteName = site.name;
 import type { ProposalActionResult, ProposalDraft } from "@/app/app/projects/[id]/proposal/actions";
 
 const input = "w-full rounded-xl border border-line-strong bg-transparent px-3.5 py-2.5 text-[15px] text-white placeholder:text-white/25 outline-none transition-colors focus:border-white";
@@ -35,7 +39,23 @@ interface Props {
   projectId: string;
   project: { name: string; address: string | null };
   estimate: EstimateForProposal | null;
-  initial: { id: string | null; revision: number; title: string; markup_pct: number; valid_until: string | null; estimate_id: string | null; content: ProposalContent };
+  initial: {
+    id: string | null;
+    revision: number;
+    title: string;
+    markup_pct: number;
+    valid_until: string | null;
+    estimate_id: string | null;
+    content: ProposalContent;
+    delivery_model: "partner_gc_prime" | "modelcorp_prime";
+    contractor_id: string | null;
+    quote_id: string | null;
+    fee_pct: number;
+    contractor_price_cents: number | null;
+    contractor_approved: boolean;
+  };
+  quotes: { id: string; contractor_id: string; contractor: string; status: string; revision: number; total_cents: number; items: { description: string; trade?: string; amount_cents: number }[] }[];
+  contractors: { id: string; name: string; verified: boolean }[];
   history: ProposalSummary[];
   siteUrl: string;
   customer: { name: string | null; email: string | null; phone: string | null };
@@ -57,11 +77,19 @@ function Area({ value, onChange, rows = 5, placeholder }: { value: string; onCha
   return <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className={`${input} mt-2 leading-relaxed`} />;
 }
 
-export function ProposalBuilder({ projectId, project, estimate, initial, history, siteUrl, customer, signed, actions }: Props) {
+export function ProposalBuilder({ projectId, project, estimate, initial, history, siteUrl, customer, signed, actions, quotes, contractors }: Props) {
   const router = useRouter();
   const [draftId, setDraftId] = useState(initial.id);
   const [title, setTitle] = useState(initial.title);
   const [markup, setMarkup] = useState(initial.markup_pct);
+  const [delivery, setDelivery] = useState(initial.delivery_model);
+  const partner = delivery === "partner_gc_prime";
+  const [contractorId, setContractorId] = useState(initial.contractor_id);
+  const [quoteId, setQuoteId] = useState(initial.quote_id);
+  const [feePct, setFeePct] = useState(initial.fee_pct);
+  const [contractorPrice, setContractorPrice] = useState<number | null>(initial.contractor_price_cents);
+  const [approved, setApproved] = useState(initial.contractor_approved);
+  const contractorName = contractors.find((k) => k.id === contractorId)?.name ?? null;
   const [validUntil, setValidUntil] = useState(initial.valid_until ?? "");
   const [c, setC] = useState<ProposalContent>(initial.content);
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -86,7 +114,43 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
     if (!c.scope.trim()) set("scope", scopeFromEstimate(estimate.lines));
   };
 
-  const draft = (): ProposalDraft => ({ title, estimate_id: estimate?.id ?? initial.estimate_id, markup_pct: markup, valid_until: validUntil || null, content: c });
+  const draft = (): ProposalDraft => ({
+    title,
+    estimate_id: estimate?.id ?? initial.estimate_id,
+    markup_pct: markup,
+    valid_until: validUntil || null,
+    content: c,
+    delivery_model: delivery,
+    contractor_id: partner ? contractorId : null,
+    quote_id: partner ? quoteId : null,
+    fee_pct: partner ? feePct : null,
+    contractor_price_cents: partner ? contractorPrice : null,
+    contractor_approved: partner && approved,
+  });
+  const fee = partner && contractorPrice != null ? total - contractorPrice : null;
+
+  // Partner: the customer price is the contractor's quote grossed up by Model Corp.'s fee.
+  const priceFromQuote = (qid: string) => {
+    const q = quotes.find((x) => x.id === qid);
+    if (!q) return;
+    setQuoteId(q.id);
+    setContractorId(q.contractor_id);
+    setContractorPrice(q.total_cents);
+    setApproved(false);
+    setC((p) => ({
+      ...p,
+      sections: sectionsFromQuote(q.items, feePct, (t) => TRADE_LABEL[t as Trade] ?? t),
+      terms: partnerTerms(q.contractor, siteName),
+      performed_by: partnerPerformedBy(q.contractor, siteName),
+    }));
+  };
+  const chooseContractor = (id: string) => {
+    setContractorId(id || null);
+    setQuoteId(null);
+    setApproved(false);
+    const n = contractors.find((k) => k.id === id)?.name;
+    if (n) setC((p) => ({ ...p, terms: partnerTerms(n, siteName), performed_by: partnerPerformedBy(n, siteName) }));
+  };
 
   const save = (then?: (id: string) => Promise<void>) =>
     start(async () => {
@@ -167,7 +231,7 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
             </div>
 
             {view === "preview" ? (
-              <ProposalDocument title={title} revision={initial.revision} content={c} project={project} sentAt={new Date().toISOString()} validUntil={validUntil || null} />
+              <ProposalDocument title={title} revision={initial.revision} content={partner && contractorName ? { ...c, contractor: c.contractor?.name === contractorName ? c.contractor : { name: contractorName } } : { ...c, contractor: null }} project={project} sentAt={new Date().toISOString()} validUntil={validUntil || null} />
             ) : (
               <div className="space-y-8">
                 <div className="grid gap-4 sm:grid-cols-3">
@@ -181,30 +245,110 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
                   </label>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-ink-2 p-5">
-                  <div className="flex flex-wrap items-end gap-4">
-                    <label className="block">
-                      <span className={label}>Markup on estimate</span>
-                      <div className="mt-2 flex items-center gap-2">
-                        <input type="number" min={0} max={300} step={1} value={markup} onChange={(e) => setMarkup(Math.max(0, Math.min(300, Number(e.target.value) || 0)))} className={`${input} w-24`} />
-                        <span className="text-white/50">%</span>
-                      </div>
-                    </label>
-                    <button type="button" onClick={reprice} disabled={!estimate} className="h-11 rounded-full border border-line-strong px-5 text-[13px] text-white/80 hover:border-white disabled:opacity-40">
-                      {c.sections.length ? "Reprice from estimate" : "Build price from estimate"}
+                <div className="flex flex-wrap gap-2">
+                  {(["partner_gc_prime", "modelcorp_prime"] as const).map((m) => (
+                    <button key={m} type="button" onClick={() => { setDelivery(m); setApproved(false); }} className={`h-9 rounded-full px-4 text-[12.5px] ${delivery === m ? "bg-white text-black" : "border border-line-strong text-white/60 hover:text-white"}`}>
+                      {m === "partner_gc_prime" ? "Contractor holds the contract" : "Model Corp. holds the contract"}
                     </button>
-                    <div className="ml-auto text-right text-[12.5px] text-white/50">
-                      <p>Cost basis {cost != null ? usd(cost) : "—"} <span className="text-white/30">(staff only)</span></p>
-                      <p className="mt-0.5">Margin {margin != null ? `${(margin * 100).toFixed(1)}%` : "—"}</p>
-                    </div>
-                  </div>
-                  {!estimate && (
-                    <p className="mt-3 text-[13px] text-white/50">
-                      No saved estimate yet. <Link href={`/app/projects/${projectId}/studio`} className="underline underline-offset-2">Save one in the 3D studio</Link>, or enter prices by hand below.
-                    </p>
-                  )}
-                  {c.sections.length > 0 && estimate && <p className="mt-3 text-[12px] text-white/40">Repricing replaces the price sections below with the estimate × markup. Hand edits to prices are lost.</p>}
+                  ))}
                 </div>
+                {partner ? (
+                  <div className="space-y-4 rounded-2xl border border-line bg-ink-2 p-5">
+                    <p className="text-[13px] leading-relaxed text-white/55">The homeowner signs with the contractor and pays them. Price it from the contractor&apos;s quote plus your fee; the contractor nets exactly what they quoted.</p>
+                    {quotes.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {quotes.map((q) => (
+                          <button key={q.id} type="button" onClick={() => priceFromQuote(q.id)} className={`rounded-xl border px-3.5 py-2 text-left text-[12.5px] ${quoteId === q.id ? "border-white bg-white/[0.06]" : "border-line-strong hover:border-white/50"}`}>
+                            <span className="block text-white">{q.contractor}</span>
+                            <span className="text-white/50">
+                              Quote rev. {q.revision} · {usd(q.total_cents)}
+                              {q.status === "accepted" ? " · awarded" : ""}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {quotes.length === 0 && (
+                      <p className="text-[13px] text-white/50">
+                        No general contractor quote yet. <Link href={`/app/projects/${projectId}/bids`} className="underline underline-offset-2">Get a quote</Link> so the price is the contractor&apos;s real price, or choose the contractor and enter their price below.
+                      </p>
+                    )}
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <label className="block">
+                        <span className={label}>Contractor (holds the agreement)</span>
+                        <select value={contractorId ?? ""} onChange={(e) => chooseContractor(e.target.value)} className={`${input} mt-2 [color-scheme:dark]`}>
+                          <option value="">Choose…</option>
+                          {contractors.map((k) => (
+                            <option key={k.id} value={k.id}>
+                              {k.name}
+                              {k.verified ? "" : " · not verified"}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="block">
+                        <span className={label}>Contractor&apos;s price</span>
+                        <div className="relative mt-2">
+                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">$</span>
+                          <input inputMode="decimal" key={`cp-${contractorPrice}`} defaultValue={contractorPrice != null ? dollars(contractorPrice) : ""} onBlur={(e) => { setContractorPrice(e.target.value.trim() ? toCents(e.target.value) : null); setApproved(false); }} className={`${input} pl-7 tabular-nums`} />
+                        </div>
+                      </label>
+                      <label className="block">
+                        <span className={label}>Your fee (% of customer price)</span>
+                        <div className="mt-2 flex items-center gap-2">
+                          <input type="number" min={0} max={50} step={0.5} value={feePct} onChange={(e) => setFeePct(Math.max(0, Math.min(50, Number(e.target.value) || 0)))} className={`${input} w-24`} />
+                          <span className="text-white/50">%</span>
+                          {quoteId && (
+                            <button type="button" onClick={() => priceFromQuote(quoteId)} className="text-[12px] text-white/55 underline-offset-2 hover:text-white hover:underline">
+                              Reprice
+                            </button>
+                          )}
+                        </div>
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap gap-x-8 gap-y-1 border-t border-line pt-4 text-[13px]">
+                      <span className="text-white/55">
+                        Customer pays <span className="tabular-nums text-white">{usd(total)}</span>
+                      </span>
+                      <span className="text-white/55">
+                        Contractor nets <span className="tabular-nums text-white">{usd(contractorPrice)}</span>
+                      </span>
+                      <span className={fee != null && fee < 0 ? "text-red-300" : "text-white/55"}>
+                        Model Corp. fee <span className="tabular-nums text-white">{fee == null ? "—" : usd(fee)}</span>
+                        {fee != null && total > 0 && ` (${((fee / total) * 100).toFixed(1)}%)`} <span className="text-white/30">staff only</span>
+                      </span>
+                    </div>
+                    <label className="flex items-start gap-3 text-[13.5px] text-white/75">
+                      <input type="checkbox" checked={approved} onChange={(e) => setApproved(e.target.checked)} className="mt-1 accent-white" />
+                      <span>{contractorName ?? "The contractor"} reviewed and approved this proposal: scope, price, payment schedule and terms. (Required to send. Any price change clears it.)</span>
+                    </label>
+                  </div>
+                ) : (
+                <div className="rounded-2xl border border-line bg-ink-2 p-5">
+                    <div className="flex flex-wrap items-end gap-4">
+                      <label className="block">
+                        <span className={label}>Markup on estimate</span>
+                        <div className="mt-2 flex items-center gap-2">
+                          <input type="number" min={0} max={300} step={1} value={markup} onChange={(e) => setMarkup(Math.max(0, Math.min(300, Number(e.target.value) || 0)))} className={`${input} w-24`} />
+                          <span className="text-white/50">%</span>
+                        </div>
+                      </label>
+                      <button type="button" onClick={reprice} disabled={!estimate} className="h-11 rounded-full border border-line-strong px-5 text-[13px] text-white/80 hover:border-white disabled:opacity-40">
+                        {c.sections.length ? "Reprice from estimate" : "Build price from estimate"}
+                      </button>
+                      <div className="ml-auto text-right text-[12.5px] text-white/50">
+                        <p>Cost basis {cost != null ? usd(cost) : "—"} <span className="text-white/30">(staff only)</span></p>
+                        <p className="mt-0.5">Margin {margin != null ? `${(margin * 100).toFixed(1)}%` : "—"}</p>
+                      </div>
+                    </div>
+                    {!estimate && (
+                      <p className="mt-3 text-[13px] text-white/50">
+                        No saved estimate yet. <Link href={`/app/projects/${projectId}/studio`} className="underline underline-offset-2">Save one in the 3D studio</Link>, or enter prices by hand below.
+                      </p>
+                    )}
+                    {c.sections.length > 0 && estimate && <p className="mt-3 text-[12px] text-white/40">Repricing replaces the price sections below with the estimate × markup. Hand edits to prices are lost.</p>}
+                  </div>
+                )}
 
                 <label className="block">
                   <span className={label}>Introduction</span>

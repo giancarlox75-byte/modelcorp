@@ -19,7 +19,7 @@ export default async function ContractorsPage() {
   }
 
   const [{ data, error }, { data: work }] = await Promise.all([
-    supabase.from("contractors").select("id, business_name, contact_name, email, phone, trades, is_general_contractor, status, notes, profile_id, created_at").order("business_name"),
+    supabase.from("contractors").select("id, business_name, contact_name, email, phone, trades, is_general_contractor, status, notes, profile_id, created_at, license_number, license_state, insurance_carrier, insurance_expires_on, address").order("business_name"),
     // Which projects each contractor is on (as prime or on a cost line). Finance roles only; others get nothing.
     isFinanceRole(role)
       ? supabase.from("project_costs").select("contractor_id, project_id").not("contractor_id", "is", null)

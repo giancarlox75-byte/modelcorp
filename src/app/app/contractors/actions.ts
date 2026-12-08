@@ -18,6 +18,11 @@ const ContractorInput = z.object({
   is_general_contractor: z.boolean(),
   status: z.enum(["pending", "verified", "rejected", "suspended"]),
   notes: optText(4000),
+  license_number: optText(80),
+  license_state: optText(40),
+  insurance_carrier: optText(120),
+  insurance_expires_on: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v ?? null), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date").nullable()),
+  address: optText(300),
 });
 
 function parse(form: FormData) {
@@ -30,6 +35,11 @@ function parse(form: FormData) {
     is_general_contractor: form.get("is_general_contractor") === "on",
     status: form.get("status") ?? "pending",
     notes: form.get("notes"),
+    license_number: form.get("license_number"),
+    license_state: form.get("license_state"),
+    insurance_carrier: form.get("insurance_carrier"),
+    insurance_expires_on: form.get("insurance_expires_on"),
+    address: form.get("address"),
   });
 }
 
@@ -53,6 +63,7 @@ export async function saveContractor(contractorId: string | null, _: ActionState
   const parsed = parse(form);
   if (!parsed.success) return fail(parsed.error);
   const d = parsed.data;
+  if (d.status === "verified" && d.is_general_contractor && !d.license_number) return { error: "Add the license number before marking a general contractor verified.", fieldErrors: { license_number: "Required to verify" } };
   const row = {
     ...d,
     // General contractors cover general remodeling by definition.

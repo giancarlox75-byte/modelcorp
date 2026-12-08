@@ -43,7 +43,7 @@ function FinanceBlock({ f }: { f: NonNullable<StaffDashboardData["finance"]> }) 
           <>
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/40">Gross profit</p>
             <p className={`mt-2 text-[40px] leading-none tracking-[-0.035em] tabular-nums ${f.grossProfitCents < 0 ? "text-red-300" : ""}`}>{money(f.grossProfitCents)}</p>
-            <p className="mt-2 text-[12.5px] text-white/45">{pct(f.margin)} margin on {money(f.revenueCents)} in contract revenue</p>
+            <p className="mt-2 text-[12.5px] text-white/45">{pct(f.margin)} margin on {money(f.revenueCents)} in revenue (fees on partner contracts)</p>
             <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-5 text-[13px]">
               {(
                 [

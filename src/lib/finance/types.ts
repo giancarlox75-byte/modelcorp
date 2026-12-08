@@ -20,7 +20,7 @@ export type CostCategory =
 export type CostStatus = "estimated" | "committed" | "invoiced" | "paid" | "void";
 export type LedgerDirection = "in" | "out";
 export type LedgerStatus = "scheduled" | "completed" | "cancelled";
-export type LedgerKind = "deposit" | "progress" | "final" | "change_order" | "refund" | "payout" | "expense";
+export type LedgerKind = "deposit" | "progress" | "final" | "change_order" | "fee" | "refund" | "payout" | "expense";
 
 export const FINANCE_ROLES = ["owner", "admin"] as const;
 export const isFinanceRole = (role: string | null | undefined) => role === "owner" || role === "admin";
@@ -67,11 +67,12 @@ export const LEDGER_KIND: Record<LedgerKind, { l: string; dir: LedgerDirection[]
   progress: { l: "Progress payment", dir: ["in"] },
   final: { l: "Final payment", dir: ["in"] },
   change_order: { l: "Change order", dir: ["in"] },
+  fee: { l: "Fee from contractor", dir: ["in"] },
   payout: { l: "Contractor payment", dir: ["out"] },
   expense: { l: "Expense", dir: ["out"] },
   refund: { l: "Refund to customer", dir: ["out"] },
 };
-export const IN_KINDS: LedgerKind[] = ["deposit", "progress", "final", "change_order"];
+export const IN_KINDS: LedgerKind[] = ["deposit", "progress", "final", "change_order", "fee"];
 export const OUT_KINDS: LedgerKind[] = ["payout", "expense", "refund"];
 
 export const METHODS = ["check", "ach", "wire", "card", "cash", "financing", "other"] as const;
@@ -110,6 +111,9 @@ export interface ProjectFinancials {
   contract_signed_on: string | null;
   notes: string | null;
   updated_at: string;
+  fee_pct: number | null;
+  fee_cents: number | null;
+  contractor_price_cents: number | null;
 }
 
 export interface CostLine {
@@ -153,6 +157,11 @@ export interface Profitability {
   prime_contractor_id: string | null;
   contract_price_cents: number | null;
   contract_signed_on: string | null;
+  fee_pct: number | null;
+  fee_cents: number | null;
+  contractor_price_cents: number | null;
+  /** Model Corp.'s revenue: the contract price, or the fee when the partner contractor holds the contract. */
+  revenue_cents: number | null;
   projected_cost_cents: number;
   committed_cost_cents: number;
   cost_lines: number;
@@ -179,6 +188,11 @@ export interface ContractorRow {
   notes: string | null;
   profile_id: string | null;
   created_at: string;
+  license_number: string | null;
+  license_state: string | null;
+  insurance_carrier: string | null;
+  insurance_expires_on: string | null;
+  address: string | null;
 }
 
 /* ─── money ─── */
@@ -191,6 +205,10 @@ export function normalizeProfitability(r: Record<string, unknown>): Profitabilit
   return {
     ...(r as unknown as Profitability),
     contract_price_cents: nOrNull(r.contract_price_cents),
+    fee_pct: nOrNull(r.fee_pct),
+    fee_cents: nOrNull(r.fee_cents),
+    contractor_price_cents: nOrNull(r.contractor_price_cents),
+    revenue_cents: nOrNull(r.revenue_cents),
     projected_cost_cents: n(r.projected_cost_cents),
     committed_cost_cents: n(r.committed_cost_cents),
     cost_lines: n(r.cost_lines),

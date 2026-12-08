@@ -163,6 +163,24 @@ function ContractorForm({ id, initial, save, onDone }: { id: string | null; init
           ))}
         </div>
       </fieldset>
+      <div className="grid gap-3 md:grid-cols-3">
+        <F label="License number" error={fe.license_number}>
+          <input name="license_number" defaultValue={initial?.license_number ?? ""} className={inputCls} maxLength={80} />
+        </F>
+        <F label="License state / issuer" error={fe.license_state}>
+          <input name="license_state" defaultValue={initial?.license_state ?? ""} className={inputCls} maxLength={40} />
+        </F>
+        <F label="Business address" error={fe.address}>
+          <input name="address" defaultValue={initial?.address ?? ""} className={inputCls} maxLength={300} />
+        </F>
+        <F label="Insurance carrier" error={fe.insurance_carrier}>
+          <input name="insurance_carrier" defaultValue={initial?.insurance_carrier ?? ""} className={inputCls} maxLength={120} />
+        </F>
+        <F label="Insurance expires" error={fe.insurance_expires_on}>
+          <input type="date" name="insurance_expires_on" defaultValue={initial?.insurance_expires_on ?? ""} className={`${inputCls} [color-scheme:dark]`} />
+        </F>
+      </div>
+      <p className="text-[12px] text-white/40">License, insurance and address print on proposals where this contractor holds the contract. Check the license with your state&apos;s lookup before verifying.</p>
       <div className="grid gap-3 md:grid-cols-[240px_1fr]">
         <F label="Credentials" error={fe.status}>
           <select name="status" defaultValue={initial?.status ?? "pending"} className={`${inputCls} appearance-none bg-ink-2`}>
@@ -173,7 +191,7 @@ function ContractorForm({ id, initial, save, onDone }: { id: string | null; init
           </select>
         </F>
         <F label="Notes" error={fe.notes}>
-          <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="License #, insurance carrier and expiry, rates, service area…" className={inputCls} maxLength={4000} />
+          <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="Rates, service area, references…" className={inputCls} maxLength={4000} />
         </F>
       </div>
       {initial?.profile_id && <p className="text-[12px] text-white/40">Linked to a portal login.</p>}

@@ -130,15 +130,23 @@ export function FinancialsView({
     <div className="space-y-4">
       {/* Summary */}
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[22px] border border-line bg-line lg:grid-cols-4">
-        <Stat label="Contract price" value={money(price)} note={financials.contract_signed_on ? `Signed ${fmtDate(financials.contract_signed_on)}` : price == null ? "Not set yet" : "Not signed yet"} />
-        <Stat label="Projected cost" value={money(p?.projected_cost_cents ?? 0)} note={`${p?.cost_lines ?? 0} cost line${p?.cost_lines === 1 ? "" : "s"} · ${money(p?.committed_cost_cents ?? 0)} committed`} />
+        {financials.delivery_model === "partner_gc_prime" ? (
+          <Stat
+            label="Your fee"
+            value={money(financials.fee_cents)}
+            note={`${money(price)} contract${financials.prime_contractor_id ? ` with ${contractorName.get(financials.prime_contractor_id) ?? "the contractor"}` : ""}${financials.contract_signed_on ? ` · signed ${fmtDate(financials.contract_signed_on)}` : ""}`}
+          />
+        ) : (
+          <Stat label="Contract price" value={money(price)} note={financials.contract_signed_on ? `Signed ${fmtDate(financials.contract_signed_on)}` : price == null ? "Not set yet" : "Not signed yet"} />
+        )}
+        <Stat label={financials.delivery_model === "partner_gc_prime" ? "Your own costs" : "Projected cost"} value={money(p?.projected_cost_cents ?? 0)} note={`${p?.cost_lines ?? 0} cost line${p?.cost_lines === 1 ? "" : "s"} · ${money(p?.committed_cost_cents ?? 0)} committed`} />
         <Stat
           label="Gross profit"
           value={p?.gross_profit_cents == null ? "—" : money(p.gross_profit_cents)}
-          note={margin == null ? "Set a contract price to see profit" : `${pct(margin)} gross margin`}
+          note={margin == null ? (financials.delivery_model === "partner_gc_prime" ? "Set the fee to see profit" : "Set a contract price to see profit") : `${pct(margin)} gross margin`}
           tone={p?.gross_profit_cents != null && p.gross_profit_cents < 0 ? "bad" : undefined}
         />
-        <Stat label="Customer balance" value={money(p?.customer_balance_cents ?? null)} note={`${money(p?.received_cents ?? 0)} received · ${money(p?.scheduled_in_cents ?? 0)} scheduled`} />
+        <Stat label={financials.delivery_model === "partner_gc_prime" ? "Fee still owed to you" : "Customer balance"} value={money(p?.customer_balance_cents ?? null)} note={`${money(p?.received_cents ?? 0)} received · ${money(p?.scheduled_in_cents ?? 0)} scheduled`} />
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-2 px-1 font-mono text-[11px] text-white/45">
         <span>Paid to contractors &amp; vendors {money(p?.paid_out_cents ?? 0)}</span>
@@ -220,9 +228,19 @@ function DealCard({ financials, contractors, action }: { financials: ProjectFina
           </p>
         )}
 
-        <F label="Contract price (what the customer pays)" error={fe.contract_price}>
+        <F label={model === "partner_gc_prime" ? "Contract price (what the homeowner pays the contractor)" : "Contract price (what the customer pays)"} error={fe.contract_price}>
           <Money name="contract_price" defaultValue={centsToInput(financials.contract_price_cents)} />
         </F>
+        {model === "partner_gc_prime" && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <F label="Contractor's price (their quote)" error={fe.contractor_price}>
+              <Money name="contractor_price" defaultValue={centsToInput(financials.contractor_price_cents)} />
+            </F>
+            <F label="Your fee (paid by the contractor)" error={fe.fee}>
+              <Money name="fee" defaultValue={centsToInput(financials.fee_cents)} />
+            </F>
+          </div>
+        )}
         <F label="Contract signed on" error={fe.contract_signed_on}>
           <input type="date" name="contract_signed_on" defaultValue={financials.contract_signed_on ?? ""} className={inputCls} />
         </F>

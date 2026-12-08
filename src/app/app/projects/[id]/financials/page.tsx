@@ -40,8 +40,8 @@ export default async function FinancialsPage({ params }: { params: Promise<{ id:
   const loadError = [fin, prof, costs, ledger, contractors].find((r) => r.error)?.error?.message ?? null;
 
   const financials: ProjectFinancials = fin.data
-    ? { ...(fin.data as ProjectFinancials), contract_price_cents: nOrNull(fin.data.contract_price_cents) }
-    : { project_id: id, delivery_model: "partner_gc_prime", prime_contractor_id: null, contract_price_cents: null, contract_signed_on: null, notes: null, updated_at: new Date().toISOString() };
+    ? { ...(fin.data as ProjectFinancials), contract_price_cents: nOrNull(fin.data.contract_price_cents), fee_cents: nOrNull(fin.data.fee_cents), fee_pct: nOrNull(fin.data.fee_pct), contractor_price_cents: nOrNull(fin.data.contractor_price_cents) }
+    : { project_id: id, delivery_model: "partner_gc_prime", prime_contractor_id: null, contract_price_cents: null, contract_signed_on: null, notes: null, updated_at: new Date().toISOString(), fee_cents: null, fee_pct: null, contractor_price_cents: null };
 
   return (
     <div className="mx-auto max-w-[1320px]">
