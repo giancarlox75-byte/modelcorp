@@ -53,6 +53,10 @@ export interface CustomerDashboardData {
   account: { hasName: boolean; hasPhone: boolean };
   aiThisMonth: { analyses: number; redesigns: number };
   ai: { analysis: boolean; redesign: boolean };
+  /** Decisions waiting on the homeowner. */
+  attention: { label: string; href: string }[];
+  upcoming: { projectId: string; projectName: string; title: string; planned_on: string | null; status: string }[];
+  updates: { projectId: string; projectName: string; title: string; created_at: string }[];
 }
 
 export interface LeadRow {

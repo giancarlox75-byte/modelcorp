@@ -4,7 +4,8 @@ import { getSessionProfile } from "@/lib/supabase/server";
 import { ROOM_LABEL } from "@/lib/projects/types";
 import { threadHref } from "@/lib/messages";
 import { lines } from "@/lib/proposals/types";
-import { loadContractorMoney, loadJobsite } from "@/lib/jobsite/load";
+import { loadContractorMoney, loadJobsite, signPaths } from "@/lib/jobsite/load";
+import { DOC_KIND_LABEL, fileName } from "@/lib/portal/types";
 import { Tabs } from "@/components/jobsite/kit";
 import { TasksPanel } from "@/components/jobsite/TasksPanel";
 import { ReportsPanel } from "@/components/jobsite/ReportsPanel";
@@ -30,6 +31,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const tab: Tab = (TABS as readonly string[]).includes(rawTab ?? "") ? (rawTab as Tab) : "tasks";
   const { data: cid } = await supabase.rpc("my_contractor_id");
   const [site, moneyData] = await Promise.all([loadJobsite(supabase, id), loadContractorMoney(supabase, id)]);
+  const { data: docRows } = tab === "info" ? await supabase.from("documents").select("id, kind, title, storage_path, created_at").eq("project_id", id).order("created_at", { ascending: false }) : { data: [] };
+  const docs = (docRows ?? []) as { id: string; kind: string; title: string | null; storage_path: string; created_at: string }[];
+  const docUrls = docs.length ? await signPaths(supabase, docs.map((d) => d.storage_path)) : {};
   const openTasks = site.tasks.filter((t) => !["completed", "approved"].includes(t.status)).length;
 
   return (
@@ -58,7 +62,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
       <div className="mt-8">
         <Tabs
           current={tab}
-          hrefFor={(k) => `/app/jobs/${id}?tab=${k}`}
+          base={`/app/jobs/${id}?tab=`}
           tabs={[
             { k: "tasks", l: "Tasks", badge: openTasks },
             { k: "reports", l: "Daily reports" },
@@ -95,6 +99,25 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <Link href={`/app/bids/${job.assignment_id}`} className="mt-5 inline-block text-[13.5px] underline underline-offset-4">
               Floor plan, fixtures and measurements →
             </Link>
+            {docs.length > 0 && (
+              <div className="mt-6 border-t border-white/10 pt-5">
+                <p className="eyebrow">Documents</p>
+                <ul className="mt-3 space-y-2">
+                  {docs.map((d) => (
+                    <li key={d.id} className="flex items-center justify-between gap-3 text-[14px]">
+                      <span className="min-w-0 truncate">
+                        {d.title || fileName(d.storage_path)} <span className="text-white/40">· {DOC_KIND_LABEL[d.kind] ?? d.kind}</span>
+                      </span>
+                      {docUrls[d.storage_path] && (
+                        <a href={docUrls[d.storage_path]} target="_blank" rel="noreferrer" className="shrink-0 text-white/70 underline-offset-4 hover:underline">
+                          Download
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </div>

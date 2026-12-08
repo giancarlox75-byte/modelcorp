@@ -58,7 +58,7 @@ export function Label({ children, hint }: { children: ReactNode; hint?: string }
  * Photo and file upload to the project's jobsite folder. Uploaded storage
  * paths go in a hidden field (one per line) for the surrounding form.
  */
-export function SiteUpload({ projectId, userId, name = "photos", accept = "image/*", label = "Add photos", initial = [] }: { projectId: string; userId: string; name?: string; accept?: string; label?: string; initial?: string[] }) {
+export function SiteUpload({ projectId, userId, name = "photos", accept = "image/*", label = "Add photos", initial = [], folder, max = 20 }: { projectId: string; userId: string; name?: string; accept?: string; label?: string; initial?: string[]; /** Defaults to "site/<user id>". */ folder?: string; max?: number }) {
   const [items, setItems] = useState<{ path: string; preview?: string; name: string }[]>(initial.map((p) => ({ path: p, name: p.split("/").pop() ?? p })));
   const [busy, setBusy] = useState(0);
   const [err, setErr] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function SiteUpload({ projectId, userId, name = "photos", accept = "image
     if (!files?.length) return;
     setErr(null);
     const supabase = createClient();
-    const list = [...files].slice(0, 20 - items.length);
+    const list = [...files].slice(0, max - items.length);
     setBusy((b) => b + list.length);
     for (const f of list) {
       if (f.size > 25 * 1024 * 1024) {
@@ -77,7 +77,7 @@ export function SiteUpload({ projectId, userId, name = "photos", accept = "image
         continue;
       }
       const safe = f.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").slice(-60);
-      const path = `${projectId}/site/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
+      const path = `${projectId}/${folder ?? `site/${userId}`}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
       const { error } = await supabase.storage.from("project-media").upload(path, f, { contentType: f.type || undefined, upsert: false });
       if (error) setErr(`Couldn't upload ${f.name}. Check your connection and try again.`);
       else setItems((it) => [...it, { path, name: f.name, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined }]);
@@ -106,13 +106,13 @@ export function SiteUpload({ projectId, userId, name = "photos", accept = "image
         <button
           type="button"
           onClick={() => input.current?.click()}
-          disabled={items.length >= 20}
+          disabled={items.length >= max}
           className="grid h-16 min-w-16 place-items-center rounded-lg border border-dashed border-white/25 px-3 text-[12px] text-white/60 hover:border-white/60 hover:text-white disabled:opacity-40"
         >
           {busy ? <Spinner /> : `+ ${label}`}
         </button>
       </div>
-      <input ref={input} type="file" accept={accept} multiple capture={accept === "image/*" ? "environment" : undefined} className="hidden" onChange={(e) => onFiles(e.target.files)} />
+      <input ref={input} type="file" accept={accept} multiple={max > 1} capture={accept === "image/*" ? "environment" : undefined} className="hidden" onChange={(e) => onFiles(e.target.files)} />
       {err && <p className="mt-2 text-[12.5px] text-red-300">{err}</p>}
     </div>
   );
@@ -140,12 +140,13 @@ export function Photos({ paths, urls }: { paths: string[]; urls: Record<string, 
   );
 }
 
-export function Tabs({ tabs, current, hrefFor }: { tabs: { k: string; l: string; badge?: number }[]; current: string; hrefFor: (k: string) => string }) {
+/** `base` is the URL the tab key is appended to, e.g. "/app/jobs/123?tab=". (A string, not a function: server pages render this client component.) */
+export function Tabs({ tabs, current, base }: { tabs: { k: string; l: string; badge?: number }[]; current: string; base: string }) {
   return (
     <div className="-mx-5 overflow-x-auto px-5 md:mx-0 md:px-0">
       <div className="flex w-max gap-1 rounded-full border border-white/10 p-1">
         {tabs.map((t) => (
-          <Link key={t.k} href={hrefFor(t.k)} scroll={false} className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] transition ${current === t.k ? "bg-white text-black" : "text-white/60 hover:text-white"}`}>
+          <Link key={t.k} href={`${base}${t.k}`} scroll={false} className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] transition ${current === t.k ? "bg-white text-black" : "text-white/60 hover:text-white"}`}>
             {t.l}
             {t.badge ? <span className={`rounded-full px-1.5 font-mono text-[10px] ${current === t.k ? "bg-black text-white" : "bg-white/15 text-white"}`}>{t.badge}</span> : null}
           </Link>

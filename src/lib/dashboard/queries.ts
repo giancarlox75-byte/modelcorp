@@ -146,7 +146,35 @@ export async function loadCustomerDashboard(
     supabase.from("ai_usage").select("operation").eq("user_id", userId).gte("created_at", monthStart.toISOString()),
   ]);
   const ops = usage.data ?? [];
+  const active = rows.filter((r) => !["cancelled"].includes(r.status)).slice(0, 10);
+  const ids = active.map((r) => r.id);
+  const nameOf = (id: string) => active.find((r) => r.id === id)?.name ?? "Project";
+  const attention: CustomerDashboardData["attention"] = [];
+  let upcoming: CustomerDashboardData["upcoming"] = [];
+  let updates: CustomerDashboardData["updates"] = [];
+  if (ids.length) {
+    const [designs, fixed, ms, ups, ...cos] = await Promise.all([
+      supabase.from("design_versions").select("project_id, name").in("project_id", ids).not("approval_requested_at", "is", null),
+      supabase.from("walkthrough_items").select("project_id").in("project_id", ids).eq("status", "fixed"),
+      supabase.from("project_milestones").select("project_id, title, planned_on, status").in("project_id", ids).neq("status", "done").order("planned_on", { ascending: true, nullsFirst: false }).limit(6),
+      supabase.from("project_updates").select("project_id, title, created_at").in("project_id", ids).order("created_at", { ascending: false }).limit(5),
+      ...active.filter((r) => ["contracted", "in_progress", "completed"].includes(r.status)).map((r) => supabase.rpc("customer_change_orders", { p_project: r.id }).then((x) => ({ id: r.id, rows: (x.data ?? []) as { customer_status: string }[] }))),
+    ]);
+    for (const d of (designs.data ?? []) as { project_id: string; name: string }[]) attention.push({ label: `Approve the design “${d.name}” · ${nameOf(d.project_id)}`, href: `/app/projects/${d.project_id}/progress?tab=design` });
+    for (const c of cos as { id: string; rows: { customer_status: string }[] }[]) {
+      const n = c.rows.filter((r) => r.customer_status === "pending").length;
+      if (n) attention.push({ label: `${n} change order${n === 1 ? "" : "s"} to review · ${nameOf(c.id)}`, href: `/app/projects/${c.id}/changes` });
+    }
+    const fixedBy = new Map<string, number>();
+    for (const f of (fixed.data ?? []) as { project_id: string }[]) fixedBy.set(f.project_id, (fixedBy.get(f.project_id) ?? 0) + 1);
+    for (const [pid, n] of fixedBy) attention.push({ label: `${n} walkthrough item${n === 1 ? "" : "s"} fixed, check and accept · ${nameOf(pid)}`, href: `/app/projects/${pid}/progress?tab=closeout` });
+    upcoming = ((ms.data ?? []) as { project_id: string; title: string; planned_on: string | null; status: string }[]).map((m) => ({ projectId: m.project_id, projectName: nameOf(m.project_id), title: m.title, planned_on: m.planned_on, status: m.status }));
+    updates = ((ups.data ?? []) as { project_id: string; title: string; created_at: string }[]).map((u) => ({ projectId: u.project_id, projectName: nameOf(u.project_id), title: u.title, created_at: u.created_at }));
+  }
   return {
+    attention,
+    upcoming,
+    updates,
     firstName: profile?.full_name?.trim().split(/\s+/)[0] ?? null,
     projects,
     activity: rows.flatMap(activityFor).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 14),

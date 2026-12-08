@@ -66,7 +66,7 @@ export default async function JobsitePage({ params, searchParams }: { params: Pr
       <div className="mt-8">
         <Tabs
           current={tab}
-          hrefFor={(k) => `/app/projects/${id}/jobsite?tab=${k}`}
+          base={`/app/projects/${id}/jobsite?tab=`}
           tabs={[
             { k: "tasks", l: "Tasks", badge: review },
             { k: "reports", l: "Daily reports", badge: unreviewed },

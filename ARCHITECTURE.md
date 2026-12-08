@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0015)
+## Data model (supabase/migrations/0001–0016)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -185,3 +185,16 @@ Contractors see only projects they are assigned to (`works_on_project`). Pages: 
 - **Contractor invoices** (`contractor_invoices`): submitted with backup; the owner or an admin approves, rejects, marks paid or voids. Under the prime model, approval schedules a payout in the ledger and payment completes it. `contractor_money` gives each contractor its agreed price, approved changes, invoiced, paid and remaining balance.
 - **Notifications**: written only by internal security-definer functions (`notify*`, not executable by clients); shown with a badge in the sidebar.
 - **Photos**: contractors upload to `project-media/<project>/site/<their user id>/`; RPCs reject any other path.
+
+## Homeowner portal (0016)
+
+`/app/projects/[id]/progress` is one page with six tabs. Staff and the homeowner see the same page; staff get the editing controls. Contractors are sent to their job page instead.
+
+- **Timeline** (`project_milestones`): staff add milestones (or the standard set) and choose which ones the homeowner sees (`visible_to_customer`). Marking one done notifies the homeowner.
+- **Updates** (`project_updates`): progress posts with photo galleries; shared posts notify the homeowner.
+- **Design**: staff send a saved design for approval (`request_design_approval`). The homeowner approves it or asks for changes (`decide_design`), with a typed name; `design_approvals` records who and when. Approval sets `projects.approved_version_id`.
+- **Payments** (`customer_payments`): contract total, approved change orders, and the payment schedule from the ledger (receipts only, never costs or fees). When the partner contractor holds the contract, the homeowner pays them directly, so only the totals are shown. No card data is entered or stored anywhere.
+- **Walkthrough and warranty**: the homeowner or staff add punch-list items once work is underway (`walkthrough_items`). Staff mark items fixed, the homeowner accepts or reopens each one, and signs off when all are accepted (`project_signoffs`). Warranty requests (`warranty_requests`) open once the project is complete; staff update the status and the homeowner is notified.
+- **Documents**: `documents.visibility` is internal, customer, contractors or everyone. Files live under `<project>/docs/`; storage policies only let a homeowner or contractor read a file there if its documents row is shared with them, and only staff can upload or delete.
+
+The customer dashboard shows a "Needs your decision" list (designs to approve, change orders to review, fixed walkthrough items), upcoming milestones and recent updates.

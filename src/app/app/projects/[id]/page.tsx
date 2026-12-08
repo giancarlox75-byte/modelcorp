@@ -23,7 +23,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   const [{ photos, analyses, redesigns, measurements }, { data: versionRows }, { data: estimateRows }] = await Promise.all([
     loadWorkspace(supabase, id),
-    supabase.from("design_versions").select("id, name, created_at").eq("project_id", id).order("created_at", { ascending: false }),
+    supabase.from("design_versions").select("id, name, created_at, approval_requested_at").eq("project_id", id).order("created_at", { ascending: false }),
     supabase.from("estimates").select("total_cents, status, created_at").eq("project_id", id).order("created_at", { ascending: false }).limit(1),
   ]);
   const staff = ["owner", "admin", "consultant"].includes(profile?.role ?? "");
@@ -51,6 +51,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const pendingCOs = customerCOs.filter((c) => c.customer_status === "pending").length;
   const brief = readBrief((project as ProjectRow & { brief?: unknown }).brief);
   const latestVersion = versionRows?.[0] ?? null;
+  const waitingDesigns = ((versionRows ?? []) as { approval_requested_at?: string | null }[]).filter((v) => v.approval_requested_at).length;
   const latestEstimate = estimateRows?.[0] ?? null;
 
   return (
@@ -132,6 +133,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 {(openCOs ?? []).length > 0 && <span className="text-amber-200"> · {(openCOs ?? []).length} change order{(openCOs ?? []).length === 1 ? "" : "s"} to decide</span>}
               </p>
               <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open jobsite →</p>
+            </Link>
+          )}
+          {profile?.role !== "contractor" && (
+            <Link href={`/app/projects/${project.id}/progress`} className={`group block rounded-[20px] border p-6 transition-colors hover:border-white/40 ${!staff && waitingDesigns ? "border-white/40 bg-white/[0.04]" : "border-line"}`}>
+              <p className="eyebrow">{staff ? "Homeowner portal" : "Progress"}</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/55">
+                {!staff && waitingDesigns ? `A design is waiting for your approval.` : staff ? "Timeline, updates, design approvals, payments, walkthrough, warranty and documents." : "Timeline, updates, payments, documents, walkthrough and warranty."}
+              </p>
+              <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open →</p>
             </Link>
           )}
           {customerCOs.length > 0 && (

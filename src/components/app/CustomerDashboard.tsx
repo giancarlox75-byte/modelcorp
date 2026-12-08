@@ -131,6 +131,21 @@ export function CustomerDashboard({ data, now }: { data: CustomerDashboardData; 
         <Onboarding />
       ) : (
         <>
+          {data.attention.length > 0 && (
+            <div className="mt-10 rounded-[20px] border border-white/40 bg-white/[0.04] p-6 md:p-7">
+              <p className="eyebrow">Needs your decision</p>
+              <ul className="mt-3 divide-y divide-line">
+                {data.attention.map((a) => (
+                  <li key={a.href + a.label}>
+                    <Link href={a.href} className="flex items-center justify-between gap-4 py-3 text-[14.5px] hover:underline">
+                      {a.label}
+                      <span className="shrink-0 text-white/50">→</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-10">{focus && <FocusProject p={focus} now={now} />}</div>
 
           <div className="mt-4">
@@ -171,6 +186,40 @@ export function CustomerDashboard({ data, now }: { data: CustomerDashboardData; 
                           <span className={`h-4 w-4 shrink-0 rounded-full border ${c.done ? "border-white bg-white" : "border-white/30"}`} />
                           {c.l}
                         </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+              {data.upcoming.length > 0 && (
+                <Card>
+                  <CardHeader label="Coming up" />
+                  <ul className="space-y-3">
+                    {data.upcoming.map((m, i) => (
+                      <li key={i}>
+                        <Link href={`/app/projects/${m.projectId}/progress`} className="text-[14px] hover:underline">
+                          {m.title}
+                        </Link>
+                        <p className="font-mono text-[11px] text-white/40">
+                          {m.projectName} · {m.status === "in_progress" ? "in progress" : m.status === "delayed" ? "delayed" : m.planned_on ? new Date(m.planned_on + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "date to be set"}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+              {data.updates.length > 0 && (
+                <Card>
+                  <CardHeader label="Project updates" />
+                  <ul className="space-y-3">
+                    {data.updates.map((u, i) => (
+                      <li key={i}>
+                        <Link href={`/app/projects/${u.projectId}/progress?tab=updates`} className="text-[14px] hover:underline">
+                          {u.title}
+                        </Link>
+                        <p className="font-mono text-[11px] text-white/40">
+                          {u.projectName} · {relTime(u.created_at, now)}
+                        </p>
                       </li>
                     ))}
                   </ul>
