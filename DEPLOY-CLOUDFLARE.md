@@ -16,6 +16,12 @@ Cloudflare dashboard → **Workers & Pages → Create → Import a repository** 
 
 Use **Workers**, not the older Pages "Next.js" preset: that preset does not run server actions or API routes.
 
+To change these later: the Worker → **Settings → Build → Build configuration** (edit), then **Retry build**.
+
+> **Deploy fails in a few seconds right after "Installing"?** The build command is empty or the deploy
+> command is plain `npx wrangler deploy`. Nothing built `.open-next/worker.js`, so there is nothing to
+> upload. Set the build and deploy commands exactly as in the table above.
+
 ## 2. Environment variables
 
 Add each of these twice: under **Build → Variables** (the `NEXT_PUBLIC_` ones are baked into the
@@ -34,16 +40,23 @@ Store keys as **Secret**.
 
 Leave `SUPABASE_SERVICE_ROLE_KEY` off unless a feature needs it; the app uses row-level security with the user's session.
 
-## 3. Supabase settings
+## 3. Database migrations
+
+Supabase → **SQL Editor**: run every file in `supabase/migrations/` in order, `0001_init.sql` through
+`0019_proposal_changes.sql`. Cloudflare does not run them. Each new migration added later must be run
+once, before or right after the deploy that needs it.
+
+## 4. Supabase settings
 
 Supabase → **Authentication → URL configuration**: set **Site URL** to your live address and add
 `https://yourdomain.com/**` to **Redirect URLs**, or sign-up confirmation emails will point at localhost.
 
-## 4. Check it
+## 5. Check it
 
 After the first deploy, open the site, create an account, start a project, open the 3D studio and click
 **Ask the designer**. If it says the assistant isn't connected, `ANTHROPIC_API_KEY` is missing from the
-Worker's run-time variables.
+Worker's run-time variables. If sign-in or every page fails, the `NEXT_PUBLIC_SUPABASE_*` variables were
+missing from the **build** variables (they are baked in at build time): add them and retry the build.
 
 ## Local preview of the Worker
 
