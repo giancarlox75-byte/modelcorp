@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/app/ui";
 import { LeadsView, type LeadRow } from "@/components/leads/LeadsView";
 import { scheduleLeadConsultation, updateLead } from "./actions";
 import { startConsultation } from "../consult/actions";
+import { NewCustomer } from "@/components/leads/CustomerProfile";
 
 export const metadata = { title: "Leads" };
 
@@ -24,12 +25,18 @@ export default async function LeadsPage() {
   ]);
   return (
     <div className="mx-auto max-w-[1320px]">
-      <PageHeader eyebrow="Sales" title="Leads" sub="Consultation requests from the website, phone calls and referrals. Follow up, schedule the visit, and see which ads bring in customers." />
+      <PageHeader eyebrow="Sales" title="Leads and customers" sub="Consultation requests from the website, phone calls and referrals. Follow up, log every call and visit, schedule the consultation, and see which ads bring in customers." />
       {leads.error && (
         <p className="mt-6 rounded-xl border border-red-400/40 px-4 py-3 text-[13px] text-red-200">
           Couldn&apos;t load leads: {leads.error.message}. If this is a new install, run migration 0006.
         </p>
       )}
+      <details className="mt-8 rounded-2xl border border-line p-5">
+        <summary className="cursor-pointer text-[14px]">Add a customer</summary>
+        <div className="mt-4 max-w-xl">
+          <NewCustomer />
+        </div>
+      </details>
       <div className="mt-10">
         <LeadsView
           leads={(leads.data ?? []) as unknown as LeadRow[]}

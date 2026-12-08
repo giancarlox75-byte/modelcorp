@@ -86,21 +86,23 @@ export const METHOD_LABEL: Record<(typeof METHODS)[number], string> = {
   other: "Other",
 };
 
-export const TRADES = ["general", "plumbing", "electrical", "tile", "flooring", "cabinetry", "carpentry", "drywall", "painting", "glass", "hvac", "demolition"] as const;
+export const TRADES = ["general", "plumbing", "electrical", "tile", "flooring", "cabinetry", "carpentry", "drywall", "painting", "glass", "hvac", "demolition", "roofing", "other"] as const;
 export type Trade = (typeof TRADES)[number];
 export const TRADE_LABEL: Record<Trade, string> = {
-  general: "General remodeling",
+  general: "General contractor",
   plumbing: "Plumbing",
   electrical: "Electrical",
   tile: "Tile",
   flooring: "Flooring",
-  cabinetry: "Cabinetry",
+  cabinetry: "Cabinet installation",
   carpentry: "Carpentry",
   drywall: "Drywall",
   painting: "Painting",
   glass: "Glass & shower doors",
   hvac: "HVAC",
   demolition: "Demolition",
+  roofing: "Roofing",
+  other: "Other",
 };
 
 export interface ProjectFinancials {

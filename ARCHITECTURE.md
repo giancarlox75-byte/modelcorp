@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0016)
+## Data model (supabase/migrations/0001–0017)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -198,3 +198,16 @@ Contractors see only projects they are assigned to (`works_on_project`). Pages: 
 - **Documents**: `documents.visibility` is internal, customer, contractors or everyone. Files live under `<project>/docs/`; storage policies only let a homeowner or contractor read a file there if its documents row is shared with them, and only staff can upload or delete.
 
 The customer dashboard shows a "Needs your decision" list (designs to approve, change orders to review, fixed walkthrough items), upcoming milestones and recent updates.
+
+## Admin: CRM, project details, contractor management (0017)
+
+- **Statuses.** Leads: New lead, Contacted, Consultation scheduled, Design in progress, Estimate sent (`proposal_sent`), Negotiation, Contract signed (`won`), Lost; `consult_done` stays for older records. Projects: Lead, Draft, Consultation, Design, Design approved, Estimating, Awaiting approval (`quoted`), Contracted, Scheduled, In progress, On hold, Final inspection, Completed, Cancelled. Labels live in `src/lib/leads/status.ts` and `src/lib/projects/types.ts`.
+- **Project details.** `projects.manager_id`, `start_on`, `target_end_on`, `completed_on` (set automatically on completion). Staff edit them, plus status and budget, on the project page; progress is the share of milestones done. The project manager gets project access and staff notifications.
+- **CRM.** `/app/leads/[id]` is the customer profile: contact and property, pipeline status and owner, projects, and one history merging logged interactions (`crm_interactions`: calls, emails, texts, meetings, site visits, inquiries, notes, with follow-up dates), appointments, project starts and project messages. Staff can add customers by hand.
+- **Contractors.** `/app/contractors/[id]` shows documents, verification, portal access, projects, performance (approved tasks, on-time share, overdue tasks, daily reports) and payment history. Rules enforced in the database:
+  - only the owner or an admin can change a contractor's status or review documents;
+  - a document can be marked reviewed only after it's uploaded, and any change by the contractor sends it back for review (staff are notified);
+  - verifying requires reviewed, unexpired insurance, plus a reviewed license for general contractors, licensed trades (plumbing, electrical, HVAC, roofing) or when a license number is on file;
+  - once verified, a contractor can't edit its own license or insurance details.
+  Internal notes moved to `contractor_notes` (staff only); the contractor can read its own `contractors` row, so notes there were visible to them.
+- **Invitations.** Staff create a link (`contractor_invites`, 14 days) for an existing record or a new company. `/join/[token]` lets the contractor create a login (the invite is claimed during sign-up) or sign in and accept. Contractors who sign up without one apply at `/app/profile` and upload their documents there.

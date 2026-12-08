@@ -1,4 +1,5 @@
 "use client";
+import { LEAD_STATUS_LABEL } from "@/lib/leads/status";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { relTime, Stat, StatGrid, Pill } from "@/components/app/ui";
@@ -46,20 +47,12 @@ interface Actions {
   startConsultation: (prev: State, form: FormData) => Promise<State>;
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  new: "New",
-  contacted: "Contacted",
-  consult_scheduled: "Consult scheduled",
-  consult_done: "Consult done",
-  proposal_sent: "Proposal sent",
-  won: "Won",
-  lost: "Lost",
-};
+const STATUS_LABEL = LEAD_STATUS_LABEL;
 const TABS: { k: string; l: string; match: (s: string) => boolean }[] = [
   { k: "open", l: "To follow up", match: (s) => s === "new" || s === "contacted" },
   { k: "scheduled", l: "Scheduled", match: (s) => s === "consult_scheduled" },
-  { k: "active", l: "Consulted / proposal", match: (s) => s === "consult_done" || s === "proposal_sent" },
-  { k: "won", l: "Won", match: (s) => s === "won" },
+  { k: "active", l: "Design / estimate", match: (s) => ["consult_done", "design_in_progress", "proposal_sent", "negotiation"].includes(s) },
+  { k: "won", l: "Contract signed", match: (s) => s === "won" },
   { k: "lost", l: "Lost", match: (s) => s === "lost" },
   { k: "all", l: "All", match: () => true },
 ];
@@ -201,6 +194,9 @@ function LeadDrawer({ lead, team, actions, onClose }: { lead: LeadRow; team: { i
           <div className="min-w-0">
             <p className="eyebrow">{SOURCE_LABEL[lead.source ?? ""] ?? lead.source ?? "Lead"} · {new Date(lead.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
             <h2 className="mt-3 truncate text-[28px] tracking-[-0.03em]">{lead.full_name}</h2>
+            <a href={`/app/leads/${lead.id}`} className="mt-1 inline-block text-[13px] text-white/60 underline underline-offset-4 hover:text-white">
+              Full customer profile and history →
+            </a>
           </div>
           <button onClick={onClose} className="h-10 shrink-0 rounded-full border border-line-strong px-4 text-[13px] hover:border-white" aria-label="Close">
             Close

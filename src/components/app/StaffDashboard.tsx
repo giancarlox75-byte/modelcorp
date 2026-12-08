@@ -2,18 +2,12 @@ import Link from "next/link";
 import type { StaffDashboardData } from "@/lib/dashboard/types";
 import { STATUS_LABEL } from "@/lib/projects/types";
 import { money, pct } from "@/lib/finance/types";
+import { LEAD_PIPELINE, LEAD_STATUS_LABEL } from "@/lib/leads/status";
 import { Card, CardHeader, Empty, PageHeader, Pill, PrimaryLink, Stat, StatGrid, relTime } from "./ui";
 
-const LEAD_STAGES: { key: string; l: string }[] = [
-  { key: "new", l: "New" },
-  { key: "contacted", l: "Contacted" },
-  { key: "consult_scheduled", l: "Consult booked" },
-  { key: "consult_done", l: "Consult done" },
-  { key: "proposal_sent", l: "Proposal sent" },
-  { key: "won", l: "Won" },
-];
+const LEAD_STAGES: { key: string; l: string }[] = LEAD_PIPELINE.map((k) => ({ key: k, l: LEAD_STATUS_LABEL[k] }));
 
-const LEAD_LABEL: Record<string, string> = Object.fromEntries([...LEAD_STAGES.map((s) => [s.key, s.l]), ["lost", "Lost"]]);
+const LEAD_LABEL = LEAD_STATUS_LABEL;
 
 const PROPOSAL_TONE: Record<string, "default" | "solid" | "warn" | "ok"> = { approved: "ok", declined: "warn", sent: "default", viewed: "default", draft: "default", revised: "default" };
 

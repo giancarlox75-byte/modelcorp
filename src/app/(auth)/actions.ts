@@ -29,7 +29,9 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
   const fullName = String(form.get("full_name") ?? "").trim();
-  const role = form.get("role") === "contractor" ? "contractor" : "customer";
+  const inviteRaw = String(form.get("invite") ?? "");
+  const invite = /^[0-9a-f]{32,80}$/.test(inviteRaw) ? inviteRaw : null;
+  const role = invite || form.get("role") === "contractor" ? "contractor" : "customer";
   const intent = String(form.get("intent") ?? "");
   const phone = String(form.get("phone") ?? "").trim();
   const postal = String(form.get("postal_code") ?? "").trim();
@@ -43,7 +45,8 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
     email,
     password,
     options: {
-      data: { full_name: fullName, role },
+      // An invitation links the new login to its company record (see 0017).
+      data: { full_name: fullName, role, ...(invite ? { invite } : {}) },
       emailRedirectTo: `${origin}/auth/callback`,
     },
   });

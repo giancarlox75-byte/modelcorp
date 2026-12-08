@@ -31,8 +31,8 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
 
       {!b ? (
         <div className="mt-12">
-          <Empty title="Your business profile isn't set up yet">
-            Model Corp. links your login to your company record. Once it&rsquo;s linked you&rsquo;ll see the projects you&rsquo;re assigned to here. Contact your Model Corp. project manager if you&rsquo;re expecting access.
+          <Empty title="Your company profile isn't set up yet" action={<Link href="/app/profile" className="inline-flex h-11 items-center rounded-full bg-white px-5 text-[14px] font-medium text-black">Set up your company</Link>}>
+            If Model Corp. sent you an invitation link, open it to link this login to your company. Otherwise, apply with your company details, license and insurance.
           </Empty>
         </div>
       ) : (

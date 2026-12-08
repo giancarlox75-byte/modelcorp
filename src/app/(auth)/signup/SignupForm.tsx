@@ -10,7 +10,7 @@ const ROLES = [
   { k: "contractor", l: "Contractor" },
 ] as const;
 
-export function SignupForm({ initialRole, intent, configured }: { initialRole: "customer" | "contractor"; intent?: string; configured: boolean }) {
+export function SignupForm({ initialRole, intent, configured, invite }: { initialRole: "customer" | "contractor"; intent?: string; configured: boolean; invite?: string }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(signUp, undefined);
   const [role, setRole] = useState(initialRole);
   const consult = intent === "consultation";
@@ -42,7 +42,7 @@ export function SignupForm({ initialRole, intent, configured }: { initialRole: "
       )}
       {state?.error && <Notice tone="error">{state.error}</Notice>}
 
-      {!consult && (
+      {!consult && !invite && (
         <div className="grid grid-cols-2 rounded-full border border-line-strong p-1">
           {ROLES.map((r) => (
             <button
@@ -58,6 +58,7 @@ export function SignupForm({ initialRole, intent, configured }: { initialRole: "
       )}
       <input type="hidden" name="role" value={consult ? "customer" : role} />
       <input type="hidden" name="intent" value={intent ?? ""} />
+      {invite && <input type="hidden" name="invite" value={invite} />}
 
       <Field label={role === "contractor" && !consult ? "Your name" : "Full name"}>
         <Input name="full_name" autoComplete="name" required />

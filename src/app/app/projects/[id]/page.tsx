@@ -6,6 +6,7 @@ import { Workspace } from "@/components/project/Workspace";
 import { loadWorkspace } from "@/lib/projects/workspace";
 import { briefIsEmpty, briefSummary, conceptPrompts, readBrief } from "@/lib/consult/brief";
 import { MeasurementsCard } from "@/components/project/MeasurementsCard";
+import { ProjectDetailsForm } from "@/components/project/ProjectDetailsForm";
 import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type ProjectRow } from "@/lib/projects/types";
 import { PROPOSAL_STATUS, usd } from "@/lib/proposals/types";
 import { threadHref } from "@/lib/messages";
@@ -42,6 +43,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     staff ? supabase.from("change_orders").select("id").eq("project_id", id).in("status", ["submitted", "under_review"]) : Promise.resolve({ data: [] }),
     !staff && profile?.role !== "contractor" ? supabase.rpc("customer_change_orders", { p_project: id }) : Promise.resolve({ data: [] }),
   ]);
+  const [{ data: teamRows }, { data: msRows }] = await Promise.all([
+    staff ? supabase.from("profiles").select("id, full_name").in("role", ["owner", "admin", "consultant"]).order("full_name") : Promise.resolve({ data: [] }),
+    supabase.from("project_milestones").select("status").eq("project_id", id),
+  ]);
+  const team = (teamRows ?? []) as { id: string; full_name: string | null }[];
+  const ms = (msRows ?? []) as { status: string }[];
+  const progress = ms.length ? Math.round((ms.filter((m) => m.status === "done").length / ms.length) * 100) : null;
+  const pd = project as ProjectRow & { manager_id: string | null; start_on: string | null; target_end_on: string | null; completed_on: string | null };
   const today = new Date().toISOString().slice(0, 10);
   const tasks = (taskRows ?? []) as { status: string; due_on: string | null }[];
   const openTasks = tasks.filter((t) => t.status !== "approved").length;
@@ -79,6 +88,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </div>
         </div>
         <aside className="space-y-4 lg:col-span-3">
+          {staff && (
+            <div className="rounded-[20px] border border-line p-6">
+              <p className="eyebrow mb-4">Project details</p>
+              <ProjectDetailsForm p={pd} team={team} managerName={team.find((t) => t.id === pd.manager_id)?.full_name ?? null} progress={progress} />
+            </div>
+          )}
           {finance && (
             <Link href={`/app/projects/${project.id}/financials`} className="group block rounded-[20px] border border-line p-6 transition-colors hover:border-white/40">
               <div className="flex items-baseline justify-between">

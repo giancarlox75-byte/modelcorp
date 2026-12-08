@@ -23,6 +23,7 @@ const ContractorInput = z.object({
   insurance_carrier: optText(120),
   insurance_expires_on: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v ?? null), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a valid date").nullable()),
   address: optText(300),
+  service_areas: z.array(z.string().trim().min(1).max(80)).max(30),
 });
 
 function parse(form: FormData) {
@@ -40,6 +41,7 @@ function parse(form: FormData) {
     insurance_carrier: form.get("insurance_carrier"),
     insurance_expires_on: form.get("insurance_expires_on"),
     address: form.get("address"),
+    service_areas: String(form.get("service_areas") ?? "").split(",").map((x) => x.trim()).filter(Boolean),
   });
 }
 
@@ -64,8 +66,9 @@ export async function saveContractor(contractorId: string | null, _: ActionState
   if (!parsed.success) return fail(parsed.error);
   const d = parsed.data;
   if (d.status === "verified" && d.is_general_contractor && !d.license_number) return { error: "Add the license number before marking a general contractor verified.", fieldErrors: { license_number: "Required to verify" } };
+  const { notes, ...rest } = d;
   const row = {
-    ...d,
+    ...rest,
     // General contractors cover general remodeling by definition.
     trades: d.is_general_contractor && !d.trades.includes("general") ? ["general", ...d.trades] : d.trades,
   };
@@ -79,10 +82,14 @@ export async function saveContractor(contractorId: string | null, _: ActionState
       .update({ ...row, ...(prev.status !== "verified" ? verifiedPatch : {}) })
       .eq("id", contractorId);
     if (error) return { error: error.message };
+    await a.supabase.from("contractor_notes").upsert({ contractor_id: contractorId, body: notes ?? "", updated_by: a.user.id, updated_at: new Date().toISOString() });
   } else {
-    const { error } = await a.supabase.from("contractors").insert({ ...row, ...verifiedPatch, created_by: a.user.id });
-    if (error) return { error: error.message };
+    // A new record starts pending: verification needs reviewed documents first.
+    const { data: created, error } = await a.supabase.from("contractors").insert({ ...row, status: "pending", created_by: a.user.id }).select("id").single();
+    if (error || !created) return { error: error?.message ?? "Could not add the contractor." };
+    if (notes) await a.supabase.from("contractor_notes").upsert({ contractor_id: created.id, body: notes, updated_by: a.user.id });
   }
+  revalidatePath(`/app/contractors/${contractorId ?? ""}`);
   revalidatePath("/app/contractors");
   return { ok: true };
 }

@@ -39,16 +39,23 @@ export const ROOM_LABEL: Record<string, string> = {
 };
 
 export const STATUS_LABEL: Record<string, string> = {
+  lead: "Lead",
   draft: "Draft",
-  designing: "Designing",
+  consultation: "Consultation",
+  designing: "Design",
   design_approved: "Design approved",
-  estimate_requested: "Estimate requested",
-  quoted: "Quoted",
+  estimate_requested: "Estimating",
+  quoted: "Awaiting approval",
   contracted: "Contracted",
+  scheduled: "Scheduled",
   in_progress: "In progress",
+  on_hold: "On hold",
+  final_inspection: "Final inspection",
   completed: "Completed",
   cancelled: "Cancelled",
 };
+/** Every project status, in workflow order. */
+export const PROJECT_STATUSES = Object.keys(STATUS_LABEL);
 
 export const MEASUREMENT_LABEL: Record<string, string> = {
   room_width: "Width",

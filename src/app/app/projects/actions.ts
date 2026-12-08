@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSessionProfile } from "@/lib/supabase/server";
+import { PROJECT_STATUSES } from "@/lib/projects/types";
 
 export type FormState = { error?: string; fieldErrors?: Record<string, string> } | undefined;
 
@@ -111,5 +112,44 @@ export async function deletePhoto(projectId: string, photoId: string) {
   const { error } = await supabase.from("photos").delete().eq("id", photoId);
   if (error) return { error: error.message };
   revalidatePath(`/app/projects/${projectId}`);
+  return { ok: true };
+}
+
+/** Staff: status, project manager, dates and budget. */
+export async function updateProjectDetails(projectId: string, _: { ok?: boolean; error?: string } | undefined, form: FormData): Promise<{ ok?: boolean; error?: string }> {
+  const { supabase, profile } = await getSessionProfile();
+  if (!["owner", "admin", "consultant"].includes(profile?.role ?? "")) return { error: "Only Model Corp. staff can edit project details." };
+  const status = String(form.get("status") ?? "");
+  if (!PROJECT_STATUSES.includes(status)) return { error: "Choose a status." };
+  const d = (k: string) => {
+    const v = String(form.get(k) ?? "");
+    return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  };
+  const dollars = (k: string) => {
+    const v = String(form.get(k) ?? "").replace(/[$,\s]/g, "");
+    if (!v) return null;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 0 && n < 100_000_000 ? n : NaN;
+  };
+  const manager = String(form.get("manager_id") ?? "");
+  const row = {
+    status,
+    manager_id: /^[0-9a-f-]{36}$/i.test(manager) ? manager : null,
+    start_on: d("start_on"),
+    target_end_on: d("target_end_on"),
+    completed_on: d("completed_on"),
+    budget_min: dollars("budget_min"),
+    budget_max: dollars("budget_max"),
+    property_address: String(form.get("property_address") ?? "").trim().slice(0, 300) || null,
+    updated_at: new Date().toISOString(),
+  };
+  if (Number.isNaN(row.budget_min) || Number.isNaN(row.budget_max)) return { error: "Enter the budget in dollars." };
+  if (row.budget_min != null && row.budget_max != null && row.budget_max < row.budget_min) return { error: "The budget maximum is below the minimum." };
+  if (row.start_on && row.target_end_on && row.target_end_on < row.start_on) return { error: "The target completion is before the start date." };
+  const { error } = await supabase.from("projects").update(row).eq("id", projectId);
+  if (error) return { error: error.message };
+  revalidatePath(`/app/projects/${projectId}`);
+  revalidatePath("/app/projects");
+  revalidatePath("/app");
   return { ok: true };
 }

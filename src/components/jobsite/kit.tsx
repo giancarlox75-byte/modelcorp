@@ -58,7 +58,7 @@ export function Label({ children, hint }: { children: ReactNode; hint?: string }
  * Photo and file upload to the project's jobsite folder. Uploaded storage
  * paths go in a hidden field (one per line) for the surrounding form.
  */
-export function SiteUpload({ projectId, userId, name = "photos", accept = "image/*", label = "Add photos", initial = [], folder, max = 20 }: { projectId: string; userId: string; name?: string; accept?: string; label?: string; initial?: string[]; /** Defaults to "site/<user id>". */ folder?: string; max?: number }) {
+export function SiteUpload({ projectId, userId, name = "photos", accept = "image/*", label = "Add photos", initial = [], folder, max = 20, bucket = "project-media" }: { projectId: string; userId: string; name?: string; accept?: string; label?: string; initial?: string[]; /** Defaults to "site/<user id>". With an empty projectId the path starts at the folder. */ folder?: string; max?: number; bucket?: string }) {
   const [items, setItems] = useState<{ path: string; preview?: string; name: string }[]>(initial.map((p) => ({ path: p, name: p.split("/").pop() ?? p })));
   const [busy, setBusy] = useState(0);
   const [err, setErr] = useState<string | null>(null);
@@ -77,8 +77,8 @@ export function SiteUpload({ projectId, userId, name = "photos", accept = "image
         continue;
       }
       const safe = f.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-").slice(-60);
-      const path = `${projectId}/${folder ?? `site/${userId}`}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
-      const { error } = await supabase.storage.from("project-media").upload(path, f, { contentType: f.type || undefined, upsert: false });
+      const path = `${projectId ? projectId + "/" : ""}${folder ?? `site/${userId}`}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
+      const { error } = await supabase.storage.from(bucket).upload(path, f, { contentType: f.type || undefined, upsert: false });
       if (error) setErr(`Couldn't upload ${f.name}. Check your connection and try again.`);
       else setItems((it) => [...it, { path, name: f.name, preview: f.type.startsWith("image/") ? URL.createObjectURL(f) : undefined }]);
       setBusy((b) => b - 1);

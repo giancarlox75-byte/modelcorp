@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useActionState, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TRADES, TRADE_LABEL, type ContractorRow, type Trade } from "@/lib/finance/types";
 
@@ -81,10 +83,9 @@ export function ContractorsView({ rows, projectCount, canEdit, save }: { rows: C
                 </li>
               ) : (
                 <li key={r.id}>
-                  <button
-                    disabled={!canEdit}
-                    onClick={() => setEditing(r.id)}
-                    className="grid w-full gap-3 px-5 py-4 text-left transition-colors enabled:hover:bg-white/[0.03] md:grid-cols-[1.4fr_1fr_1.3fr_auto] md:items-center md:px-6"
+                  <Link
+                    href={`/app/contractors/${r.id}`}
+                    className="grid w-full gap-3 px-5 py-4 text-left transition-colors hover:bg-white/[0.03] md:grid-cols-[1.4fr_1fr_1.3fr_auto] md:items-center md:px-6"
                   >
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 text-[15px] tracking-tight">
@@ -105,7 +106,7 @@ export function ContractorsView({ rows, projectCount, canEdit, save }: { rows: C
                       {projectCount[r.id] ? <span className="font-mono text-[11px] text-white/40">{projectCount[r.id]} project{projectCount[r.id] === 1 ? "" : "s"}</span> : null}
                       <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] ${STATUS[r.status].tone}`}>{STATUS[r.status].l}</span>
                     </div>
-                  </button>
+                  </Link>
                 </li>
               ),
             )}
@@ -117,13 +118,13 @@ export function ContractorsView({ rows, projectCount, canEdit, save }: { rows: C
   );
 }
 
-function ContractorForm({ id, initial, save, onDone }: { id: string | null; initial?: ContractorRow; save: Save; onDone: () => void }) {
+export function ContractorForm({ id, initial, save, onDone }: { id: string | null; initial?: ContractorRow & { service_areas?: string[] }; save: Save; onDone?: () => void }) {
   const [state, action, pending] = useActionState(save.bind(null, id), undefined);
   const fe = state?.fieldErrors ?? {};
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
   useEffect(() => {
-    if (state?.ok) doneRef.current();
+    if (state?.ok) doneRef.current?.();
   }, [state]);
 
   return (
@@ -190,8 +191,11 @@ function ContractorForm({ id, initial, save, onDone }: { id: string | null; init
             <option value="rejected">Rejected</option>
           </select>
         </F>
-        <F label="Notes" error={fe.notes}>
-          <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="Rates, service area, references…" className={inputCls} maxLength={4000} />
+        <F label="Service areas (cities or ZIP codes, comma-separated)" error={fe.service_areas}>
+          <input name="service_areas" defaultValue={(initial?.service_areas ?? []).join(", ")} className={inputCls} maxLength={1000} />
+        </F>
+        <F label="Internal notes (never shown to the contractor)" error={fe.notes}>
+          <input name="notes" defaultValue={initial?.notes ?? ""} placeholder="Internal only: rates, references, how they work…" className={inputCls} maxLength={4000} />
         </F>
       </div>
       {initial?.profile_id && <p className="text-[12px] text-white/40">Linked to a portal login.</p>}
