@@ -1,89 +1,87 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useMemo, useState } from "react";
 import { BookButton, CallButton } from "@/components/site/Cta";
 import { site } from "@/lib/site";
-import { useMemo, useState } from "react";
 import { starterBathroom } from "@/lib/design/presets";
 
 const RoomCanvas = dynamic(() => import("@/components/three/RoomCanvas"), {
   ssr: false,
   loading: () => (
     <div className="absolute inset-0 grid place-items-center">
-      <span className="eyebrow">Loading studio engine…</span>
+      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/40">Loading 3D view…</span>
     </div>
   ),
 });
 
+const POINTS = ["Free in-home design consultation", "Your room designed in 3D from real measurements", "A written price before any work begins", "Built by licensed, insured contractors"];
+
 export function Hero() {
   const scene = useMemo(() => starterBathroom(), []);
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState(true);
 
   return (
-    <section className="relative pt-40 md:pt-48">
-      <div className="mx-auto max-w-[1520px] px-6 md:px-12">
-        <div className="grid grid-cols-12 gap-x-6">
-          <p className="eyebrow col-span-12 mb-10 md:col-span-3 md:mb-0 md:pt-6">
-            Design-build remodeling
-            <br />
-            <span className="text-mute-2">{site.serviceArea ?? "Kitchens · Baths · Basements"}</span>
+    <section className="relative overflow-hidden pt-28 md:pt-36">
+      {/* Faint blueprint grid behind the hero */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.35] [mask-image:radial-gradient(ellipse_at_30%_30%,black,transparent_70%)]"
+        style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px)", backgroundSize: "56px 56px" }}
+      />
+      <div className="mx-auto grid max-w-[1320px] items-center gap-12 px-6 md:px-10 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-6">
+          <p className="inline-flex items-center gap-2 rounded-full border border-line-strong px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-white/60">
+            <span className="h-1.5 w-1.5 rounded-full bg-white" /> Design-build remodeling{site.serviceArea ? ` · ${site.serviceArea}` : ""}
           </p>
-          <h1 className="display col-span-12 text-[clamp(3.4rem,9.6vw,10.5rem)] md:col-span-9">
-            See it
+          <h1 className="display mt-7 text-[clamp(2.7rem,5.4vw,4.9rem)]">
+            See your remodel
             <br />
-            <span className="text-mute">before we</span>
-            <br />
-            build it.
+            <span className="text-mute">before it&apos;s built.</span>
           </h1>
-        </div>
-
-        <div className="mt-20 grid grid-cols-12 gap-x-6 gap-y-10 md:mt-28">
-          <p className="col-span-12 max-w-md text-lg leading-relaxed text-white/70 md:col-span-5 md:col-start-4">
-            Kitchens, bathrooms, basements and living spaces. A designer comes to your home, designs your new room with
-            you in true 3D, and gives you a written price before anything is built.
+          <p className="mt-7 max-w-xl text-[17px] leading-relaxed text-white/65 md:text-lg">
+            Model Corp. designs and builds kitchens, bathrooms, basements and living spaces. We design your new room with you in 3D, put the price in
+            writing, then manage the build from the first day to the final walkthrough.
           </p>
-          <div className="col-span-12 flex flex-wrap items-start gap-3 md:col-span-4 md:justify-end">
+          <div className="mt-9 flex flex-wrap gap-3">
             <BookButton label="Book a free consultation" />
             <CallButton />
           </div>
+          <ul className="mt-10 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            {POINTS.map((p) => (
+              <li key={p} className="flex items-start gap-2.5 text-[14px] text-white/60">
+                <span className="mt-[3px] grid h-4 w-4 shrink-0 place-items-center rounded-full border border-white/40 text-[9px] text-white">✓</span>
+                {p}
+              </li>
+            ))}
+          </ul>
         </div>
-      </div>
 
-      {/* Live 3D panel */}
-      <div className="mx-auto mt-24 max-w-[1520px] px-3 md:mt-32 md:px-12">
-        <div className="relative aspect-[4/5] overflow-hidden rounded-[28px] bg-[#e9e9e7] sm:aspect-[16/10] md:aspect-[16/8]">
-          <RoomCanvas scene={scene} clay={!finished} allowZoom={false} className="absolute inset-0" camera={[-3.3, 2.35, 3.9]} />
-
-          <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-5 font-mono text-[10px] uppercase tracking-[0.14em] text-black/55 md:p-8 md:text-[11px]">
-            <span>
-              Live 3D design · Bathroom
-              <br />
-              {scene.room.width.toFixed(1)} × {scene.room.depth.toFixed(1)} × {scene.room.height.toFixed(1)} m
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-black/70" /> Live render
-            </span>
-          </div>
-
-          <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-8">
-            <div className="flex rounded-full bg-black/85 p-1 text-[13px] backdrop-blur">
+        <div className="lg:col-span-6">
+          <div className="relative overflow-hidden rounded-[24px] border border-line-strong bg-[#e9e9e7] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]">
+            <div className="relative aspect-[4/3.2] max-h-[540px] w-full">
+              <RoomCanvas scene={scene} clay={!finished} allowZoom={false} className="absolute inset-0" camera={[-3.3, 2.35, 3.9]} />
+            </div>
+            <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4 font-mono text-[10px] uppercase tracking-[0.14em] text-black/55 md:p-5">
+              <span>
+                Sample design · Primary bath
+                <br />
+                {scene.room.width.toFixed(1)} × {scene.room.depth.toFixed(1)} m
+              </span>
+              <span>Drag to rotate</span>
+            </div>
+            <div className="absolute bottom-4 left-4 flex rounded-full bg-black/85 p-1 text-[12.5px] backdrop-blur md:bottom-5 md:left-5">
               {[
-                { k: false, l: "Massing" },
                 { k: true, l: "Finished" },
+                { k: false, l: "Layout" },
               ].map((o) => (
-                <button
-                  key={o.l}
-                  onClick={() => setFinished(o.k)}
-                  className={`rounded-full px-5 py-2 transition-colors duration-300 ${finished === o.k ? "bg-white text-black" : "text-white/70 hover:text-white"}`}
-                >
+                <button key={o.l} onClick={() => setFinished(o.k)} className={`rounded-full px-4 py-1.5 transition-colors ${finished === o.k ? "bg-white text-black" : "text-white/70 hover:text-white"}`}>
                   {o.l}
                 </button>
               ))}
             </div>
-            <span className="pointer-events-none font-mono text-[10px] uppercase tracking-[0.14em] text-black/55 md:text-[11px]">
-              Drag to orbit
-            </span>
           </div>
+          <p className="mt-3 text-[12.5px] text-white/40">A sample room. Yours is built from your home&apos;s measurements at the consultation.</p>
         </div>
       </div>
     </section>

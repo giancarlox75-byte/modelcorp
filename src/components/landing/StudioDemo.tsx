@@ -347,7 +347,7 @@ export function StudioDemo() {
   return (
     <div className="grid grid-cols-12 gap-3 md:gap-4">
       {/* ── viewport ── */}
-      <div className="relative col-span-12 aspect-[4/5] overflow-hidden rounded-[24px] bg-ink-3 sm:aspect-[4/3] lg:col-span-8 lg:aspect-auto lg:min-h-[700px]">
+      <div className="relative col-span-12 aspect-[4/5] overflow-hidden rounded-[24px] bg-ink-3 sm:aspect-[4/3] lg:col-span-8 lg:aspect-auto lg:h-[560px]">
         <RoomCanvas
           scene={scene}
           clay={clay}
@@ -460,7 +460,7 @@ export function StudioDemo() {
       </div>
 
       {/* ── side panel ── */}
-      <aside className="col-span-12 flex max-h-[none] flex-col overflow-hidden rounded-[24px] border border-line bg-ink-2 lg:col-span-4 lg:max-h-[700px]">
+      <aside className="col-span-12 flex max-h-[none] flex-col overflow-hidden rounded-[24px] border border-line bg-ink-2 lg:col-span-4 lg:max-h-[560px]">
         <div className="border-b border-line p-6 md:p-7">
           <div className="flex items-baseline justify-between">
             <span className="eyebrow">Preliminary estimate</span>

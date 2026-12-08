@@ -24,18 +24,18 @@ export function CallButton() {
 
 export function CtaBand({ room, title = ["See your new room", "before we build it."] }: { room?: string; title?: [string, string] }) {
   return (
-    <section className="mx-auto max-w-[1520px] px-6 py-40 md:px-12 md:py-56">
-      <div className="text-center">
-        <p className="eyebrow mb-10">Free in-home consultation</p>
-        <h2 className="display text-[clamp(2.8rem,8vw,8rem)]">
+    <section className="mx-auto max-w-[1320px] px-3 py-28 md:px-10 md:py-40">
+      <div className="rounded-[28px] border border-line bg-ink-2/40 px-6 py-16 text-center md:py-24">
+        <p className="eyebrow mb-8">Free in-home consultation</p>
+        <h2 className="display text-[clamp(2.4rem,5.6vw,5rem)]">
           {title[0]}
           <br />
           <span className="text-mute">{title[1]}</span>
         </h2>
-        <p className="mx-auto mt-10 max-w-lg text-[17px] leading-relaxed text-white/60">
+        <p className="mx-auto mt-8 max-w-lg text-[17px] leading-relaxed text-white/60">
           A designer visits, measures, and designs the room with you in 3D. No cost, no obligation.
         </p>
-        <div className="mt-12 flex flex-wrap justify-center gap-3">
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
           <BookButton room={room} />
           <CallButton />
         </div>
