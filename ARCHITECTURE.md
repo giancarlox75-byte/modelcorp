@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0008)
+## Data model (supabase/migrations/0001–0009)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -116,3 +116,10 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 - Signing records the name, email, signature, time, IP and user agent. It also sets the contract price on `project_financials`, books the payment schedule into `project_ledger` as scheduled receipts (the last milestone absorbs rounding), moves the project to `contracted` and marks the lead won.
 - The `proposals` table is staff-only. Signed-in customers read `proposal_customer_view`, which leaves out cost and markup and hides everything from contractors. Lists: `/app/proposals` for staff (pipeline totals and win rate) and for customers.
 - Not yet: emailing the link automatically (needs an email provider). For now, staff copy the link or open a pre-filled email or text from the builder.
+
+## Messages (0009)
+
+- Each project has a **homeowner thread** (homeowner ↔ team) and a **private thread per contractor** (contractor ↔ team). `can_access_thread(project, channel, contractor)` enforces this: staff see everything; a homeowner never sees contractor threads; a contractor sees only their own thread, on projects they're assigned to (not declined). Senders can't be spoofed (`sender_id = auth.uid()`), and messages can't be edited. Only owners and admins can delete one.
+- `my_threads()` returns the inbox (last message and per-user unread count from `message_reads`). `thread_messages()` returns a thread with sender names, since homeowners can't read staff profiles. `mark_thread_read()` runs when a thread is opened or a reply is sent.
+- `/app/messages` shows the inbox and thread. Projects have Message buttons for the homeowner and each assigned contractor. The sidebar shows the unread total. New messages arrive live through Supabase Realtime (`messages` is in the `supabase_realtime` publication); the page also refreshes on tab focus.
+- Not yet: email or text alerts for new messages (needs an email/SMS provider).

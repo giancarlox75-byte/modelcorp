@@ -8,6 +8,7 @@ import { briefIsEmpty, briefSummary, conceptPrompts, readBrief } from "@/lib/con
 import { MeasurementsCard } from "@/components/project/MeasurementsCard";
 import { ROOM_LABEL, STATUS_LABEL, budgetLabel, type ProjectRow } from "@/lib/projects/types";
 import { PROPOSAL_STATUS, usd } from "@/lib/proposals/types";
+import { threadHref } from "@/lib/messages";
 import { DELIVERY, isFinanceRole, money, nOrNull, normalizeProfitability, pct } from "@/lib/finance/types";
 
 export const metadata = { title: "Project" };
@@ -31,6 +32,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     : profile?.role === "contractor"
       ? { data: null }
       : await supabase.from("proposal_customer_view").select("revision, status, total_cents, public_token").eq("project_id", id).neq("status", "revised").order("revision", { ascending: false }).limit(1).maybeSingle();
+  const { data: assigned } = staff
+    ? await supabase.from("project_assignments").select("contractor_id, status, contractors(business_name, profile_id)").eq("project_id", id).neq("status", "declined")
+    : { data: [] };
   const { data: profitRow } = finance ? await supabase.from("project_profitability").select("*").eq("project_id", id).maybeSingle() : { data: null };
   const profit = profitRow ? normalizeProfitability(profitRow) : null;
   const brief = readBrief((project as ProjectRow & { brief?: unknown }).brief);
@@ -104,6 +108,26 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   </Link>
                 )
               )}
+            </div>
+          )}
+          {profile?.role !== "contractor" && (
+            <div className="rounded-[20px] border border-line p-6">
+              <p className="eyebrow">Messages</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/50">{staff ? "Talk with the homeowner, or privately with a contractor on this project." : "Questions about your project? Message the Model Corp. team."}</p>
+              <div className="mt-5 flex flex-col gap-2">
+                <Link href={threadHref(project.id)} className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line-strong text-[13.5px] hover:border-white">
+                  {staff ? "Message homeowner" : "Message the team"} →
+                </Link>
+                {(assigned ?? []).map((a) => {
+                  const c = (Array.isArray(a.contractors) ? a.contractors[0] : a.contractors) as { business_name: string; profile_id: string | null } | null;
+                  return (
+                    <Link key={a.contractor_id} href={threadHref(project.id, a.contractor_id)} className="inline-flex h-11 w-full items-center justify-center rounded-full border border-line-strong px-4 text-[13.5px] hover:border-white">
+                      <span className="truncate">Message {c?.business_name ?? "contractor"}</span>
+                      {!c?.profile_id && <span className="ml-2 font-mono text-[10px] text-white/35">no login</span>}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           )}
           <div className="rounded-[20px] border border-line p-6">

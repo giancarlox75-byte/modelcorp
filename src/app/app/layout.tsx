@@ -7,8 +7,11 @@ import { ROLE_LABEL } from "@/lib/projects/types";
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, profile } = await getSessionProfile();
+  const { supabase, user, profile } = await getSessionProfile();
   if (!user) redirect("/login");
+  // Unread messages across the user's threads (0 if messages aren't set up yet).
+  const { data: threads } = await supabase.rpc("my_threads");
+  const unread = ((threads ?? []) as { unread: number }[]).reduce((a, t) => a + Number(t.unread || 0), 0);
   const role = profile?.role ?? "customer";
 
   return (
@@ -17,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         name={profile?.full_name || user.email || "Account"}
         role={role}
         roleLabel={ROLE_LABEL[role] ?? role}
+        unread={unread}
         footer={
           <form action={signOut}>
             <button className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/40 transition-colors hover:text-white">Sign out</button>

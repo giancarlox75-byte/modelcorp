@@ -43,19 +43,17 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
   if (!contractor) main.push({ href: "/app/projects/new", l: staff ? "New project" : "Start a project", icon: ICONS.plus });
   if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/proposals", l: "Proposals", icon: ICONS.estimate }, { href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros });
   if (!staff && !contractor) main.push({ href: "/app/proposals", l: "Proposals", icon: ICONS.estimate });
+  main.push({ href: "/app/messages", l: "Messages", icon: ICONS.messages });
   main.push({ href: "/app/settings", l: "Settings", icon: ICONS.settings });
   const later: NavItem[] = staff
     ? []
     : contractor
-      ? [
-          { href: "#", l: "Quotes", icon: ICONS.estimate, soon: true },
-          { href: "#", l: "Messages", icon: ICONS.messages, soon: true },
-        ]
-      : [{ href: "#", l: "Messages", icon: ICONS.messages, soon: true }];
+      ? [{ href: "#", l: "Quotes", icon: ICONS.estimate, soon: true }]
+      : [];
   return { main, later };
 }
 
-export function Sidebar({ name, roleLabel, role, footer }: { name: string; roleLabel: string; role: string; footer?: ReactNode }) {
+export function Sidebar({ name, roleLabel, role, footer, unread = 0 }: { name: string; roleLabel: string; role: string; footer?: ReactNode; unread?: number }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
@@ -79,10 +77,11 @@ export function Sidebar({ name, roleLabel, role, footer }: { name: string; roleL
           >
             <span className={isActive(n.href) ? "text-white" : "text-white/40"}>{n.icon}</span>
             {n.l}
+            {n.href === "/app/messages" && unread > 0 && <span className="ml-auto rounded-full bg-white px-1.5 py-px font-mono text-[10px] font-medium text-black">{unread > 99 ? "99+" : unread}</span>}
           </Link>
         ))}
       </nav>
-      <p className="eyebrow mb-2 mt-9 px-3">Coming next</p>
+      {later.length > 0 && <p className="eyebrow mb-2 mt-9 px-3">Coming next</p>}
       <div className="flex flex-col gap-0.5 text-[14px]">
         {later.map((n) => (
           <div key={n.l} aria-disabled className="flex cursor-default items-center gap-3 rounded-xl px-3 py-2.5 text-white/25">
