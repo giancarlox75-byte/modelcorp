@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getSessionProfile } from "@/lib/supabase/server";
+import { integrations } from "@/lib/config";
 import { DesignSceneSchema } from "@/lib/design/schema";
 import { sceneForRoom } from "@/lib/design/catalog";
 import type { DesignScene } from "@/lib/design/types";
@@ -67,12 +68,17 @@ export default async function StudioPage({ params, searchParams }: { params: Pro
     for (const p of (extra ?? []) as StudioProduct[]) products.push({ ...normalizeProduct(p), archived: true } as StudioProduct & { archived: boolean });
   }
 
-  const { data: card } = await supabase.rpc("get_rate_card");
+  const [{ data: card }, { data: paintRows }] = await Promise.all([
+    supabase.rpc("get_rate_card"),
+    supabase.from("paint_colors").select("id, brand, code, name, hex").eq("active", true).order("sort").order("brand").order("name"),
+  ]);
   const rates = ((card as { rates?: Record<string, number> } | null)?.rates ?? null);
 
   return (
     <Studio
       rates={rates}
+      paints={paintRows ?? []}
+      aiEnabled={integrations.anthropic()}
       project={{ id: project.id, name: project.name }}
       initialScene={initialScene}
       versions={versions}

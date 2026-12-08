@@ -78,6 +78,8 @@ export interface SurfaceSpec {
   tileSize?: number;
   /** Optional link to a real catalog product (catalog_products.id). */
   productId?: string | null;
+  /** The named paint color, when the color is a real brand color (brand, code and name as printed on the fan deck). */
+  paint?: { brand: string | null; code: string | null; name: string } | null;
 }
 
 export interface RoomSpec {

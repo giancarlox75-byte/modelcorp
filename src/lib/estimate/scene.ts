@@ -183,6 +183,9 @@ export interface SceneEstimateOptions {
   rates?: Record<string, number> | null;
 }
 
+/** " (Brand Code Name)" when the walls use a named brand color. */
+const paintNote = (w: { paint?: { brand: string | null; code: string | null; name: string } | null }) => (w.paint ? ` (${[w.paint.brand, w.paint.code, w.paint.name].filter(Boolean).join(" ")})` : "");
+
 const usd0 = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 /** A product price usable for this line, or null (missing, unpriced or wrong unit). */
@@ -265,7 +268,7 @@ export function estimateFromScene(scene: DesignScene, opts: SceneEstimateOptions
   lines.push({
     id: "paint",
     category: "Surfaces",
-    label: "Paint · walls and ceiling",
+    label: `Paint · walls and ceiling${paintNote(scene.room.walls)}`,
     basis: `${sq(paintSqft)} @ $${RATES.paintLaborSqft}/sq ft`,
     amount: paintSqft * RATES.paintLaborSqft,
   });
@@ -540,7 +543,7 @@ function estimateRoom(scene: DesignScene, opts: SceneEstimateOptions): SceneEsti
     const rate = COUNTER_ALLOWANCE[counterKey] ?? 75;
     lines.push({ id: "counter", category: "Surfaces", label: `Countertops · ${COUNTER_NAME[counterKey] ?? counterKey}`, basis: `${sq(counterSqft)} @ $${rate}/sq ft, fabricated and installed`, amount: counterSqft * rate });
   }
-  lines.push({ id: "paint", category: "Surfaces", label: "Paint · walls and ceiling", basis: `${sq(paintSqft)} @ $${RATES.paintLaborSqft}/sq ft`, amount: paintSqft * RATES.paintLaborSqft });
+  lines.push({ id: "paint", category: "Surfaces", label: `Paint · walls and ceiling${paintNote(room.walls)}`, basis: `${sq(paintSqft)} @ $${RATES.paintLaborSqft}/sq ft`, amount: paintSqft * RATES.paintLaborSqft });
   if (room.heatedFloor) lines.push({ id: "heat", category: "Surfaces", label: "Radiant floor heat + thermostat", basis: `${sq(floorSqft)} @ $${RATES.heatedFloorSqft}/sq ft`, amount: floorSqft * RATES.heatedFloorSqft });
   if (baseboardLf > 0) lines.push({ id: "base", category: "Surfaces", label: "Baseboard and trim", basis: `${Math.round(baseboardLf)} lf @ $${RATES.baseboardLf}/lf`, amount: baseboardLf * RATES.baseboardLf });
 

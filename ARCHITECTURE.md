@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0012)
+## Data model (supabase/migrations/0001–0014)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -157,3 +157,20 @@ override any of them at **Settings → Rate card** (`/app/settings/rates`); over
 `get_rate_card()`. The studio (client preview) and `saveEstimate` (server, authoritative) both pass the
 overrides to `estimateFromScene`, which calls `applyRates()` first. These are planning numbers for the
 first conversation; the customer's contract price comes from the partner contractor's quote plus the fee.
+
+## Paint library (0013)
+
+`paint_colors` holds real brand colors (brand, code, name, hex, LRV, source URL), entered by the owner or an
+admin at **Catalog → Paint colors** from the manufacturer's own color page. Active colors appear in the studio's
+wall-paint picker next to the generic palette. A wall using a brand color stores `walls.paint = { brand, code, name }`
+in the scene, so the design record, estimate line and assistant all name the exact color.
+
+## AI design assistant
+
+`POST /api/projects/[id]/assistant` (src/lib/ai/assistant.ts) runs Claude with tools that edit the scene:
+paint, floor, accent surface, radiant heat, room size, add/remove/update objects, whole-room finish changes and
+`get_estimate`. Every tool goes through `src/lib/design/edits.ts`, which applies the same size limits and room
+bounds as the editor, and the result is validated with `DesignSceneSchema` before it returns. The studio's
+"Ask the designer" panel takes text or voice (browser Web Speech API) and can read replies aloud; changes land
+as one undoable step. Needs `ANTHROPIC_API_KEY`; the model is `ANTHROPIC_MODEL` (default claude-opus-5-5).
+Usage is recorded in `ai_usage` (insert policy added in 0014).

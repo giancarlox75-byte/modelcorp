@@ -10,6 +10,7 @@ const Surface = z.object({
   color: hex,
   tileSize: meters(0.05, 1.5).optional(),
   productId: z.string().uuid().nullable().optional(),
+  paint: z.object({ brand: z.string().max(60).nullable(), code: z.string().max(40).nullable(), name: z.string().min(1).max(80) }).nullable().optional(),
 });
 
 const SceneObjectSchema = z.object({

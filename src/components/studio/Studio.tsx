@@ -10,7 +10,9 @@ import { estimateFromScene, ftIn, type Category } from "@/lib/estimate/scene";
 import { usd } from "@/lib/estimate/model";
 import { FloorPlan } from "@/components/plans/FloorPlan";
 import { useHistory } from "./useHistory";
-import { COUNTERS, FINISHES, FLOORS, HAS_CCT, HAS_COUNTER, HAS_DOOR_STYLE, HAS_FINISH, PAINTS, TILE_SIZES, accentFor, colorsFor } from "./options";
+import { COUNTERS, FINISHES, FLOORS, HAS_CCT, HAS_COUNTER, HAS_DOOR_STYLE, HAS_FINISH, TILE_SIZES, accentFor, colorsFor } from "./options";
+import { AssistantPanel } from "./AssistantPanel";
+import { PaintPicker, wallPaintName, type StudioPaint } from "./PaintPicker";
 import { Chip, IconBtn, LengthSlider, Section, SourceBadge, Swatch } from "./controls";
 import { checkedLabel, dimsLabel, isStale, priceLabel, type StudioProduct } from "@/lib/catalog/types";
 
@@ -46,6 +48,10 @@ export interface StudioProps {
   products?: StudioCatalogProduct[];
   /** Owner's rate card overrides ("table.key" → number). */
   rates?: Record<string, number> | null;
+  /** Owner's brand paint colors (paint_colors). */
+  paints?: StudioPaint[];
+  /** Whether the AI design assistant is connected on the server. */
+  aiEnabled?: boolean;
 }
 
 type ViewMode = "3d" | "plan";
@@ -60,7 +66,7 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-export function Studio({ project, initialScene, versions: initialVersions, initialVersionId, roomSource, lastEstimate, actions, backHref, products = [], rates = null }: StudioProps) {
+export function Studio({ project, initialScene, versions: initialVersions, initialVersionId, roomSource, lastEstimate, actions, backHref, products = [], rates = null, paints = [], aiEnabled = false }: StudioProps) {
   const h = useHistory<DesignScene>(initialScene);
   const scene = h.value;
   const { width: W, depth: D, height: H } = scene.room;
@@ -83,6 +89,7 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
   const [estimate, setEstimate] = useState(lastEstimate);
   /** Client-facing mode for in-home consultations: full-screen room, finish swaps, total. */
   const [present, setPresent] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const sel = scene.objects.find((o) => o.id === selected) ?? null;
   const dirty = key(scene) !== savedKey;
@@ -629,12 +636,8 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
           />
         )}
       </Section>
-      <Section label="Wall paint" right={PAINTS.find((p) => p.c === scene.room.walls.color)?.l}>
-        <div className="flex flex-wrap gap-2">
-          {PAINTS.map((p) => (
-            <Swatch key={p.c} color={p.c} title={p.l} active={scene.room.walls.color === p.c} onClick={() => setRoom((r) => ({ ...r, walls: { material: "paint", color: p.c } }))} />
-          ))}
-        </div>
+      <Section label="Wall paint" right={wallPaintName(scene.room.walls)}>
+        <PaintPicker walls={scene.room.walls} paints={paints} onPick={(w) => setRoom((r) => ({ ...r, walls: w }))} />
       </Section>
     </div>
   );
@@ -691,6 +694,36 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
       </div>
     </div>
   );
+  const assistantEl = (
+    <div className="pointer-events-none fixed bottom-4 right-4 z-[65] flex w-[min(400px,calc(100vw-2rem))] flex-col items-end gap-3">
+      {aiOpen && (
+        <div className="pointer-events-auto w-full">
+          <AssistantPanel
+            projectId={project.id}
+            scene={scene}
+            selectedId={selected}
+            enabled={aiEnabled}
+            onScene={(next) => h.commit(() => next)}
+            onClose={() => setAiOpen(false)}
+          />
+        </div>
+      )}
+      {!aiOpen && (
+        <button
+          type="button"
+          onClick={() => setAiOpen(true)}
+          className="pointer-events-auto flex h-12 items-center gap-2 rounded-full bg-white pl-4 pr-5 text-[13.5px] font-medium text-black shadow-[0_12px_40px_-8px_rgba(0,0,0,0.7)] transition hover:scale-[1.03]"
+        >
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+          </svg>
+          Ask the designer
+        </button>
+      )}
+    </div>
+  );
+
   const toastEl = toast && (
     <div
       role="status"
@@ -784,10 +817,8 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
                   />
                 ))}
               </PresentRow>
-              <PresentRow label="Paint" value={PAINTS.find((p) => p.c === scene.room.walls.color)?.l}>
-                {PAINTS.map((p) => (
-                  <Swatch key={p.c} color={p.c} title={p.l} active={scene.room.walls.color === p.c} onClick={() => setRoom((r) => ({ ...r, walls: { material: "paint", color: p.c } }))} />
-                ))}
+              <PresentRow label="Paint" value={wallPaintName(scene.room.walls)}>
+                <PaintPicker walls={scene.room.walls} paints={paints} onPick={(w) => setRoom((r) => ({ ...r, walls: w }))} compact />
               </PresentRow>
               {finishFixtures.length > 0 && (
                 <PresentRow label="Faucets & hardware" value={FINISHES.find((f) => f.k === sharedFinish)?.l ?? "Mixed"}>
@@ -831,6 +862,7 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
         </div>
         {costOpen && estimateDrawer}
         {toast && toastEl}
+      {assistantEl}
       </div>
     );
   }
@@ -1048,6 +1080,7 @@ export function Studio({ project, initialScene, versions: initialVersions, initi
 
       {costOpen && estimateDrawer}
       {toast && toastEl}
+      {assistantEl}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { isFinanceRole } from "@/lib/finance/types";
 import { normalizeProduct, type ProductRow, type SupplierRow } from "@/lib/catalog/types";
@@ -34,6 +35,11 @@ export default async function CatalogPage() {
         eyebrow="Products"
         title="Catalog"
         sub="The real products Model Corp. sells. Link a product to a 3D studio fixture or finish and the estimate uses its price, with the date it was checked, instead of a planning allowance."
+        action={
+          <Link href="/app/catalog/paints" className="inline-flex h-10 items-center rounded-full border border-white/20 px-5 text-[13.5px] hover:border-white/60">
+            Paint colors →
+          </Link>
+        }
       />
       {err && <p className="mt-6 rounded-xl border border-red-400/40 px-4 py-3 text-[13px] text-red-200">Couldn&apos;t load the catalog: {err}. If this is a new install, run migration 0005.</p>}
       <div className="mt-10">
