@@ -29,6 +29,8 @@ export const ICONS = {
   messages: I("M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12"),
   leads: I("M3 5h18l-7 8v6l-4 2v-8z"),
   catalog: I("M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"),
+  bell: I("M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"),
+  hardhat: I("M2 18h20M4 18v-3a8 8 0 0 1 16 0v3M10 7V4h4v3M12 4v4"),
   calendar: I("M4 6h16v15H4zM4 10h16M9 3v4M15 3v4"),
   settings: I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1"),
 };
@@ -39,12 +41,13 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
   const main: NavItem[] = [
     { href: "/app", l: "Overview", icon: ICONS.overview },
   ];
-  if (contractor) main.push({ href: "/app/bids", l: "Bids and jobs", icon: ICONS.estimate });
+  if (contractor) main.push({ href: "/app/jobs", l: "My jobs", icon: ICONS.hardhat }, { href: "/app/bids", l: "Bid requests", icon: ICONS.estimate });
   else main.push({ href: "/app/projects", l: "Projects", icon: ICONS.projects });
   if (!contractor) main.push({ href: "/app/projects/new", l: staff ? "New project" : "Start a project", icon: ICONS.plus });
   if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/proposals", l: "Proposals", icon: ICONS.estimate }, { href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros }, { href: "/app/bids", l: "Bids", icon: ICONS.estimate });
   if (!staff && !contractor) main.push({ href: "/app/proposals", l: "Proposals", icon: ICONS.estimate });
   main.push({ href: "/app/messages", l: "Messages", icon: ICONS.messages });
+  main.push({ href: "/app/notifications", l: "Notifications", icon: ICONS.bell });
   main.push({ href: "/app/settings", l: "Settings", icon: ICONS.settings });
   const later: NavItem[] = staff
     ? []
@@ -54,7 +57,7 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
   return { main, later };
 }
 
-export function Sidebar({ name, roleLabel, role, footer, unread = 0 }: { name: string; roleLabel: string; role: string; footer?: ReactNode; unread?: number }) {
+export function Sidebar({ name, roleLabel, role, footer, unread = 0, alerts = 0 }: { name: string; roleLabel: string; role: string; footer?: ReactNode; unread?: number; alerts?: number }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
@@ -79,6 +82,7 @@ export function Sidebar({ name, roleLabel, role, footer, unread = 0 }: { name: s
             <span className={isActive(n.href) ? "text-white" : "text-white/40"}>{n.icon}</span>
             {n.l}
             {n.href === "/app/messages" && unread > 0 && <span className="ml-auto rounded-full bg-white px-1.5 py-px font-mono text-[10px] font-medium text-black">{unread > 99 ? "99+" : unread}</span>}
+            {n.href === "/app/notifications" && alerts > 0 && <span className="ml-auto rounded-full bg-white px-1.5 py-px font-mono text-[10px] font-medium text-black">{alerts > 99 ? "99+" : alerts}</span>}
           </Link>
         ))}
       </nav>
@@ -116,6 +120,10 @@ export function Sidebar({ name, roleLabel, role, footer, unread = 0 }: { name: s
       {/* mobile */}
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-ink/85 px-5 py-4 backdrop-blur lg:hidden">
         <Wordmark href="/app" className="text-[21px]" />
+        <a href="/app/notifications" aria-label="Notifications" className="relative ml-auto mr-3 grid h-9 w-9 place-items-center text-white/70">
+          {ICONS.bell}
+          {alerts > 0 && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-white" />}
+        </a>
         <button onClick={() => setOpen((o) => !o)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} className="grid h-9 w-9 place-items-center">
           <span className="relative block h-3 w-6">
             <span className={`absolute left-0 h-px w-6 bg-white transition-all duration-300 ${open ? "top-1.5 rotate-45" : "top-0"}`} />

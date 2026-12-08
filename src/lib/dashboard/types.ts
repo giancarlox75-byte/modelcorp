@@ -125,4 +125,9 @@ export interface ContractorDashboardData {
   credentials: { id: string; kind: string; expires_on: string | null; reviewed: boolean }[];
   invitations: { id: string; status: string; projectName: string | null; created_at: string }[];
   quotes: { id: string; status: string; total_cents: number | null; projectName: string | null; created_at: string }[];
+  jobs: { projectId: string; name: string; address: string | null; status: string; openTasks: number; overdueTasks: number; todayReport: boolean }[];
+  tasks: { id: string; projectId: string; title: string; status: string; due_on: string | null }[];
+  changeOrders: { id: string; projectId: string; number: number; title: string; status: string; customer_status: string }[];
+  invoices: { id: string; projectId: string; amount_cents: number; status: string; created_at: string }[];
+  activity: { id: string; title: string; href: string | null; created_at: string; read: boolean }[];
 }

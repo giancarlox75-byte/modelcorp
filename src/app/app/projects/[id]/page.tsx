@@ -37,6 +37,18 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     : { data: [] };
   const { data: profitRow } = finance ? await supabase.from("project_profitability").select("*").eq("project_id", id).maybeSingle() : { data: null };
   const profit = profitRow ? normalizeProfitability(profitRow) : null;
+  const [{ data: taskRows }, { data: openCOs }, { data: custCOs }] = await Promise.all([
+    staff ? supabase.from("project_tasks").select("status, due_on").eq("project_id", id) : Promise.resolve({ data: [] }),
+    staff ? supabase.from("change_orders").select("id").eq("project_id", id).in("status", ["submitted", "under_review"]) : Promise.resolve({ data: [] }),
+    !staff && profile?.role !== "contractor" ? supabase.rpc("customer_change_orders", { p_project: id }) : Promise.resolve({ data: [] }),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const tasks = (taskRows ?? []) as { status: string; due_on: string | null }[];
+  const openTasks = tasks.filter((t) => t.status !== "approved").length;
+  const needsReview = tasks.filter((t) => ["completed", "awaiting_inspection", "blocked"].includes(t.status)).length;
+  const overdueTasks = tasks.filter((t) => t.due_on && t.due_on < today && !["completed", "approved"].includes(t.status)).length;
+  const customerCOs = (custCOs ?? []) as { customer_status: string }[];
+  const pendingCOs = customerCOs.filter((c) => c.customer_status === "pending").length;
   const brief = readBrief((project as ProjectRow & { brief?: unknown }).brief);
   const latestVersion = versionRows?.[0] ?? null;
   const latestEstimate = estimateRows?.[0] ?? null;
@@ -109,6 +121,25 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 )
               )}
             </div>
+          )}
+          {staff && (
+            <Link href={`/app/projects/${project.id}/jobsite`} className="group block rounded-[20px] border border-line p-6 transition-colors hover:border-white/40">
+              <p className="eyebrow">Jobsite</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/50">
+                {tasks.length ? `${openTasks} open task${openTasks === 1 ? "" : "s"}` : "Tasks, daily reports, change orders and contractor invoices."}
+                {needsReview > 0 && <span className="text-amber-200"> · {needsReview} need attention</span>}
+                {overdueTasks > 0 && <span className="text-amber-200"> · {overdueTasks} overdue</span>}
+                {(openCOs ?? []).length > 0 && <span className="text-amber-200"> · {(openCOs ?? []).length} change order{(openCOs ?? []).length === 1 ? "" : "s"} to decide</span>}
+              </p>
+              <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open jobsite →</p>
+            </Link>
+          )}
+          {customerCOs.length > 0 && (
+            <Link href={`/app/projects/${project.id}/changes`} className={`group block rounded-[20px] border p-6 transition-colors hover:border-white/40 ${pendingCOs ? "border-white/40 bg-white/[0.04]" : "border-line"}`}>
+              <p className="eyebrow">Change orders</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/60">{pendingCOs ? `${pendingCOs} waiting for your approval.` : `${customerCOs.length} change order${customerCOs.length === 1 ? "" : "s"} on file.`}</p>
+              <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Review →</p>
+            </Link>
           )}
           {staff && (
             <Link href={`/app/projects/${project.id}/bids`} className="group block rounded-[20px] border border-line p-6 transition-colors hover:border-white/40">

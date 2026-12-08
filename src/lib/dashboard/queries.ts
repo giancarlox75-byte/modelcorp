@@ -273,13 +273,19 @@ export function summarizeFinance(rows: Profitability[]): FinanceSummary {
 
 export async function loadContractorDashboard(supabase: DB, userId: string, profile: { full_name: string | null } | null): Promise<ContractorDashboardData> {
   const { data: biz } = await supabase.from("contractors").select("id, business_name, status, verified_at, specialties").eq("profile_id", userId).maybeSingle();
-  if (!biz) return { firstName: profile?.full_name?.split(" ")[0] ?? null, business: null, credentials: [], invitations: [], quotes: [] };
-  const [creds, inv, quotes] = await Promise.all([
+  if (!biz) return { firstName: profile?.full_name?.split(" ")[0] ?? null, business: null, credentials: [], invitations: [], quotes: [], jobs: [], tasks: [], changeOrders: [], invoices: [], activity: [] };
+  const [creds, inv, quotes, jobs, tasks, cos, invoices, notes] = await Promise.all([
     supabase.from("contractor_credentials").select("id, kind, expires_on, reviewed").eq("contractor_id", biz.id),
     // Contractors can't read projects directly; this returns names for their own invitations only.
     supabase.rpc("my_bid_requests"),
     supabase.from("quotes").select("id, status, total_cents, created_at, project_id").eq("contractor_id", biz.id).order("created_at", { ascending: false }),
+    supabase.rpc("my_jobs"),
+    supabase.from("project_tasks").select("id, project_id, title, status, due_on").eq("contractor_id", biz.id).not("status", "in", "(approved)").order("due_on", { ascending: true, nullsFirst: false }).limit(50),
+    supabase.from("change_orders").select("id, project_id, number, title, status, customer_status").eq("contractor_id", biz.id).order("created_at", { ascending: false }).limit(20),
+    supabase.from("contractor_invoices").select("id, project_id, amount_cents, status, created_at").eq("contractor_id", biz.id).order("created_at", { ascending: false }).limit(20),
+    supabase.from("notifications").select("id, title, href, created_at, read_at").order("created_at", { ascending: false }).limit(8),
   ]);
+  const jobRows = (jobs.data ?? []) as { project_id: string; name: string; property_address: string | null; assignment_status: string; open_tasks: number; overdue_tasks: number; today_report: boolean }[];
   const invRows = (inv.data ?? []) as { assignment_id: string; project_id: string; project_name: string; status: string; invited_at: string }[];
   return {
     firstName: profile?.full_name?.split(" ")[0] ?? null,
@@ -287,5 +293,10 @@ export async function loadContractorDashboard(supabase: DB, userId: string, prof
     credentials: creds.data ?? [],
     invitations: invRows.map((i) => ({ id: i.assignment_id, status: i.status, created_at: i.invited_at, projectName: i.project_name })),
     quotes: (quotes.data ?? []).map((q) => ({ id: q.id, status: q.status, total_cents: q.total_cents, created_at: q.created_at, projectName: invRows.find((i) => i.project_id === q.project_id)?.project_name ?? null })),
+    jobs: jobRows.map((j) => ({ projectId: j.project_id, name: j.name, address: j.property_address, status: j.assignment_status, openTasks: Number(j.open_tasks), overdueTasks: Number(j.overdue_tasks), todayReport: !!j.today_report })),
+    tasks: ((tasks.data ?? []) as { id: string; project_id: string; title: string; status: string; due_on: string | null }[]).map((t) => ({ id: t.id, projectId: t.project_id, title: t.title, status: t.status, due_on: t.due_on })),
+    changeOrders: ((cos.data ?? []) as { id: string; project_id: string; number: number; title: string; status: string; customer_status: string }[]).map((c) => ({ id: c.id, projectId: c.project_id, number: c.number, title: c.title, status: c.status, customer_status: c.customer_status })),
+    invoices: ((invoices.data ?? []) as { id: string; project_id: string; amount_cents: number; status: string; created_at: string }[]).map((i) => ({ id: i.id, projectId: i.project_id, amount_cents: Number(i.amount_cents), status: i.status, created_at: i.created_at })),
+    activity: ((notes.data ?? []) as { id: string; title: string; href: string | null; created_at: string; read_at: string | null }[]).map((n) => ({ id: n.id, title: n.title, href: n.href, created_at: n.created_at, read: !!n.read_at })),
   };
 }

@@ -9,7 +9,7 @@ export const metadata = { title: "Projects" };
 export default async function ProjectsPage() {
   const { supabase, profile } = await getSessionProfile();
   // Contractors work from bid requests and jobs, not the project list.
-  if (profile?.role === "contractor") redirect("/app/bids");
+  if (profile?.role === "contractor") redirect("/app/jobs");
   const { projects } = await loadProjects(supabase);
   const contractor = profile?.role === "contractor";
   return (

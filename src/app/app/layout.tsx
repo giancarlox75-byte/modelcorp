@@ -13,6 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data: threads } = await supabase.rpc("my_threads");
   const unread = ((threads ?? []) as { unread: number }[]).reduce((a, t) => a + Number(t.unread || 0), 0);
   const role = profile?.role ?? "customer";
+  const { count: alerts } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
@@ -21,6 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         role={role}
         roleLabel={ROLE_LABEL[role] ?? role}
         unread={unread}
+        alerts={alerts ?? 0}
         footer={
           <form action={signOut}>
             <button className="font-mono text-[11px] uppercase tracking-[0.12em] text-white/40 transition-colors hover:text-white">Sign out</button>

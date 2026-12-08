@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0014)
+## Data model (supabase/migrations/0001–0015)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -174,3 +174,14 @@ bounds as the editor, and the result is validated with `DesignSceneSchema` befor
 "Ask the designer" panel takes text or voice (browser Web Speech API) and can read replies aloud; changes land
 as one undoable step. Needs `ANTHROPIC_API_KEY`; the model is `ANTHROPIC_MODEL` (default claude-opus-5-5).
 Usage is recorded in `ai_usage` (insert policy added in 0014).
+
+## Jobsite operations (0015)
+
+Contractors see only projects they are assigned to (`works_on_project`). Pages: `/app/jobs` and `/app/jobs/[id]` for contractors (mobile-first), `/app/projects/[id]/jobsite` for staff, `/app/projects/[id]/changes` for the homeowner, `/app/notifications` for everyone.
+
+- **Tasks** (`project_tasks`): Not started → Assigned → In progress / Blocked → Awaiting inspection → Completed → Approved. Contractors move their own tasks through `contractor_update_task`; a blocked task needs a note. Completed is never approval: only staff approve, through `review_task`, and a trigger stamps who and when.
+- **Daily reports** (`daily_reports`): one per contractor per day; drafts are editable; `submit_daily_report` locks the report and flags problems, delays and safety concerns to staff.
+- **Change orders** (`change_orders`, read-only through RLS): contractors submit their cost (labor, materials, schedule days) and never set the price. Staff can mark one under review; only the owner or an admin approves or rejects and sets the customer price. If the homeowner must approve, nothing is booked until they sign (`customer_decide_change_order`); then `book_change_order` raises the contract price and books the money (partner model: the margin goes into Model Corp.'s fee; prime model: a ledger entry plus a committed cost). Homeowners see change orders without costs (`customer_change_orders`).
+- **Contractor invoices** (`contractor_invoices`): submitted with backup; the owner or an admin approves, rejects, marks paid or voids. Under the prime model, approval schedules a payout in the ledger and payment completes it. `contractor_money` gives each contractor its agreed price, approved changes, invoiced, paid and remaining balance.
+- **Notifications**: written only by internal security-definer functions (`notify*`, not executable by clients); shown with a badge in the sidebar.
+- **Photos**: contractors upload to `project-media/<project>/site/<their user id>/`; RPCs reject any other path.

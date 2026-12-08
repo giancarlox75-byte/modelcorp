@@ -17,6 +17,13 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
   const soon = data.credentials.filter((c) => c.expires_on && new Date(c.expires_on).getTime() - now < 60 * 864e5);
   const submitted = data.quotes.filter((q) => q.status === "submitted").length;
   const accepted = data.quotes.filter((q) => q.status === "accepted");
+  const today = new Date(now).toISOString().slice(0, 10);
+  const activeJobs = data.jobs.filter((j) => j.status !== "completed");
+  const overdue = data.tasks.filter((t) => t.due_on && t.due_on < today && t.status !== "completed");
+  const todayTasks = data.tasks.filter((t) => t.status !== "completed" && t.due_on && t.due_on <= today).slice(0, 8);
+  const pendingCO = data.changeOrders.filter((c) => ["submitted", "under_review"].includes(c.status) || c.customer_status === "pending");
+  const pendingInv = data.invoices.filter((i) => i.status === "submitted");
+  const jobName = (pid: string) => data.jobs.find((j) => j.projectId === pid)?.name ?? "Job";
 
   return (
     <div className="mx-auto max-w-[1320px]">
@@ -49,18 +56,63 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
 
           <div className="mt-4">
             <StatGrid>
-              <Stat label="Invitations" value={data.invitations.filter((i) => i.status === "invited").length} note="awaiting your reply" />
-              <Stat label="Quotes submitted" value={submitted} note="waiting on homeowners" />
-              <Stat label="Quotes accepted" value={accepted.length} note={accepted.length ? usd(accepted.reduce((s, q) => s + (q.total_cents ?? 0), 0) / 100) : "—"} />
-              <Stat label="Credentials" value={data.credentials.length} note={soon.length ? `${soon.length} expiring within 60 days` : "on file"} />
+              <Stat label="Active jobs" value={activeJobs.length} note={`${data.jobs.length - activeJobs.length} completed`} href="/app/jobs" />
+              <Stat label="Open tasks" value={data.tasks.filter((t) => t.status !== "completed").length} note={overdue.length ? `${overdue.length} overdue` : "none overdue"} />
+              <Stat label="Pending approvals" value={pendingCO.length + pendingInv.length} note={`${pendingCO.length} change orders · ${pendingInv.length} invoices`} />
+              <Stat label="Invoices" value={usd(data.invoices.filter((i) => i.status === "paid").reduce((a, i) => a + i.amount_cents, 0) / 100)} note={`paid · ${usd(data.invoices.filter((i) => i.status === "approved").reduce((a, i) => a + i.amount_cents, 0) / 100)} approved, unpaid`} />
             </StatGrid>
           </div>
 
           <div className="mt-4 grid gap-4 lg:grid-cols-12">
             <Card className="lg:col-span-7">
-              <CardHeader label="Bid requests" right={<Link href="/app/bids" className="hover:text-white">All →</Link>} />
+              <CardHeader label="Today" right={<Link href="/app/jobs" className="hover:text-white">My jobs →</Link>} />
+              {todayTasks.length === 0 && activeJobs.length === 0 ? (
+                <Empty title="Nothing scheduled">Accepted jobs and assigned tasks show up here.</Empty>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {todayTasks.map((t) => (
+                    <li key={t.id} className="flex items-center justify-between gap-4 py-3 first:pt-0">
+                      <div className="min-w-0">
+                        <Link href={`/app/jobs/${t.projectId}?tab=tasks`} className="text-[14px] hover:underline">{t.title}</Link>
+                        <p className="font-mono text-[11px] text-white/40">{jobName(t.projectId)} · {t.due_on && t.due_on < today ? "overdue" : "due today"}</p>
+                      </div>
+                      <Pill tone={t.due_on && t.due_on < today ? "warn" : "solid"}>{t.status.replace("_", " ")}</Pill>
+                    </li>
+                  ))}
+                  {activeJobs.filter((j) => !j.todayReport).map((j) => (
+                    <li key={j.projectId} className="flex items-center justify-between gap-4 py-3 first:pt-0">
+                      <div className="min-w-0">
+                        <Link href={`/app/jobs/${j.projectId}?tab=reports`} className="text-[14px] hover:underline">Daily report · {j.name}</Link>
+                        <p className="font-mono text-[11px] text-white/40">not sent today</p>
+                      </div>
+                      <Pill>report</Pill>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+            <Card className="lg:col-span-5">
+              <CardHeader label="Recent activity" right={<Link href="/app/notifications" className="hover:text-white">All →</Link>} />
+              {data.activity.length === 0 ? (
+                <Empty title="No activity yet" />
+              ) : (
+                <ul className="divide-y divide-line">
+                  {data.activity.map((n) => (
+                    <li key={n.id} className="py-3 first:pt-0">
+                      {n.href ? <Link href={n.href} className={`text-[14px] hover:underline ${n.read ? "text-white/60" : ""}`}>{n.title}</Link> : <p className="text-[14px]">{n.title}</p>}
+                      <p className="font-mono text-[11px] text-white/40">{relTime(n.created_at, now)}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
+
+          <div className="mt-4 grid gap-4 lg:grid-cols-12">
+            <Card className="lg:col-span-7">
+              <CardHeader label={`Bid requests · ${data.invitations.filter((i) => i.status === "invited").length} awaiting reply · ${submitted} quoted · ${accepted.length} won`} right={<Link href="/app/bids" className="hover:text-white">All →</Link>} />
               {data.invitations.length === 0 ? (
-                <Empty title="No invitations yet">The Model Corp. team invites contractors to price designed projects. Requests show up here and under Bids and jobs.</Empty>
+                <Empty title="No invitations yet">The Model Corp. team invites contractors to price designed projects. Requests show up here and under Bid requests.</Empty>
               ) : (
                 <ul className="divide-y divide-line">
                   {data.invitations.map((i) => (
@@ -76,7 +128,7 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
               )}
             </Card>
             <Card className="lg:col-span-5">
-              <CardHeader label="Credentials" />
+              <CardHeader label={soon.length ? `Credentials · ${soon.length} expiring soon` : "Credentials"} />
               {data.credentials.length === 0 ? (
                 <Empty title="No credentials on file" />
               ) : (
