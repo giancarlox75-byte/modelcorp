@@ -41,11 +41,10 @@ export function navFor(role: string): { main: NavItem[]; later: NavItem[] } {
     { href: "/app/projects", l: contractor ? "Assigned projects" : "Projects", icon: ICONS.projects },
   ];
   if (!contractor) main.push({ href: "/app/projects/new", l: staff ? "New project" : "Start a project", icon: ICONS.plus });
-  if (staff) main.push({ href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros });
+  if (staff) main.push({ href: "/app/leads", l: "Leads", icon: ICONS.leads }, { href: "/app/consult", l: "Consultations", icon: ICONS.calendar }, { href: "/app/catalog", l: "Catalog", icon: ICONS.catalog }, { href: "/app/contractors", l: "Contractors", icon: ICONS.pros });
   main.push({ href: "/app/settings", l: "Settings", icon: ICONS.settings });
   const later: NavItem[] = staff
     ? [
-        { href: "#", l: "Leads", icon: ICONS.leads, soon: true },
         { href: "#", l: "Proposals", icon: ICONS.estimate, soon: true },
       ]
     : contractor

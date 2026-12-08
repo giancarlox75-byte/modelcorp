@@ -5,15 +5,18 @@ import "@fontsource/space-grotesk/500.css";
 import "@fontsource/space-grotesk/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "./globals.css";
+import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: {
-    default: "modelcorp — Remodeling, designed in three dimensions",
-    template: "%s · modelcorp",
+    default: `${site.name} | Kitchen, bathroom & basement remodeling, designed in 3D`,
+    template: `%s · ${site.name}`,
   },
   description:
-    "Photograph a room. Redesign it with AI. Walk through it in 3D. Get documented plans, real estimates and vetted contractors — in one platform.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    "Design-build remodeling for kitchens, bathrooms, basements and living spaces. See your new room in 3D at a free in-home consultation, then get a written proposal before work begins.",
+  metadataBase: new URL(site.url),
+  openGraph: { type: "website", siteName: site.name, locale: "en_US" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

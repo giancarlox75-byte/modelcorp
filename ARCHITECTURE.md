@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0005)
+## Data model (supabase/migrations/0001–0006)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -91,3 +91,12 @@ Storage paths: `project-media/<project_id>/{existing|inspiration|redesigns}/<uui
 | 3 | Measurements → room geometry, 2D plans and elevations, takeoffs, cost estimation with regional rates, PDF package | Floor plan generator, estimator model, and scene takeoff (`src/lib/estimate/scene.ts`: areas, tile counts, line items from the 3D design) built |
 | 4 | Contractor management and portal, bid requests and comparison, scheduling, progress tracking, change orders, customer approvals, financial management | **Started:** contractor directory (`/app/contractors`), per-project financials (`/app/projects/[id]/financials`: contract and delivery arrangement, costs, payments ledger, profitability), owner dashboard revenue and gross profit |
 | 5 | Other room categories in 3D, mobile scanning (LiDAR / RoomPlan), DXF/IFC export | Schema and exporter hooks planned |
+
+
+## Public website and lead capture (0006)
+
+- Marketing pages live in the `src/app/(site)` route group: home, `/remodeling/[slug]` (kitchens, bathrooms, basements, living spaces; content in `src/lib/services.ts`), `/how-it-works`, `/financing`, `/faq`, `/book`, `/contractors`, `/privacy`, `/terms`, plus `sitemap.xml`, `robots.txt` and a generated Open Graph image.
+- Business details come only from `NEXT_PUBLIC_*` env vars (`src/lib/site.ts`). Unset fields are hidden, never filled with placeholders. JSON-LD uses only configured fields.
+- `/book` posts to a server action that calls `submit_lead(jsonb)`, a security-definer function granted to `anon`. It validates input, requires contact consent, folds repeats from the same phone/email within 24h into one lead, caps website volume at 200/hour, and matches a service area by ZIP prefix. Visitors cannot read leads. A honeypot field and a minimum fill time drop bots.
+- Ad attribution: `Attribution` stores first-touch UTM tags, gclid/fbclid, landing page and referrer in localStorage (a new paid click replaces it). They're submitted with the form and stored on the lead. A successful booking pushes `consultation_requested` to the GTM dataLayer when `NEXT_PUBLIC_GTM_ID` is set.
+- Staff work leads at `/app/leads`: status, owner, notes, channel attribution, schedule a visit or start a consultation from the lead.

@@ -1,0 +1,62 @@
+import Link from "next/link";
+import { Wordmark } from "@/components/ui/Wordmark";
+import { site, telHref } from "@/lib/site";
+
+const COLS: [string, [string, string][]][] = [
+  ["Remodeling", [["Kitchens", "/remodeling/kitchens"], ["Bathrooms", "/remodeling/bathrooms"], ["Basements", "/remodeling/basements"], ["Living spaces & bedrooms", "/remodeling/living-spaces"]]],
+  ["Company", [["How it works", "/how-it-works"], ["Financing", "/financing"], ["FAQ", "/faq"], ["Book a consultation", "/book"]]],
+  ["More", [["Contractors: work with us", "/contractors"], ["Client sign in", "/login"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
+];
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-line">
+      <div className="mx-auto max-w-[1520px] px-6 pb-10 pt-20 md:px-12">
+        <div className="grid grid-cols-2 gap-10 text-[14px] md:grid-cols-12">
+          <div className="col-span-2 space-y-4 md:col-span-4">
+            <p className="max-w-xs text-white/60">Design-build remodeling, designed in 3D. {site.tagline}</p>
+            {(site.phone || site.email) && (
+              <div className="space-y-1 text-white/80">
+                {site.phone && (
+                  <a href={telHref(site.phone)} className="block hover:text-white">
+                    {site.phone}
+                  </a>
+                )}
+                {site.email && (
+                  <a href={`mailto:${site.email}`} className="block hover:text-white">
+                    {site.email}
+                  </a>
+                )}
+              </div>
+            )}
+            {site.serviceArea && <p className="text-white/45">Serving {site.serviceArea}</p>}
+            {site.address && <p className="text-white/45">{site.address}</p>}
+            {site.hours && <p className="text-white/45">{site.hours}</p>}
+          </div>
+          {COLS.map(([h, links]) => (
+            <div key={h} className="md:col-span-2">
+              <p className="eyebrow mb-5">{h}</p>
+              <ul className="space-y-3 text-white/70">
+                {links.map(([l, href]) => (
+                  <li key={l}>
+                    <Link href={href} className="transition-colors hover:text-white">
+                      {l}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <Wordmark className="mt-28 block select-none text-[clamp(4rem,18.5vw,19.5rem)] tracking-[-0.07em] text-white" />
+        <div className="mt-8 space-y-3 border-t border-line pt-8 text-[12px] leading-relaxed text-white/40">
+          {site.licenseLine && <p>{site.licenseLine}</p>}
+          <p>3D designs, renderings and estimates are for planning. Final scope and price are confirmed in a written proposal after an on-site review.</p>
+          <p className="font-mono uppercase tracking-[0.12em]">
+            © {new Date().getFullYear()} {site.legalName ?? site.name}
+          </p>
+        </div>
+      </div>
+    </footer>
+  );
+}
