@@ -29,23 +29,23 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
             <h1 className="display mt-6 text-[clamp(2.8rem,6vw,5.2rem)]">
               Let&apos;s design it
               <br />
-              <span className="text-mute">together.</span>
+              <span>together.</span>
             </h1>
-            <p className="mt-8 max-w-md text-[17px] leading-relaxed text-white/65">
+            <p className="mt-8 max-w-md text-[17px] leading-relaxed text-white/80">
               Tell us a little about your project. We&apos;ll reach out to schedule a visit with a designer{site.serviceArea ? ` anywhere in ${site.serviceArea}` : ""}.
             </p>
             <ol className="mt-12 space-y-6 border-t border-line pt-8">
               {EXPECT.map(([t, d], i) => (
                 <li key={t} className="flex gap-5">
                   <span className="font-mono text-[11px] text-white/35">0{i + 1}</span>
-                  <p className="text-[15px] leading-relaxed text-white/55">
+                  <p className="text-[15px] leading-relaxed text-white/75">
                     <span className="text-white">{t}</span> {d}
                   </p>
                 </li>
               ))}
             </ol>
             {site.phone && (
-              <p className="mt-10 text-[15px] text-white/55">
+              <p className="mt-10 text-[15px] text-white/75">
                 Rather call?{" "}
                 <a href={telHref(site.phone)} className="text-white underline underline-offset-4">
                   {site.phone}

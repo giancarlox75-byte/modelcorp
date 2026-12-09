@@ -45,10 +45,10 @@ export default function HowItWorks() {
         <ol className="border-t border-line">
           {STEPS.map((s, i) => (
             <Reveal as="li" key={s.t} className="grid grid-cols-12 gap-x-6 gap-y-6 border-b border-line py-14">
-              <span className="col-span-12 font-mono text-[12px] text-mute md:col-span-3">Step 0{i + 1}</span>
+              <span className="col-span-12 font-mono text-[12px] text-white/75 md:col-span-3">Step 0{i + 1}</span>
               <div className="col-span-12 md:col-span-5">
                 <h2 className="text-[clamp(1.8rem,3vw,2.6rem)] tracking-[-0.03em]">{s.t}</h2>
-                <p className="mt-5 text-[16px] leading-relaxed text-white/60">{s.d}</p>
+                <p className="mt-5 text-[16px] leading-relaxed text-white/80">{s.d}</p>
               </div>
               <ul className="col-span-12 space-y-3 text-[14.5px] text-white/70 md:col-span-4">
                 {s.items.map((x) => (

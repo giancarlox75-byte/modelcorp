@@ -18,7 +18,7 @@ export default function Contractors() {
       />
       <section className="mx-auto max-w-[1520px] px-6 pt-24 md:px-12">
         <div className="grid grid-cols-12 gap-x-6 gap-y-10">
-          <ul className="col-span-12 grid gap-px overflow-hidden rounded-[28px] border border-line bg-line sm:grid-cols-2 md:col-span-9 md:col-start-4">
+          <ul className="col-span-12 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 md:col-span-9 md:col-start-4">
             {[
               ["Designed scope", "An approved 3D design, selections and a material list, not a vague wish list."],
               ["Site information", "Photos and measurements from the consultation, for you to verify."],
@@ -27,7 +27,7 @@ export default function Contractors() {
             ].map(([t, d]) => (
               <li key={t} className="bg-ink p-8">
                 <p className="text-[20px] tracking-[-0.025em]">{t}</p>
-                <p className="mt-3 text-[14.5px] leading-relaxed text-white/55">{d}</p>
+                <p className="mt-3 text-[14.5px] leading-relaxed text-white/75">{d}</p>
               </li>
             ))}
           </ul>

@@ -40,14 +40,14 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             {site.serviceArea && (
               <>
                 <br />
-                <span className="text-mute-2">{site.serviceArea}</span>
+                <span className="text-white/80">{site.serviceArea}</span>
               </>
             )}
           </p>
           <h1 className="display col-span-12 text-[clamp(3rem,7.6vw,8rem)] md:col-span-9">
             {s.title[0]}
             <br />
-            <span className="text-mute">{s.title[1]}</span>
+            <span>{s.title[1]}</span>
           </h1>
         </div>
         <div className="mt-16 grid grid-cols-12 gap-x-6 gap-y-10 md:mt-24">
@@ -67,12 +67,12 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             Projects of every size.
           </Reveal>
         </div>
-        <div className="grid gap-px overflow-hidden rounded-[28px] border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
           {s.scope.map((x, i) => (
             <Reveal key={x.t} delay={i * 40} className="bg-ink p-8 md:p-10">
-              <span className="font-mono text-[12px] text-mute">0{i + 1}</span>
+              <span className="font-mono text-[12px] text-white/75">0{i + 1}</span>
               <h3 className="mt-8 text-[22px] tracking-[-0.025em]">{x.t}</h3>
-              <p className="mt-3 text-[15px] leading-relaxed text-white/55">{x.d}</p>
+              <p className="mt-3 text-[15px] leading-relaxed text-white/75">{x.d}</p>
             </Reveal>
           ))}
         </div>
@@ -86,9 +86,9 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             <Reveal as="h2" delay={60} className="display text-[clamp(2.2rem,4.6vw,4.2rem)]">
               Every option,
               <br />
-              <span className="text-mute">tried in 3D first.</span>
+              <span>tried in 3D first.</span>
             </Reveal>
-            <p className="mt-8 max-w-xl text-[16px] leading-relaxed text-white/55">
+            <p className="mt-8 max-w-xl text-[16px] leading-relaxed text-white/75">
               Some of the styles, materials and features you can choose from. Your designer helps you narrow them down and shows each one in your room before you decide.
             </p>
           </div>
@@ -117,7 +117,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
             {s.planning.map((p, i) => (
               <Reveal key={p.t} delay={i * 50}>
                 <p className="text-[20px] tracking-[-0.025em]">{p.t}</p>
-                <p className="mt-3 text-[15px] leading-relaxed text-white/55">{p.d}</p>
+                <p className="mt-3 text-[15px] leading-relaxed text-white/75">{p.d}</p>
               </Reveal>
             ))}
           </div>
@@ -128,12 +128,12 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
       <section className="mx-auto max-w-[1520px] px-6 pt-40 md:px-12 md:pt-56">
         <div className="grid grid-cols-12 gap-x-6 gap-y-10">
           <Reveal className="eyebrow col-span-12 md:col-span-3">How it works</Reveal>
-          <ol className="col-span-12 grid gap-px overflow-hidden rounded-[28px] border border-line bg-line sm:grid-cols-2 md:col-span-9">
+          <ol className="col-span-12 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 md:col-span-9">
             {PROCESS.map((p, i) => (
               <li key={p.t} className="bg-ink p-8">
-                <span className="font-mono text-[12px] text-mute">0{i + 1}</span>
+                <span className="font-mono text-[12px] text-white/75">0{i + 1}</span>
                 <p className="mt-6 text-[20px] tracking-[-0.025em]">{p.t}</p>
-                <p className="mt-3 text-[14.5px] leading-relaxed text-white/50">{p.d}</p>
+                <p className="mt-3 text-[14.5px] leading-relaxed text-white/75">{p.d}</p>
               </li>
             ))}
           </ol>

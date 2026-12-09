@@ -14,7 +14,7 @@ export function SiteFooter() {
       <div className="mx-auto max-w-[1320px] px-6 pb-10 pt-20 md:px-10">
         <div className="grid grid-cols-2 gap-10 text-[14px] md:grid-cols-12">
           <div className="col-span-2 space-y-4 md:col-span-4">
-            <p className="max-w-xs text-white/60">Design-build remodeling. Designed in 3D, priced in writing, built by licensed pros.</p>
+            <p className="max-w-xs text-white/80">Design-build remodeling. We design it in 3D, put the price in writing, then build it.</p>
             {(site.phone || site.email) && (
               <div className="space-y-1 text-white/80">
                 {site.phone && (
@@ -29,9 +29,9 @@ export function SiteFooter() {
                 )}
               </div>
             )}
-            {site.serviceArea && <p className="text-white/45">Serving {site.serviceArea}</p>}
-            {site.address && <p className="text-white/45">{site.address}</p>}
-            {site.hours && <p className="text-white/45">{site.hours}</p>}
+            {site.serviceArea && <p className="text-white/65">Serving {site.serviceArea}</p>}
+            {site.address && <p className="text-white/65">{site.address}</p>}
+            {site.hours && <p className="text-white/65">{site.hours}</p>}
           </div>
           {COLS.map(([h, links]) => (
             <div key={h} className="md:col-span-2">
@@ -49,7 +49,7 @@ export function SiteFooter() {
           ))}
         </div>
         <Wordmark className="mt-28 block select-none text-[clamp(3.5rem,16vw,16rem)] tracking-[-0.07em] text-white" />
-        <div className="mt-8 space-y-3 border-t border-line pt-8 text-[12px] leading-relaxed text-white/40">
+        <div className="mt-8 space-y-3 border-t border-line pt-8 text-[12px] leading-relaxed text-white/60">
           {site.licenseLine && <p>{site.licenseLine}</p>}
           <p>3D designs, renderings and estimates are for planning. Final scope and price are confirmed in a written proposal after an on-site review.</p>
           <p className="font-mono uppercase tracking-[0.12em]">

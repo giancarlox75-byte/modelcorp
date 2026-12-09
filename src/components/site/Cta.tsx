@@ -5,7 +5,7 @@ export function BookButton({ room, label = "Book a free consultation", className
   return (
     <Link
       href={room ? `/book?room=${room}` : "/book"}
-      className={`group inline-flex h-14 items-center gap-3 rounded-full bg-white px-7 text-[15px] font-medium text-black transition-transform duration-500 ease-[var(--ease-out-expo)] hover:scale-[1.03] ${className}`}
+      className={`group inline-flex h-14 items-center gap-3 bg-white px-7 text-[15px] font-medium text-black transition-colors hover:bg-white/85 ${className}`}
     >
       {label}
       <span className="transition-transform duration-500 group-hover:translate-x-1">→</span>
@@ -16,28 +16,39 @@ export function BookButton({ room, label = "Book a free consultation", className
 export function CallButton() {
   if (!site.phone) return null;
   return (
-    <a href={telHref(site.phone)} className="inline-flex h-14 items-center rounded-full border border-line-strong px-7 text-[15px] text-white/90 transition-colors hover:border-white">
+    <a href={telHref(site.phone)} className="inline-flex h-14 items-center border border-white/40 px-7 text-[15px] text-white transition-colors hover:border-white">
       Call {site.phone}
     </a>
   );
 }
 
-export function CtaBand({ room, title = ["See your new room", "before we build it."] }: { room?: string; title?: [string, string] }) {
+export function CtaBand({ room, title = ["Let\u2019s design", "your room."] }: { room?: string; title?: [string, string] }) {
   return (
-    <section className="mx-auto max-w-[1320px] px-3 py-28 md:px-10 md:py-40">
-      <div className="rounded-[28px] border border-line bg-ink-2/40 px-6 py-16 text-center md:py-24">
-        <p className="eyebrow mb-8">Free in-home consultation</p>
-        <h2 className="display text-[clamp(2.4rem,5.6vw,5rem)]">
-          {title[0]}
-          <br />
-          <span className="text-mute">{title[1]}</span>
-        </h2>
-        <p className="mx-auto mt-8 max-w-lg text-[17px] leading-relaxed text-white/60">
-          A designer visits, measures, and designs the room with you in 3D. No cost, no obligation.
-        </p>
-        <div className="mt-10 flex flex-wrap justify-center gap-3">
-          <BookButton room={room} />
-          <CallButton />
+    <section className="mx-auto max-w-[1320px] px-6 py-28 md:px-10 md:py-40">
+      <div className="bg-white px-6 py-14 text-black md:px-12 md:py-20">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/15 pb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-black/70">
+          <span>Free in-home consultation</span>
+          <span>No cost · No obligation</span>
+        </div>
+        <div className="mt-12 grid gap-10 md:grid-cols-12 md:items-end">
+          <h2 className="display text-[clamp(2.8rem,7vw,6.4rem)] leading-[0.92] md:col-span-8">
+            {title[0]}
+            <br />
+            {title[1]}
+          </h2>
+          <div className="md:col-span-4">
+            <p className="text-[17px] leading-relaxed text-black/75">A designer visits, measures, and designs the room with you in 3D. Then our team builds it.</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href={room ? `/book?room=${room}` : "/book"} className="group inline-flex h-14 items-center gap-3 bg-black px-7 text-[15px] font-medium text-white transition-colors hover:bg-black/85">
+                Book a free consultation <span className="transition-transform duration-500 group-hover:translate-x-1">→</span>
+              </Link>
+              {site.phone && (
+                <a href={telHref(site.phone)} className="inline-flex h-14 items-center border border-black/30 px-7 text-[15px] transition-colors hover:border-black">
+                  Call {site.phone}
+                </a>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -51,9 +62,9 @@ export function FaqList({ faqs }: { faqs: { q: string; a: string }[] }) {
         <details key={f.q} className="group py-6">
           <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-[clamp(1.1rem,1.8vw,1.35rem)] tracking-[-0.02em]">
             {f.q}
-            <span className="mt-1 shrink-0 font-mono text-[14px] text-white/40 transition-transform group-open:rotate-45">+</span>
+            <span className="mt-1 shrink-0 font-mono text-[14px] text-white/70 transition-transform group-open:rotate-45">+</span>
           </summary>
-          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-white/60">{f.a}</p>
+          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-white/80">{f.a}</p>
         </details>
       ))}
     </div>

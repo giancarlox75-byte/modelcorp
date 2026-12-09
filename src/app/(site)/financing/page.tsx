@@ -24,16 +24,16 @@ export default function Financing() {
       />
       <section className="mx-auto max-w-[1520px] px-6 pt-28 md:px-12">
         <div className="grid grid-cols-12 gap-x-6 gap-y-10">
-          <div className="col-span-12 grid gap-px overflow-hidden rounded-[28px] border border-line bg-line sm:grid-cols-3 md:col-span-9 md:col-start-4">
+          <div className="col-span-12 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-3 md:col-span-9 md:col-start-4">
             {[
               ["Design first", "Start with your design and written proposal so you know the amount you need."],
               ["Apply", partner ? `Apply with ${partner}. They make the credit decision and set the terms.` : "Apply with the lender. The lender makes the credit decision and sets the terms."],
               ["Build", "Once approved and your proposal is signed, we schedule your project."],
             ].map(([t, d], i) => (
               <div key={t} className="bg-ink p-8">
-                <span className="font-mono text-[12px] text-mute">0{i + 1}</span>
+                <span className="font-mono text-[12px] text-white/75">0{i + 1}</span>
                 <p className="mt-6 text-[20px] tracking-[-0.025em]">{t}</p>
-                <p className="mt-3 text-[14.5px] leading-relaxed text-white/55">{d}</p>
+                <p className="mt-3 text-[14.5px] leading-relaxed text-white/75">{d}</p>
               </div>
             ))}
           </div>
@@ -43,7 +43,7 @@ export default function Financing() {
                 Apply with {partner} ↗
               </a>
             )}
-            <p className="max-w-2xl text-[13px] leading-relaxed text-white/40">
+            <p className="max-w-2xl text-[13px] leading-relaxed text-white/60">
               Financing is subject to credit approval{partner ? ` by ${partner}` : " by the lender"}. {site.name} is not a lender. Rates, terms and eligibility are set by the lender and
               shown to you before you accept any offer.
             </p>

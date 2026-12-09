@@ -63,7 +63,7 @@ export function SiteHeader() {
               onClick={() => setMenu((m) => !m)}
               aria-expanded={menu}
               aria-haspopup="true"
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 transition-colors hover:text-white ${servicesActive || menu ? "text-white" : "text-white/65"}`}
+              className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 transition-colors hover:text-white ${servicesActive || menu ? "text-white" : "text-white/85"}`}
             >
               Services
               <svg width="10" height="10" viewBox="0 0 10 10" className={`transition-transform ${menu ? "rotate-180" : ""}`} aria-hidden>
@@ -72,14 +72,14 @@ export function SiteHeader() {
             </button>
             {menu && (
               <div className="absolute left-1/2 top-full w-[520px] -translate-x-1/2 pt-3">
-                <div className="grid grid-cols-2 gap-1 rounded-2xl border border-line-strong bg-ink-2 p-2 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]">
+                <div className="grid grid-cols-2 gap-1 border border-line-strong bg-ink-2 p-2 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]">
                   {SERVICES.map((s) => (
-                    <Link key={s.href} href={s.href} className="rounded-xl p-3.5 transition-colors hover:bg-white/[0.06]">
+                    <Link key={s.href} href={s.href} className="p-3.5 transition-colors hover:bg-white/[0.06]">
                       <p className="text-[14.5px] text-white">{s.l}</p>
-                      <p className="mt-1 text-[12.5px] leading-snug text-white/45">{s.d}</p>
+                      <p className="mt-1 text-[12.5px] leading-snug text-white/70">{s.d}</p>
                     </Link>
                   ))}
-                  <Link href="/how-it-works" className="col-span-2 mt-1 flex items-center justify-between rounded-xl border-t border-line px-3.5 py-3 text-[13px] text-white/60 hover:text-white">
+                  <Link href="/how-it-works" className="col-span-2 mt-1 flex items-center justify-between border-t border-line px-3.5 py-3 text-[13px] text-white/80 hover:text-white">
                     See how a project works, start to finish <span>→</span>
                   </Link>
                 </div>
@@ -87,7 +87,7 @@ export function SiteHeader() {
             )}
           </div>
           {LINKS.map((l) => (
-            <Link key={l.href} href={l.href} className={`rounded-full px-3.5 py-2 transition-colors hover:text-white ${path === l.href ? "text-white" : "text-white/65"}`}>
+            <Link key={l.href} href={l.href} className={`rounded-full px-3.5 py-2 transition-colors hover:text-white ${path === l.href ? "text-white" : "text-white/85"}`}>
               {l.l}
             </Link>
           ))}
@@ -95,14 +95,14 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-2">
           {site.phone && (
-            <a href={telHref(site.phone)} className="hidden px-3 text-[14px] tabular-nums text-white/70 transition-colors hover:text-white xl:block">
+            <a href={telHref(site.phone)} className="hidden px-3 text-[14px] tabular-nums text-white/85 transition-colors hover:text-white xl:block">
               {site.phone}
             </a>
           )}
-          <Link href="/login" className="hidden rounded-full px-3.5 py-2 text-[14px] text-white/65 transition-colors hover:text-white md:block">
+          <Link href="/login" className="hidden rounded-full px-3.5 py-2 text-[14px] text-white/85 transition-colors hover:text-white md:block">
             Client sign in
           </Link>
-          <Link href="/book" className="hidden h-10 items-center rounded-full bg-white px-5 text-[14px] font-medium text-black transition-transform hover:scale-[1.03] sm:inline-flex">
+          <Link href="/book" className="hidden h-10 items-center bg-white px-5 text-[14px] font-medium text-black transition-colors hover:bg-white/85 sm:inline-flex">
             Free consultation
           </Link>
           <button className="ml-2 grid h-10 w-10 place-items-center lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
@@ -129,11 +129,11 @@ export function SiteHeader() {
             </Link>
           ))}
           <div className="mt-8 grid gap-3">
-            <Link href="/book" className="flex h-13 items-center justify-center rounded-full bg-white text-[16px] font-medium text-black">
+            <Link href="/book" className="flex h-13 items-center justify-center bg-white text-[16px] font-medium text-black">
               Book a free consultation
             </Link>
             {site.phone && (
-              <a href={telHref(site.phone)} className="flex h-13 items-center justify-center rounded-full border border-line-strong text-[16px]">
+              <a href={telHref(site.phone)} className="flex h-13 items-center justify-center border border-line-strong text-[16px]">
                 Call {site.phone}
               </a>
             )}
