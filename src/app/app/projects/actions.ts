@@ -144,6 +144,9 @@ export async function updateProjectDetails(projectId: string, _: { ok?: boolean;
     budget_max: dollars("budget_max"),
     property_address: String(form.get("property_address") ?? "").trim().slice(0, 300) || null,
     updated_at: new Date().toISOString(),
+    ...(form.has("service_categories") || form.get("categories_shown") === "1"
+      ? { service_categories: form.getAll("service_categories").map(String).filter((c) => /^[a-z][a-z0-9_]{1,39}$/.test(c)).slice(0, 12) }
+      : {}),
   };
   if (Number.isNaN(row.budget_min) || Number.isNaN(row.budget_max)) return { error: "Enter the budget in dollars." };
   if (row.budget_min != null && row.budget_max != null && row.budget_max < row.budget_min) return { error: "The budget maximum is below the minimum." };

@@ -8,7 +8,7 @@ import { NewCustomer } from "@/components/leads/CustomerProfile";
 export const metadata = { title: "Leads" };
 
 const COLS =
-  "id, full_name, email, phone, address_line1, city, region, postal_code, source, status, notes, assigned_to, created_at, updated_at, room_type, timeline, budget_range, financing_interest, message, contact_consent_at, utm_source, utm_medium, utm_campaign, utm_term, utm_content, gclid, fbclid, landing_path, referrer, appointments(id, status, starts_at)";
+  "id, full_name, email, phone, address_line1, city, region, postal_code, source, status, notes, assigned_to, created_at, updated_at, room_type, timeline, budget_range, financing_interest, message, contact_consent_at, utm_source, utm_medium, utm_campaign, utm_term, utm_content, gclid, fbclid, landing_path, referrer, inquiry, service_categories, smart_home, photo_paths, appointments(id, status, starts_at)";
 
 export default async function LeadsPage() {
   const { supabase, profile } = await getSessionProfile();

@@ -81,6 +81,8 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
     initial = { id: null, revision: 1, title: `${room} remodel`, markup_pct: DEFAULT_MARKUP, valid_until: in30, estimate_id: estimate?.id ?? null, content, ...partnerFrom(null, false) };
   }
 
+  const { data: pkgRows } = await supabase.from("smartliving_packages").select("slug, name, inclusions, optional_upgrades").order("sort");
+  const packages = (pkgRows ?? []) as { slug: string; name: string; inclusions: string[]; optional_upgrades: string[] }[];
   const history: ProposalSummary[] = proposals.filter((p) => p.status !== "draft");
   const l = lead.data as { full_name: string | null; email: string | null; phone: string | null } | null;
   const o = owner.data as { full_name: string | null; phone: string | null } | null;
@@ -94,7 +96,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
         <p className="eyebrow">Proposal</p>
         <h1 className="display mt-4 text-[clamp(2.2rem,4.6vw,3.6rem)]">{project.name}</h1>
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-white/50">
-          Build the customer&apos;s price from the saved estimate, edit the scope and payment schedule, then send a private link they can sign on any device.
+          Build the customer&apos;s price from the saved estimate, add SmartLiving packages, equipment, labor and optional upgrades, edit the scope and payment schedule, then send a private link they can sign on any device.
         </p>
       </div>
       <div className="mt-10">
@@ -109,6 +111,7 @@ export default async function ProposalPage({ params }: { params: Promise<{ id: s
           signed={signed}
           quotes={quotes}
           contractors={gcList}
+          packages={packages}
           actions={{ save: saveProposal, send: sendProposal, discard: discardDraft }}
         />
       </div>

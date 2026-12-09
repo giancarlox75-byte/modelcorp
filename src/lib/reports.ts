@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeProfitability } from "@/lib/finance/types";
 import { STATUS_LABEL } from "@/lib/projects/types";
 import { LEAD_STATUS_LABEL } from "@/lib/leads/status";
+import { categoryLabel } from "@/lib/modernization";
 
 /**
  * Business reports, built from the live tables (finance roles only, through RLS).
@@ -25,6 +26,7 @@ export const REPORTS = [
   { key: "revenue_project", l: "Revenue by project" },
   { key: "expenses_project", l: "Expenses by project" },
   { key: "profit", l: "Gross profit" },
+  { key: "profit_service", l: "Profit by service" },
   { key: "contractors", l: "Contractor performance" },
   { key: "completion", l: "Completion times" },
   { key: "delayed", l: "Delayed projects" },
@@ -171,6 +173,47 @@ export async function loadReport(supabase: SupabaseClient, key: ReportKey, from:
       ],
       rows,
       total: ["Total", null, rev, sum(3), sum(4), rev ? sum(4) / rev : null, sum(6)],
+    };
+  }
+
+  if (key === "profit_service") {
+    const [{ data }, { data: projs }, { data: cats }] = await Promise.all([
+      supabase.from("project_profitability").select("*").neq("status", "cancelled"),
+      supabase.from("projects").select("id, service_categories"),
+      supabase.from("service_categories").select("key, label"),
+    ]);
+    const catsOf = new Map(((projs ?? []) as { id: string; service_categories: string[] | null }[]).map((p) => [p.id, p.service_categories?.length ? p.service_categories : ["remodeling"]]));
+    const groups = new Map<string, { n: number; rev: number; cost: number; profit: number }>();
+    for (const p of ((data ?? []) as Record<string, unknown>[]).map(normalizeProfitability)) {
+      if (p.revenue_cents == null || (p.contract_signed_on && !inRange(p.contract_signed_on, from, to))) continue;
+      // A project with several services is counted under its combination, so nothing is double counted.
+      const k = [...(catsOf.get(p.project_id) ?? ["remodeling"])].sort().join("+");
+      const g = groups.get(k) ?? { n: 0, rev: 0, cost: 0, profit: 0 };
+      g.n += 1;
+      g.rev += p.revenue_cents ?? 0;
+      g.cost += p.projected_cost_cents;
+      g.profit += p.gross_profit_cents ?? 0;
+      groups.set(k, g);
+    }
+    const list = (cats ?? []) as { key: string; label: string }[];
+    const rows = [...groups.entries()]
+      .sort((a, b) => b[1].rev - a[1].rev)
+      .map(([k, g]) => [k.split("+").map((c) => categoryLabel(c, list)).join(" + "), g.n, g.rev, g.cost, g.profit, g.rev ? g.profit / g.rev : null]);
+    const sum = (i: number) => rows.reduce((a, r) => a + ((r[i] as number) ?? 0), 0);
+    return {
+      key,
+      title: meta.l,
+      about: "Projects grouped by the services they include (remodeling, SmartLiving, security, energy and so on), from the same revenue and cost figures as Gross profit. A project with several services appears under its combination.",
+      columns: [
+        { l: "Services", t: "text" },
+        { l: "Projects", t: "int" },
+        { l: "Revenue", t: "money" },
+        { l: "Projected cost", t: "money" },
+        { l: "Projected profit", t: "money" },
+        { l: "Margin", t: "pct" },
+      ],
+      rows,
+      total: ["Total", sum(1), sum(2), sum(3), sum(4), sum(2) ? sum(4) / sum(2) : null],
     };
   }
 

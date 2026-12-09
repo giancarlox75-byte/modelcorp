@@ -38,7 +38,9 @@ export interface BidRow {
 interface Props {
   projectId: string;
   rows: BidRow[];
-  contractors: { id: string; name: string; hasLogin: boolean; verified: boolean; gc: boolean }[];
+  contractors: { id: string; name: string; hasLogin: boolean; verified: boolean; gc: boolean; trades?: string[] }[];
+  /** Specialties that match the project's services; matching contractors are listed first. */
+  suggestedTrades?: string[];
   defaultScope: string;
   costEstimate: number | null;
   customerPrice: number | null;
@@ -57,15 +59,19 @@ const input = "w-full rounded-xl border border-line-strong bg-transparent px-3.5
 const lab = "font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45";
 const d = (s: string | null) => (s ? new Date(`${s.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
 
-function InviteForm({ contractors, defaultScope, invite }: Pick<Props, "contractors" | "defaultScope"> & { invite: Props["actions"]["invite"] }) {
+function InviteForm({ contractors: all, defaultScope, invite, suggestedTrades = [] }: Pick<Props, "contractors" | "defaultScope" | "suggestedTrades"> & { invite: Props["actions"]["invite"] }) {
   const [state, action, pending] = useActionState(invite, undefined);
+  const [trade, setTrade] = useState("");
+  const usedTrades = [...new Set(all.flatMap((c) => c.trades ?? []))].sort((a, b) => (TRADE_LABEL[a as Trade] ?? a).localeCompare(TRADE_LABEL[b as Trade] ?? b));
+  const matches = (c: (typeof all)[number]) => (c.trades ?? []).some((t) => suggestedTrades.includes(t));
+  const contractors = all.filter((c) => !trade || (c.trades ?? []).includes(trade)).sort((a, b) => Number(matches(b)) - Number(matches(a)));
   const form = useRef<HTMLFormElement>(null);
   const router = useRouter();
   useEffect(() => {
     if (state?.ok) router.refresh();
   }, [state, router]);
   const in10 = new Date(Date.now() + 10 * 86400_000).toISOString().slice(0, 10);
-  if (contractors.length === 0)
+  if (all.length === 0)
     return (
       <p className="text-[14px] text-white/55">
         Every contractor in your directory is already on this project. <Link href="/app/contractors" className="underline underline-offset-2">Add a contractor</Link>.
@@ -73,6 +79,20 @@ function InviteForm({ contractors, defaultScope, invite }: Pick<Props, "contract
     );
   return (
     <form ref={form} action={action} className="space-y-4">
+      {usedTrades.length > 0 && (
+        <label className="block">
+          <span className={lab}>Specialty</span>
+          <select value={trade} onChange={(e) => setTrade(e.target.value)} className={`${input} mt-2 [color-scheme:dark]`}>
+            <option value="">All specialties</option>
+            {usedTrades.map((t) => (
+              <option key={t} value={t}>
+                {TRADE_LABEL[t as Trade] ?? t}
+                {suggestedTrades.includes(t) ? " · matches this project" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
         <label className="block">
           <span className={lab}>Contractor</span>
@@ -82,8 +102,10 @@ function InviteForm({ contractors, defaultScope, invite }: Pick<Props, "contract
             </option>
             {contractors.map((c) => (
               <option key={c.id} value={c.id}>
+                {matches(c) ? "★ " : ""}
                 {c.name}
                 {c.gc ? " · GC" : ""}
+                {c.trades?.length ? ` · ${c.trades.map((t) => TRADE_LABEL[t as Trade] ?? t).slice(0, 3).join(", ")}` : ""}
                 {c.verified ? "" : " · not verified"}
                 {c.hasLogin ? "" : " · no login"}
               </option>
@@ -287,7 +309,7 @@ function BidCard({ row, projectId, costEstimate, customerPrice, actions, anyAwar
   );
 }
 
-export function BidsBoard({ projectId, rows, contractors, defaultScope, costEstimate, customerPrice, customerPriceSigned, actions }: Props) {
+export function BidsBoard({ projectId, rows, contractors, defaultScope, costEstimate, customerPrice, customerPriceSigned, actions, suggestedTrades }: Props) {
   const quoted = rows.filter((r) => r.quote && ["submitted", "accepted"].includes(r.quote.status));
   const low = quoted.length ? Math.min(...quoted.map((r) => r.quote!.total_cents)) : null;
   const anyAwarded = rows.some((r) => r.status === "active");
@@ -302,7 +324,7 @@ export function BidsBoard({ projectId, rows, contractors, defaultScope, costEsti
         ))}
         <div className="rounded-[22px] border border-dashed border-line-strong p-5">
           {inviting ? (
-            <InviteForm contractors={contractors} defaultScope={defaultScope} invite={actions.invite} />
+            <InviteForm contractors={contractors} defaultScope={defaultScope} invite={actions.invite} suggestedTrades={suggestedTrades} />
           ) : (
             <button onClick={() => setInviting(true)} className="text-[14px] text-white/70 hover:text-white">
               + Invite a contractor to bid

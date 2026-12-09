@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { CATEGORY_LABEL as SERVICE_LABEL, ECOSYSTEMS, PROTOCOLS } from "@/lib/modernization";
 import {
   CATEGORIES,
   CATEGORY_LABEL,
@@ -383,6 +384,53 @@ function ProductForm({
         </div>
       </div>
 
+      <details className="rounded-xl border border-white/10 px-4 py-3" open={!!(initial?.service_category || initial?.protocols?.length || initial?.warranty_months != null)}>
+        <summary className="cursor-pointer text-[13.5px] text-white/75">Equipment, compatibility &amp; warranty</summary>
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <F label="Service" error={fe.service_category}>
+            <select name="service_category" defaultValue={initial?.service_category ?? ""} className={inputCls}>
+              <option value="">—</option>
+              {Object.entries(SERVICE_LABEL).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </F>
+          <F label="Installation needs a licensed trade" error={fe.licensed_trade}>
+            <select name="licensed_trade" defaultValue={initial?.licensed_trade ?? ""} className={inputCls}>
+              <option value="">No / not determined</option>
+              <option value="electrical">Electrical</option>
+              <option value="plumbing">Plumbing</option>
+              <option value="hvac">HVAC</option>
+              <option value="solar_battery">Solar &amp; battery</option>
+              <option value="low_voltage">Low-voltage</option>
+              <option value="roofing">Roofing</option>
+            </select>
+          </F>
+          <F label="Typical installation cost ($ each, internal)" error={fe.install_cost}>
+            <input name="install_cost" inputMode="decimal" defaultValue={initial?.install_cost_cents != null ? initial.install_cost_cents / 100 : ""} className={inputCls} />
+          </F>
+          <F label="Manufacturer warranty (months)" error={fe.warranty_months}>
+            <input name="warranty_months" inputMode="numeric" defaultValue={initial?.warranty_months ?? ""} className={inputCls} />
+          </F>
+          <F label="Manual link" error={fe.manual_url} className="md:col-span-2">
+            <input name="manual_url" type="url" defaultValue={initial?.manual_url ?? ""} className={inputCls} placeholder="https://" />
+          </F>
+          <div className="md:col-span-2">
+            <p className="mb-1.5 text-[12.5px] text-white/55">Protocols (from the manufacturer&apos;s specifications)</p>
+            <Chips name="protocols" options={PROTOCOLS.map((p) => ({ k: p.k, l: p.l }))} values={initial?.protocols ?? []} />
+          </div>
+          <div className="md:col-span-2">
+            <p className="mb-1.5 text-[12.5px] text-white/55">Platforms the manufacturer lists as supported</p>
+            <Chips name="ecosystems" options={ECOSYSTEMS.map((e) => ({ k: e.k, l: e.l }))} values={initial?.ecosystems ?? []} />
+          </div>
+          <F label="Compatibility notes" error={fe.compatibility_notes} className="md:col-span-2">
+            <textarea name="compatibility_notes" defaultValue={initial?.compatibility_notes ?? ""} rows={2} maxLength={1000} className={`${inputCls} resize-y`} placeholder="e.g. Needs a neutral wire. Requires the manufacturer's hub for Alexa." />
+          </F>
+        </div>
+      </details>
+
       <div className="grid gap-3 md:grid-cols-2">
         <F label="Product page link" error={fe.product_url}>
           <input name="product_url" type="url" defaultValue={initial?.product_url ?? ""} className={inputCls} placeholder="https://" />
@@ -533,5 +581,18 @@ function SupplierForm({ id, initial, save, onDone }: { id: string | null; initia
         </button>
       </div>
     </form>
+  );
+}
+
+function Chips({ name, options, values }: { name: string; options: { k: string; l: string }[]; values: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <label key={o.k} className="cursor-pointer">
+          <input type="checkbox" name={name} value={o.k} defaultChecked={values.includes(o.k)} className="peer sr-only" />
+          <span className="inline-flex h-8 items-center rounded-full border border-white/15 px-3 text-[12.5px] text-white/70 peer-checked:border-white peer-checked:bg-white peer-checked:text-black">{o.l}</span>
+        </label>
+      ))}
+    </div>
   );
 }

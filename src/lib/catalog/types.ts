@@ -6,7 +6,11 @@ import type { FinishKey, ObjectKind, SurfaceMaterialKey } from "@/lib/design/typ
  * Nothing here is seeded or invented.
  */
 
-export const CATEGORIES = ["fixture", "tile", "flooring", "cabinet", "countertop", "plumbing", "lighting", "glass", "accessory", "other"] as const;
+export const CATEGORIES = [
+  "fixture", "tile", "flooring", "cabinet", "countertop", "plumbing", "lighting", "glass", "accessory",
+  "smart_control", "smart_lighting", "smart_security", "smart_climate", "smart_water", "window_treatment", "energy", "networking",
+  "other",
+] as const;
 export type CatalogCategory = (typeof CATEGORIES)[number];
 export const CATEGORY_LABEL: Record<CatalogCategory, string> = {
   fixture: "Fixtures (tubs, showers, toilets)",
@@ -18,6 +22,14 @@ export const CATEGORY_LABEL: Record<CatalogCategory, string> = {
   lighting: "Lighting & mirrors",
   glass: "Shower glass",
   accessory: "Accessories",
+  smart_control: "Smart home: control panels & hubs",
+  smart_lighting: "Smart home: lighting",
+  smart_security: "Smart home: security & access",
+  smart_climate: "Smart home: climate & comfort",
+  smart_water: "Smart home: water protection",
+  window_treatment: "Window treatments",
+  energy: "Energy & electrical panels",
+  networking: "Networking",
   other: "Other",
 };
 
@@ -119,6 +131,14 @@ export interface ProductRow {
   lead_time_days: number | null;
   active: boolean;
   updated_at: string;
+  service_category?: string | null;
+  protocols?: string[] | null;
+  ecosystems?: string[] | null;
+  install_cost_cents?: number | null;
+  warranty_months?: number | null;
+  licensed_trade?: string | null;
+  manual_url?: string | null;
+  compatibility_notes?: string | null;
 }
 
 /** The part of a product the studio and the estimate need. */
@@ -131,7 +151,7 @@ export const STUDIO_PRODUCT_COLUMNS = "id, name, manufacturer, sku, price_cents,
 /** PostgREST returns numeric columns as strings; normalize. */
 export function normalizeProduct<T extends Partial<ProductRow>>(p: T): T {
   const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
-  return { ...p, price_cents: num(p.price_cents), coverage_sqft: num(p.coverage_sqft), width_m: num(p.width_m), height_m: num(p.height_m), depth_m: num(p.depth_m), lead_time_days: num(p.lead_time_days) } as T;
+  return { ...p, price_cents: num(p.price_cents), coverage_sqft: num(p.coverage_sqft), width_m: num(p.width_m), height_m: num(p.height_m), depth_m: num(p.depth_m), lead_time_days: num(p.lead_time_days), install_cost_cents: num(p.install_cost_cents), warranty_months: num(p.warranty_months) } as T;
 }
 
 /** Prices older than this are flagged for re-checking. */

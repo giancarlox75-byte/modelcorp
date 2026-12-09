@@ -4,10 +4,24 @@ import { useState } from "react";
 import { updateProjectDetails } from "@/app/app/projects/actions";
 import { STATUS_LABEL, PROJECT_STATUSES } from "@/lib/projects/types";
 import { ActionForm, Label, inputCls } from "@/components/jobsite/kit";
+import { categoryLabel } from "@/lib/modernization";
 
-type P = { id: string; status: string; manager_id: string | null; start_on: string | null; target_end_on: string | null; completed_on: string | null; budget_min: number | null; budget_max: number | null; property_address: string | null };
+type P = { id: string; status: string; manager_id: string | null; start_on: string | null; target_end_on: string | null; completed_on: string | null; budget_min: number | null; budget_max: number | null; property_address: string | null; service_categories?: string[] | null };
 
-export function ProjectDetailsForm({ p, team, managerName, progress }: { p: P; team: { id: string; full_name: string | null }[]; managerName: string | null; progress: number | null }) {
+export function ProjectDetailsForm({
+  p,
+  team,
+  managerName,
+  progress,
+  categories = [],
+}: {
+  p: P;
+  team: { id: string; full_name: string | null }[];
+  managerName: string | null;
+  progress: number | null;
+  categories?: { key: string; label: string }[];
+}) {
+  const cats = p.service_categories ?? [];
   const [edit, setEdit] = useState(false);
   const day = (d: string | null) => (d ? new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
   const today = new Date().toISOString().slice(0, 10);
@@ -31,6 +45,10 @@ export function ProjectDetailsForm({ p, team, managerName, progress }: { p: P; t
           <div>
             <dt className="text-white/40">{p.completed_on ? "Completed" : "Target completion"}</dt>
             <dd className={late ? "text-amber-200" : ""}>{p.completed_on ? day(p.completed_on) : day(p.target_end_on)}{late ? " · late" : ""}</dd>
+          </div>
+          <div className="col-span-2">
+            <dt className="text-white/40">Services</dt>
+            <dd>{cats.length ? cats.map((c) => categoryLabel(c, categories)).join(", ") : "—"}</dd>
           </div>
         </dl>
         {progress != null && (
@@ -96,6 +114,20 @@ export function ProjectDetailsForm({ p, team, managerName, progress }: { p: P; t
           <input name="budget_max" inputMode="numeric" defaultValue={p.budget_max ?? ""} className={inputCls} />
         </label>
       </div>
+      {categories.length > 0 && (
+        <fieldset>
+          <input type="hidden" name="categories_shown" value="1" />
+          <Label>Services</Label>
+          <div className="flex flex-wrap gap-1.5">
+            {categories.map((c) => (
+              <label key={c.key} className="cursor-pointer">
+                <input type="checkbox" name="service_categories" value={c.key} defaultChecked={cats.includes(c.key)} className="peer sr-only" />
+                <span className="inline-flex h-8 items-center rounded-full border border-white/15 px-3 text-[12.5px] text-white/70 peer-checked:border-white peer-checked:bg-white peer-checked:text-black">{c.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label className="block">
         <Label>Property address</Label>
         <input name="property_address" maxLength={300} defaultValue={p.property_address ?? ""} className={inputCls} />

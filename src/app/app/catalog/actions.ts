@@ -40,7 +40,16 @@ const ProductInput = z.object({
   image_url: optUrl,
   description: optText(2000),
   active: z.boolean(),
+  service_category: z.preprocess(blank, z.string().regex(/^[a-z][a-z0-9_]{1,39}$/).nullable()),
+  install_cost: optMoney,
+  warranty_months: z.preprocess(blank, z.coerce.number().int("Whole months").min(0).max(600).nullable()),
+  licensed_trade: optEnum(["electrical", "plumbing", "hvac", "solar_battery", "roofing", "low_voltage"] as const),
+  manual_url: z.preprocess(blank, z.string().trim().max(1000).regex(/^https:\/\//, "Manual links must start with https://").nullable()),
+  compatibility_notes: optText(1000),
 });
+
+const PROTOCOL_KEYS = ["matter", "thread", "zigbee", "z_wave", "wifi", "bluetooth", "wired", "proprietary"];
+const ECOSYSTEM_KEYS = ["apple_home", "google_home", "alexa", "smartthings", "home_assistant"];
 
 function fail(err: z.ZodError): ActionState {
   const fieldErrors: Record<string, string> = {};
@@ -68,6 +77,8 @@ export async function saveProduct(productId: string | null, _: ActionState, form
     finish_key: f("finish_key"), width_in: f("width_in"), depth_in: f("depth_in"), height_in: f("height_in"), price: f("price"), price_unit: f("price_unit"),
     coverage_sqft: f("coverage_sqft"), price_source: f("price_source"), price_checked_on: f("price_checked_on"), lead_time_days: f("lead_time_days"),
     product_url: f("product_url"), image_url: f("image_url"), description: f("description"), active: f("active") === "on",
+    service_category: f("service_category"), install_cost: f("install_cost"), warranty_months: f("warranty_months"), licensed_trade: f("licensed_trade"),
+    manual_url: f("manual_url"), compatibility_notes: f("compatibility_notes"),
   });
   if (!parsed.success) return fail(parsed.error);
   const d = parsed.data;
@@ -121,6 +132,14 @@ export async function saveProduct(productId: string | null, _: ActionState, form
     image_url: d.image_url,
     description: d.description,
     active: d.active,
+    service_category: d.service_category,
+    install_cost_cents: d.install_cost == null ? null : Math.round(d.install_cost * 100),
+    warranty_months: d.warranty_months,
+    licensed_trade: d.licensed_trade,
+    manual_url: d.manual_url,
+    compatibility_notes: d.compatibility_notes,
+    protocols: form.getAll("protocols").map(String).filter((x) => PROTOCOL_KEYS.includes(x)),
+    ecosystems: form.getAll("ecosystems").map(String).filter((x) => ECOSYSTEM_KEYS.includes(x)),
   };
 
   const { error } = productId

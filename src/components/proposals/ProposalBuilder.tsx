@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ProposalDocument } from "./ProposalDocument";
-import { PROPOSAL_STATUS, breakdown, partnerPerformedBy, partnerTerms, paymentAmounts, scopeFromEstimate, sectionsFromEstimate, sectionsFromQuote, totalOf, usd, type ProposalContent } from "@/lib/proposals/types";
+import { ITEM_KINDS, PROPOSAL_STATUS, breakdown, partnerPerformedBy, partnerTerms, paymentAmounts, scopeFromEstimate, sectionFromPackage, sectionsFromEstimate, sectionsFromQuote, totalOf, usd, type ItemKind, type ProposalContent, type ProposalItem } from "@/lib/proposals/types";
 import { TRADE_LABEL, type Trade } from "@/lib/finance/types";
 import { site } from "@/lib/site";
 
@@ -58,6 +58,8 @@ interface Props {
   };
   quotes: { id: string; contractor_id: string; contractor: string; status: string; revision: number; total_cents: number; items: { description: string; trade?: string; amount_cents: number }[] }[];
   contractors: { id: string; name: string; verified: boolean }[];
+  /** SmartLiving packages that can be added as a section. */
+  packages?: { slug: string; name: string; inclusions: string[]; optional_upgrades: string[] }[];
   history: ProposalSummary[];
   siteUrl: string;
   customer: { name: string | null; email: string | null; phone: string | null };
@@ -79,7 +81,7 @@ function Area({ value, onChange, rows = 5, placeholder }: { value: string; onCha
   return <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} placeholder={placeholder} className={`${input} mt-2 leading-relaxed`} />;
 }
 
-export function ProposalBuilder({ projectId, project, estimate, initial, history, siteUrl, customer, signed, actions, quotes, contractors }: Props) {
+export function ProposalBuilder({ projectId, project, estimate, initial, history, siteUrl, customer, signed, actions, quotes, contractors, packages = [] }: Props) {
   const router = useRouter();
   const [draftId, setDraftId] = useState(initial.id);
   const [title, setTitle] = useState(initial.title);
@@ -379,27 +381,108 @@ export function ProposalBuilder({ projectId, project, estimate, initial, history
                           </button>
                         </div>
                         <div className="mt-3 space-y-2">
-                          {sec.items.map((it, ii) => (
-                            <div key={ii} className="flex gap-2">
-                              <input value={it.label} onChange={(e) => setSection(si, (s) => ({ ...s, items: s.items.map((x, j) => (j === ii ? { ...x, label: e.target.value } : x)) }))} placeholder="Description" className={`${input} text-[14px]`} />
-                              <div className="relative w-36 shrink-0">
-                                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">$</span>
-                                <input inputMode="decimal" defaultValue={dollars(it.amount_cents)} key={`${si}-${ii}-${it.amount_cents}`} onBlur={(e) => setSection(si, (s) => ({ ...s, items: s.items.map((x, j) => (j === ii ? { ...x, amount_cents: toCents(e.target.value) } : x)) }))} className={`${input} pl-7 text-right text-[14px] tabular-nums`} />
+                          {sec.items.map((it, ii) => {
+                            const upd = (patch: Partial<ProposalItem>) =>
+                              setSection(si, (s) => ({
+                                ...s,
+                                items: s.items.map((x, j) => {
+                                  if (j !== ii) return x;
+                                  const n = { ...x, ...patch };
+                                  if (n.qty != null && n.unit_cents != null) n.amount_cents = Math.round(n.qty * n.unit_cents);
+                                  return n;
+                                }),
+                              }));
+                            const computed = it.qty != null && it.unit_cents != null;
+                            return (
+                              <div key={ii} className={`rounded-xl ${it.optional ? "border border-dashed border-white/20 p-2" : ""}`}>
+                                <div className="flex gap-2">
+                                  <input value={it.label} onChange={(e) => upd({ label: e.target.value })} placeholder="Description" className={`${input} text-[14px]`} />
+                                  <div className="relative w-36 shrink-0">
+                                    <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35">$</span>
+                                    <input
+                                      inputMode="decimal"
+                                      readOnly={computed}
+                                      title={computed ? "Quantity × unit price" : undefined}
+                                      defaultValue={dollars(it.amount_cents)}
+                                      key={`${si}-${ii}-${it.amount_cents}`}
+                                      onBlur={(e) => !computed && upd({ amount_cents: toCents(e.target.value) })}
+                                      className={`${input} pl-7 text-right text-[14px] tabular-nums ${computed ? "text-white/60" : ""}`}
+                                    />
+                                  </div>
+                                  <button type="button" onClick={() => setSection(si, (s) => ({ ...s, items: s.items.filter((_, j) => j !== ii) }))} className="shrink-0 px-2 text-white/35 hover:text-white" aria-label="Remove line">
+                                    ×
+                                  </button>
+                                </div>
+                                <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-1 text-[12px] text-white/55">
+                                  <select value={it.kind ?? ""} onChange={(e) => upd({ kind: (e.target.value || undefined) as ItemKind | undefined })} aria-label="Line type" className="h-8 rounded-lg border border-white/10 bg-ink px-2 text-[12px] outline-none">
+                                    <option value="">Type…</option>
+                                    {Object.entries(ITEM_KINDS).map(([k, v]) => (
+                                      <option key={k} value={k}>
+                                        {v}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <input
+                                    inputMode="decimal"
+                                    aria-label="Quantity"
+                                    placeholder="Qty"
+                                    defaultValue={it.qty ?? ""}
+                                    key={`q-${si}-${ii}-${it.qty ?? ""}`}
+                                    onBlur={(e) => {
+                                      const v = e.target.value.trim();
+                                      const n = Number(v);
+                                      upd({ qty: v === "" || !Number.isFinite(n) || n < 0 ? undefined : n });
+                                    }}
+                                    className="h-8 w-16 rounded-lg border border-white/10 bg-transparent px-2 text-right tabular-nums outline-none"
+                                  />
+                                  <span>×</span>
+                                  <input
+                                    inputMode="decimal"
+                                    aria-label="Unit price"
+                                    placeholder="Unit $"
+                                    defaultValue={it.unit_cents != null ? dollars(it.unit_cents) : ""}
+                                    key={`u-${si}-${ii}-${it.unit_cents ?? ""}`}
+                                    onBlur={(e) => upd({ unit_cents: e.target.value.trim() === "" ? undefined : toCents(e.target.value) })}
+                                    className="h-8 w-24 rounded-lg border border-white/10 bg-transparent px-2 text-right tabular-nums outline-none"
+                                  />
+                                  <label className="ml-auto flex items-center gap-1.5" title="Shown to the customer but not included in the total">
+                                    <input type="checkbox" checked={!!it.optional} onChange={(e) => upd({ optional: e.target.checked || undefined })} className="accent-white" />
+                                    Optional upgrade
+                                  </label>
+                                </div>
                               </div>
-                              <button type="button" onClick={() => setSection(si, (s) => ({ ...s, items: s.items.filter((_, j) => j !== ii) }))} className="shrink-0 px-2 text-white/35 hover:text-white" aria-label="Remove line">
-                                ×
-                              </button>
-                            </div>
-                          ))}
+                            );
+                          })}
                           <button type="button" onClick={() => setSection(si, (s) => ({ ...s, items: [...s.items, { label: "", amount_cents: 0 }] }))} className="text-[12.5px] text-white/55 hover:text-white">
                             + Add line
                           </button>
                         </div>
                       </div>
                     ))}
-                    <button type="button" onClick={() => set("sections", [...c.sections, { title: "New section", items: [{ label: "", amount_cents: 0 }] }])} className="h-10 rounded-full border border-dashed border-line-strong px-4 text-[13px] text-white/60 hover:text-white">
-                      + Add section
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => set("sections", [...c.sections, { title: "New section", items: [{ label: "", amount_cents: 0 }] }])} className="h-10 rounded-full border border-dashed border-line-strong px-4 text-[13px] text-white/60 hover:text-white">
+                        + Add section
+                      </button>
+                      {packages.length > 0 && (
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const p = packages.find((x) => x.slug === e.target.value);
+                            if (p) set("sections", [...c.sections, sectionFromPackage(p)]);
+                          }}
+                          aria-label="Add a SmartLiving package"
+                          className="h-10 rounded-full border border-dashed border-line-strong bg-ink px-4 text-[13px] text-white/60 outline-none hover:text-white"
+                        >
+                          <option value="">+ Add a SmartLiving package…</option>
+                          {packages.map((p) => (
+                            <option key={p.slug} value={p.slug}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    {packages.length > 0 && <p className="text-[12px] text-white/40">A package adds its inclusions as lines to price from your equipment and installation costs; its upgrades come in as optional lines.</p>}
                     <div className="grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-[1fr_9rem_7rem]">
                       <input value={c.discount_label ?? ""} onChange={(e) => set("discount_label", e.target.value)} placeholder="Discount reason (optional)" className={`${input} text-[14px]`} />
                       <div className="relative">

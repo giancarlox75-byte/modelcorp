@@ -1,5 +1,5 @@
 import { site } from "@/lib/site";
-import { breakdown, endSentence, lines, paymentAmounts, usd, type ProposalContent } from "@/lib/proposals/types";
+import { ITEM_KINDS, breakdown, endSentence, lines, paymentAmounts, sectionTotal, usd, type ProposalContent } from "@/lib/proposals/types";
 
 export interface ProposalDocProps {
   title: string;
@@ -94,7 +94,9 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
         <h2 className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/50">Price</h2>
         <div className="mt-3 overflow-hidden rounded-xl border border-black/10">
           {c.sections.map((sec, si) => {
-            const sub = sec.items.reduce((a, i) => a + i.amount_cents, 0);
+            const sub = sectionTotal(sec);
+            const included = sec.items.filter((i) => !i.optional);
+            const optional = sec.items.filter((i) => i.optional);
             return (
               <div key={si} className="break-inside-avoid border-b border-black/10 last:border-b-0">
                 <div className="flex items-baseline justify-between gap-4 bg-black/[0.03] px-4 py-3">
@@ -105,16 +107,37 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
                   <p className="text-[14px] font-medium tabular-nums">{usd(sub)}</p>
                 </div>
                 <ul>
-                  {sec.items.map((it, ii) => (
+                  {included.map((it, ii) => (
                     <li key={ii} className="flex items-baseline justify-between gap-4 px-4 py-2.5 text-[13.5px]">
                       <span className="min-w-0 text-black/75">
                         {it.label}
+                        {(it.kind || (it.qty != null && it.unit_cents != null)) && (
+                          <span className="ml-2 text-[11.5px] text-black/40">
+                            {[it.kind && ITEM_KINDS[it.kind], it.qty != null && it.unit_cents != null && (c.show_line_prices ? `${it.qty} × ${usd(it.unit_cents)}` : `qty ${it.qty}`)].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
                         {it.note && <span className="mt-0.5 block text-[12px] text-black/45">{it.note}</span>}
                       </span>
                       {c.show_line_prices && <span className="shrink-0 tabular-nums text-black/60">{usd(it.amount_cents)}</span>}
                     </li>
                   ))}
                 </ul>
+                {optional.length > 0 && (
+                  <div className="border-t border-dashed border-black/15 px-4 py-2.5">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-black/45">Optional upgrades · not included in the total</p>
+                    <ul className="mt-1">
+                      {optional.map((it, ii) => (
+                        <li key={ii} className="flex items-baseline justify-between gap-4 py-1.5 text-[13px]">
+                          <span className="min-w-0 text-black/65">
+                            {it.label}
+                            {it.note && <span className="mt-0.5 block text-[12px] text-black/45">{it.note}</span>}
+                          </span>
+                          {it.amount_cents > 0 && <span className="shrink-0 tabular-nums text-black/50">+{usd(it.amount_cents)}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -145,6 +168,9 @@ export function ProposalDocument({ title, revision, content: c, project, sentAt,
             <p className="text-[18px] font-semibold tabular-nums">{usd(total)}</p>
           </div>
         </div>
+        {b.optional > 0 && (
+          <p className="mt-2 text-[12px] text-black/50">Optional upgrades ({usd(b.optional)} if all were added) are not included. To add one, ask us for a revised proposal.</p>
+        )}
       </section>
 
       <List title="Scope of work" body={c.scope} />

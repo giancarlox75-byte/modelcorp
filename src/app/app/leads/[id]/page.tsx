@@ -4,6 +4,7 @@ import { getSessionProfile } from "@/lib/supabase/server";
 import { CRM_KIND, LEAD_STATUS_LABEL } from "@/lib/leads/status";
 import { ROOM_LABEL, STATUS_LABEL } from "@/lib/projects/types";
 import { Card, CardHeader, Pill } from "@/components/app/ui";
+import { ECOSYSTEM_LABEL, HOME_AGE_LABEL, INQUIRY_LABEL, SMART_FEATURE_LABEL, categoryLabel } from "@/lib/modernization";
 import { ContactForm, DeleteInteraction, LogInteraction, StatusForm, type Lead } from "@/components/leads/CustomerProfile";
 
 export const metadata = { title: "Customer" };
@@ -19,11 +20,27 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   const { data: lead } = await supabase
     .from("leads")
-    .select("id, full_name, email, phone, address_line1, city, region, postal_code, status, notes, assigned_to, source, customer_id, created_at, room_type, timeline, budget_range, message, utm_campaign")
+    .select("id, full_name, email, phone, address_line1, city, region, postal_code, status, notes, assigned_to, source, customer_id, created_at, room_type, timeline, budget_range, message, utm_campaign, inquiry, service_categories, smart_home, photo_paths")
     .eq("id", id)
     .maybeSingle();
   if (!lead) notFound();
-  const l = lead as Lead & { source: string | null; customer_id: string | null; created_at: string; room_type: string | null; timeline: string | null; budget_range: string | null; message: string | null; utm_campaign: string | null };
+  const l = lead as Lead & {
+    source: string | null;
+    customer_id: string | null;
+    created_at: string;
+    room_type: string | null;
+    timeline: string | null;
+    budget_range: string | null;
+    message: string | null;
+    utm_campaign: string | null;
+    inquiry: string | null;
+    service_categories: string[] | null;
+    smart_home: { features?: string[]; existing?: string | null; ecosystem?: string | null; package?: string | null; home_age?: string | null } | null;
+    photo_paths: string[] | null;
+  };
+  const sh = l.smart_home ?? {};
+  const photos = l.photo_paths?.length ? ((await supabase.storage.from("project-media").createSignedUrls(l.photo_paths, 3600)).data ?? []).filter((x): x is typeof x & { signedUrl: string; path: string } => !!x.signedUrl && !!x.path) : [];
+  const { data: assessments } = await supabase.from("home_assessments").select("id, title, status, created_at").eq("lead_id", id).order("created_at", { ascending: false });
 
   const [{ data: notes }, { data: appts }, { data: projByLead }, { data: projByOwner }, { data: team }] = await Promise.all([
     supabase.from("crm_interactions").select("id, kind, direction, summary, occurred_at, follow_up_on, created_by").eq("lead_id", id).order("occurred_at", { ascending: false }).limit(200),
@@ -124,6 +141,49 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           </Card>
         </div>
         <div className="space-y-4 lg:col-span-5">
+          <Card>
+            <CardHeader label="Request" right={l.inquiry ? INQUIRY_LABEL[l.inquiry] ?? l.inquiry : undefined} />
+            <dl className="space-y-2 text-[13.5px]">
+              {(
+                [
+                  ["Services", l.service_categories?.map((c) => categoryLabel(c)).join(", ")],
+                  ["Wants", sh.features?.map((f) => SMART_FEATURE_LABEL[f] ?? f).join(", ")],
+                  ["Package", sh.package],
+                  ["Platform", sh.ecosystem ? ECOSYSTEM_LABEL[sh.ecosystem] ?? sh.ecosystem : null],
+                  ["Home age", sh.home_age ? HOME_AGE_LABEL[sh.home_age] ?? sh.home_age : null],
+                  ["Has now", sh.existing],
+                ] as [string, string | null | undefined][]
+              )
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4">
+                    <dt className="text-white/45">{k}</dt>
+                    <dd className="text-right text-white/85">{v}</dd>
+                  </div>
+                ))}
+            </dl>
+            {photos.length > 0 && (
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {photos.map((ph) => (
+                  <a key={ph.path} href={ph.signedUrl} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-line">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ph.signedUrl} alt="Photo from the customer" className="h-full w-full object-cover" />
+                  </a>
+                ))}
+              </div>
+            )}
+            <div className="mt-5 border-t border-line pt-4">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45">Home Intelligence Assessments</p>
+              {(assessments ?? []).map((a) => (
+                <Link key={a.id} href={`/app/assessments/${a.id}`} className="mt-2 flex justify-between text-[14px] hover:underline">
+                  {a.title} <span className="font-mono text-[11px] text-white/45">{a.status}</span>
+                </Link>
+              ))}
+              <Link href={`/app/assessments/new?lead=${l.id}`} className="mt-3 inline-flex h-9 items-center rounded-full border border-line-strong px-4 text-[13px] hover:border-white">
+                Start an assessment
+              </Link>
+            </div>
+          </Card>
           <Card>
             <CardHeader label="Pipeline" />
             <StatusForm lead={l} team={(team ?? []) as { id: string; full_name: string | null }[]} />

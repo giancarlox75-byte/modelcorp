@@ -5,6 +5,7 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import { relTime, Stat, StatGrid, Pill } from "@/components/app/ui";
 import { BUDGET_OPTIONS, FINANCING_OPTIONS, ROOM_OPTIONS, TIMELINE_OPTIONS, labelOf } from "@/lib/leadOptions";
 import { touchInput } from "@/components/consult/ConsultHub";
+import { ECOSYSTEM_LABEL, HOME_AGE_LABEL, INQUIRY_LABEL, SMART_FEATURE_LABEL, categoryLabel } from "@/lib/modernization";
 
 type State = { ok?: boolean; error?: string; fieldErrors?: Record<string, string> } | undefined;
 
@@ -39,6 +40,10 @@ export interface LeadRow {
   landing_path: string | null;
   referrer: string | null;
   appointments: { id: string; status: string; starts_at: string }[] | null;
+  inquiry?: string | null;
+  service_categories?: string[] | null;
+  smart_home?: { features?: string[]; existing?: string | null; ecosystem?: string | null; package?: string | null; home_age?: string | null } | null;
+  photo_paths?: string[] | null;
 }
 
 interface Actions {
@@ -78,6 +83,7 @@ export function channelOf(l: Pick<LeadRow, "source" | "gclid" | "fbclid" | "utm_
 export function LeadsView({ leads, team, actions }: { leads: LeadRow[]; team: { id: string; full_name: string | null }[]; actions: Actions }) {
   const [tab, setTab] = useState("open");
   const [q, setQ] = useState("");
+  const [kind, setKind] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const now = Date.now();
 
@@ -97,9 +103,9 @@ export function LeadsView({ leads, team, actions }: { leads: LeadRow[]; team: { 
     const t = TABS.find((x) => x.k === tab)!;
     const s = q.trim().toLowerCase();
     return leads.filter(
-      (l) => t.match(l.status) && (!s || [l.full_name, l.email, l.phone, l.city, l.postal_code, l.utm_campaign].some((v) => v?.toLowerCase().includes(s))),
+      (l) => t.match(l.status) && (!kind || (l.inquiry ?? "remodel") === kind) && (!s || [l.full_name, l.email, l.phone, l.city, l.postal_code, l.utm_campaign].some((v) => v?.toLowerCase().includes(s))),
     );
-  }, [leads, tab, q]);
+  }, [leads, tab, q, kind]);
   const open = leads.find((l) => l.id === openId) ?? null;
 
   return (
@@ -123,7 +129,17 @@ export function LeadsView({ leads, team, actions }: { leads: LeadRow[]; team: { 
             </button>
           ))}
         </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Request type" className="h-11 rounded-full border border-line-strong bg-ink px-4 text-[14px] outline-none focus:border-white">
+          <option value="">All requests</option>
+          {Object.entries(INQUIRY_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, ZIP, campaign" className="h-11 w-full rounded-full border border-line-strong bg-transparent px-5 text-[16px] outline-none placeholder:text-white/30 focus:border-white sm:w-80" />
+        </div>
       </div>
 
       <div className="mt-6 overflow-hidden rounded-[22px] border border-line">
@@ -141,7 +157,10 @@ export function LeadsView({ leads, team, actions }: { leads: LeadRow[]; team: { 
                     <span className="block truncate text-[12.5px] text-white/45">{[l.phone, l.email].filter(Boolean).join(" · ") || "no contact info"}</span>
                   </span>
                   <span className="col-span-6 min-w-0 text-[13px] text-white/65 sm:col-span-3">
-                    <span className="block truncate">{labelOf(ROOM_OPTIONS, l.room_type) ?? "—"}</span>
+                    <span className="block truncate">
+                      {l.inquiry && l.inquiry !== "remodel" ? <span className="mr-1.5 text-white">{INQUIRY_LABEL[l.inquiry]}</span> : null}
+                      {labelOf(ROOM_OPTIONS, l.room_type) ?? (l.inquiry && l.inquiry !== "remodel" ? "" : "—")}
+                    </span>
                     <span className="block truncate text-white/40">{[l.city, l.postal_code].filter(Boolean).join(" ") || "—"}</span>
                   </span>
                   <span className="col-span-6 min-w-0 truncate text-[13px] text-white/55 sm:col-span-2">{channelOf(l)}</span>
@@ -224,6 +243,8 @@ function LeadDrawer({ lead, team, actions, onClose }: { lead: LeadRow; team: { i
         <Block title="Project">
           <Dl
             rows={[
+              ["Request", lead.inquiry ? INQUIRY_LABEL[lead.inquiry] ?? lead.inquiry : null],
+              ["Services", lead.service_categories?.length ? lead.service_categories.map((c) => categoryLabel(c)).join(", ") : null],
               ["Room", labelOf(ROOM_OPTIONS, lead.room_type)],
               ["Timeline", labelOf(TIMELINE_OPTIONS, lead.timeline)],
               ["Budget", labelOf(BUDGET_OPTIONS, lead.budget_range)],
@@ -233,6 +254,21 @@ function LeadDrawer({ lead, team, actions, onClose }: { lead: LeadRow; team: { i
               ["Contact consent", lead.contact_consent_at ? new Date(lead.contact_consent_at).toLocaleDateString() : null],
             ]}
           />
+          {lead.smart_home && Object.keys(lead.smart_home).length > 0 && (
+            <div className="mt-4 rounded-2xl border border-line px-4 py-3">
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/45">SmartLiving details</p>
+              <Dl
+                rows={[
+                  ["Wants", lead.smart_home.features?.length ? lead.smart_home.features.map((f) => SMART_FEATURE_LABEL[f] ?? f).join(", ") : null],
+                  ["Package", lead.smart_home.package ?? null],
+                  ["Platform", lead.smart_home.ecosystem ? ECOSYSTEM_LABEL[lead.smart_home.ecosystem] ?? lead.smart_home.ecosystem : null],
+                  ["Home age", lead.smart_home.home_age ? HOME_AGE_LABEL[lead.smart_home.home_age] ?? lead.smart_home.home_age : null],
+                  ["Has now", lead.smart_home.existing ?? null],
+                ]}
+              />
+            </div>
+          )}
+          {lead.photo_paths && lead.photo_paths.length > 0 && <p className="mt-3 text-[13px] text-white/55">{lead.photo_paths.length} photo{lead.photo_paths.length === 1 ? "" : "s"} attached: see the full profile.</p>}
           {lead.message && <p className="mt-4 whitespace-pre-wrap rounded-2xl border border-line px-4 py-3 text-[14px] leading-relaxed text-white/75">{lead.message}</p>}
         </Block>
 

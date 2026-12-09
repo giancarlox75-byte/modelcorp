@@ -47,6 +47,15 @@ export default async function SettingsPage() {
             </Link>
           </Card>
         )}
+        {["owner", "admin", "consultant"].includes(role) && (
+          <Card className="md:p-9 lg:col-span-2">
+            <CardHeader label="Services & SmartLiving" />
+            <p className="text-[14px] leading-relaxed text-white/60">Service categories for leads, projects and contractor specialties, and the SmartLiving packages shown on the website.</p>
+            <Link href="/app/settings/services" className="mt-5 inline-flex h-10 items-center rounded-full bg-white px-5 text-[13.5px] font-medium text-black">
+              Manage services
+            </Link>
+          </Card>
+        )}
       </div>
     </div>
   );

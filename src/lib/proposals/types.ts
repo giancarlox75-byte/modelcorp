@@ -2,10 +2,30 @@
 // Prices are customer prices (cost basis × markup), in whole cents. The cost
 // basis and markup stay on the row (staff-only), never in this content.
 
+export const ITEM_KINDS = {
+  equipment: "Equipment",
+  material: "Materials",
+  labor: "Labor",
+  installation: "Installation",
+  subcontractor: "Subcontractor",
+  delivery: "Delivery",
+  permit: "Permits",
+  fee: "Fees & expenses",
+  other: "Other",
+} as const;
+export type ItemKind = keyof typeof ITEM_KINDS;
+
 export interface ProposalItem {
   label: string;
   note?: string;
   amount_cents: number;
+  /** What the line is, for itemized estimates (optional; older proposals have none). */
+  kind?: ItemKind;
+  /** Quantity and unit price; when both are set, amount_cents = qty × unit_cents. */
+  qty?: number;
+  unit_cents?: number;
+  /** Optional upgrade: shown with its price but not included in the total. */
+  optional?: boolean;
 }
 export interface ProposalSection {
   title: string;
@@ -133,14 +153,15 @@ type Priced = Pick<ProposalContent, "sections" | "discount_cents" | "tax_pct">;
 
 /** Subtotal, discount, tax (on taxable sections, after their share of the discount) and total, in cents. */
 export function breakdown(c: Priced) {
-  const sum = (sec: ProposalSection) => sec.items.reduce((a, i) => a + (i.amount_cents || 0), 0);
+  const sum = (sec: ProposalSection) => sec.items.reduce((a, i) => a + (i.optional ? 0 : i.amount_cents || 0), 0);
+  const optional = c.sections.reduce((s, sec) => s + sec.items.reduce((a, i) => a + (i.optional ? i.amount_cents || 0 : 0), 0), 0);
   const subtotal = c.sections.reduce((s, sec) => s + sum(sec), 0);
   const discount = Math.min(Math.max(Math.round(c.discount_cents ?? 0), 0), subtotal);
   const taxableRaw = c.sections.filter((s) => s.taxable).reduce((s, sec) => s + sum(sec), 0);
   const taxable = subtotal > 0 ? Math.round(taxableRaw * (1 - discount / subtotal)) : 0;
   const rate = Math.min(Math.max(c.tax_pct ?? 0, 0), 25);
   const tax = Math.round((taxable * rate) / 100);
-  return { subtotal, discount, taxable, rate, tax, total: subtotal - discount + tax };
+  return { subtotal, discount, taxable, rate, tax, total: subtotal - discount + tax, optional };
 }
 
 export const totalOf = (c: Priced) => breakdown(c).total;
@@ -194,4 +215,20 @@ export function sectionsFromQuote(items: { description: string; trade?: string; 
     by.set(k, list);
   }
   return [...by.entries()].map(([title, items]) => ({ title, items }));
+}
+
+/** Included (non-optional) total of a section. */
+export const sectionTotal = (sec: ProposalSection) => sec.items.reduce((a, i) => a + (i.optional ? 0 : i.amount_cents || 0), 0);
+
+/** A proposal section started from a SmartLiving package: lines to price, upgrades as optional. */
+export function sectionFromPackage(p: { name: string; inclusions: string[]; optional_upgrades: string[] }): ProposalSection {
+  return {
+    title: p.name,
+    taxable: false,
+    items: [
+      ...p.inclusions.map((l) => ({ label: l, amount_cents: 0, kind: "equipment" as ItemKind })),
+      { label: "Installation, programming and homeowner walkthrough", amount_cents: 0, kind: "installation" as ItemKind },
+      ...p.optional_upgrades.map((l) => ({ label: l, amount_cents: 0, kind: "equipment" as ItemKind, optional: true })),
+    ],
+  };
 }

@@ -16,6 +16,7 @@ export type CostCategory =
   | "permits"
   | "project_management"
   | "insurance"
+  | "equipment"
   | "other";
 export type CostStatus = "estimated" | "committed" | "invoiced" | "paid" | "void";
 export type LedgerDirection = "in" | "out";
@@ -49,6 +50,7 @@ export const CATEGORY_LABEL: Record<CostCategory, string> = {
   permits: "Permits",
   project_management: "Project management",
   insurance: "Insurance",
+  equipment: "Equipment",
   other: "Other",
 };
 export const CATEGORIES = Object.keys(CATEGORY_LABEL) as CostCategory[];

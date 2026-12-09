@@ -22,7 +22,13 @@ const Content = z.object({
               label: text(300).pipe(z.string().min(1, "Every line needs a description.")),
               note: text(600).optional(),
               amount_cents: z.number().int().min(0).max(100_000_000_00),
-            }),
+              kind: z.enum(["equipment", "material", "labor", "installation", "subcontractor", "delivery", "permit", "fee", "other"]).optional(),
+              qty: z.number().min(0).max(100000).optional(),
+              unit_cents: z.number().int().min(0).max(100_000_000_00).optional(),
+              optional: z.boolean().optional(),
+            })
+            // Quantity × unit price is authoritative when both are given.
+            .transform((i) => (i.qty != null && i.unit_cents != null ? { ...i, amount_cents: Math.round(i.qty * i.unit_cents) } : i)),
           )
           .max(200),
         taxable: z.boolean().optional(),

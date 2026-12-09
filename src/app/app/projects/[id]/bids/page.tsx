@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CATEGORY_TRADES } from "@/lib/modernization";
 import { notFound } from "next/navigation";
 import { getSessionProfile } from "@/lib/supabase/server";
 import { BidsBoard, type BidRow } from "@/components/bids/BidsBoard";
@@ -32,6 +33,8 @@ export default async function ProjectBidsPage({ params }: { params: Promise<{ id
   const li = (est?.line_items ?? {}) as { lines?: { label: string; basis?: string; amount: number }[] };
   const defaultScope = bidScopeFromEstimate(li.lines ?? []);
   const invited = new Set(rows.map((r) => r.contractor_id));
+  const { data: projCats } = await supabase.from("projects").select("service_categories").eq("id", id).maybeSingle();
+  const suggested = [...new Set(((projCats?.service_categories ?? []) as string[]).flatMap((k) => CATEGORY_TRADES[k] ?? []))];
   const available = (contractors ?? []).filter((c) => !invited.has(c.id) || rows.find((r) => r.contractor_id === c.id)?.status === "declined");
 
   return (
@@ -51,7 +54,8 @@ export default async function ProjectBidsPage({ params }: { params: Promise<{ id
         <BidsBoard
           projectId={id}
           rows={rows}
-          contractors={available.map((c) => ({ id: c.id, name: c.business_name, hasLogin: !!c.profile_id, verified: c.status === "verified", gc: !!c.is_general_contractor }))}
+          contractors={available.map((c) => ({ id: c.id, name: c.business_name, hasLogin: !!c.profile_id, verified: c.status === "verified", gc: !!c.is_general_contractor, trades: (c.trades ?? []) as string[] }))}
+          suggestedTrades={suggested}
           defaultScope={defaultScope}
           costEstimate={est?.total_cents ?? null}
           customerPrice={proposal?.total_cents ?? null}

@@ -25,6 +25,17 @@ export const CATEGORY_LABEL: Record<string, string> = {
 };
 export const categoryLabel = (k: string, list?: { key: string; label: string }[]) => list?.find((c) => c.key === k)?.label ?? CATEGORY_LABEL[k] ?? k;
 
+/** Contractor specialties that usually match a service category (for suggesting who to invite). */
+export const CATEGORY_TRADES: Record<string, string[]> = {
+  remodeling: ["general", "carpentry", "tile", "flooring", "cabinetry", "drywall", "painting", "plumbing", "electrical"],
+  smart_home: ["smart_home", "low_voltage", "networking", "lighting", "electrical"],
+  security: ["security", "low_voltage", "smart_home"],
+  energy: ["electrical", "solar_battery", "hvac"],
+  modernization: ["general", "electrical", "smart_home"],
+  electrical: ["electrical"],
+  hvac: ["hvac"],
+};
+
 export const INQUIRY_LABEL: Record<string, string> = {
   remodel: "Remodeling",
   smartliving: "SmartLiving",

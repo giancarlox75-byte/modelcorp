@@ -23,7 +23,7 @@ export default async function CatalogPage() {
   const [products, suppliers] = await Promise.all([
     supabase
       .from("catalog_products")
-      .select("id, supplier_id, sku, name, category, manufacturer, description, price_cents, price_unit, price_checked_at, price_source, coverage_sqft, width_m, height_m, depth_m, finish_key, studio_kind, surface_material, image_url, product_url, lead_time_days, active, updated_at")
+      .select("id, supplier_id, sku, name, category, manufacturer, description, price_cents, price_unit, price_checked_at, price_source, coverage_sqft, width_m, height_m, depth_m, finish_key, studio_kind, surface_material, image_url, product_url, lead_time_days, active, updated_at, service_category, protocols, ecosystems, install_cost_cents, warranty_months, licensed_trade, manual_url, compatibility_notes")
       .order("name"),
     supabase.from("suppliers").select("id, name, website, contact_name, email, phone, account_number, notes, active").order("name"),
   ]);
