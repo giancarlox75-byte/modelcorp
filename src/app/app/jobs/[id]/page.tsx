@@ -56,6 +56,9 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           <Link href={`/app/bids/${job.assignment_id}`} className="inline-flex h-10 items-center rounded-full border border-white/20 px-4 text-[13.5px] hover:border-white/60">
             Scope, plan and measurements
           </Link>
+          <Link href={`/app/projects/${id}/equipment`} className="inline-flex h-10 items-center rounded-full border border-white/20 px-4 text-[13.5px] hover:border-white/60">
+            Equipment & install instructions
+          </Link>
         </div>
       </div>
 

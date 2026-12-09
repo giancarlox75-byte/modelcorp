@@ -127,6 +127,17 @@ export function CustomerDashboard({ data, now }: { data: CustomerDashboardData; 
         </div>
       )}
 
+      <div className="mt-8 grid gap-3 md:grid-cols-2">
+        <Link href="/app/request?inquiry=smartliving" className="group rounded-[20px] border border-line p-5 transition-colors hover:border-white/40">
+          <p className="eyebrow">ModelCorp SmartLiving</p>
+          <p className="mt-2 text-[15px] text-white/80">Lighting, climate, security, shades and water protection from one screen. Request a SmartLiving consultation →</p>
+        </Link>
+        <Link href="/app/home" className="group rounded-[20px] border border-line p-5 transition-colors hover:border-white/40">
+          <p className="eyebrow">My home</p>
+          <p className="mt-2 text-[15px] text-white/80">Your projects, installed equipment, warranties and manuals in one record →</p>
+        </Link>
+      </div>
+
       {!projects.length ? (
         <Onboarding />
       ) : (
