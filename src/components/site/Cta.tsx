@@ -22,13 +22,25 @@ export function CallButton() {
   );
 }
 
-export function CtaBand({ room, title = ["Let\u2019s design", "your room."] }: { room?: string; title?: [string, string] }) {
+export function CtaBand({
+  room,
+  title = ["Let\u2019s talk about", "your home."],
+  href,
+  text,
+  kicker = ["Free in-home consultation", "No cost · No obligation"],
+}: {
+  kicker?: [string, string];
+  room?: string;
+  title?: [string, string];
+  href?: string;
+  text?: string;
+}) {
   return (
     <section className="mx-auto max-w-[1320px] px-6 py-28 md:px-10 md:py-40">
       <div className="bg-white px-6 py-14 text-black md:px-12 md:py-20">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/15 pb-4 font-mono text-[11px] uppercase tracking-[0.16em] text-black/70">
-          <span>Free in-home consultation</span>
-          <span>No cost · No obligation</span>
+          <span>{kicker[0]}</span>
+          <span>{kicker[1]}</span>
         </div>
         <div className="mt-12 grid gap-10 md:grid-cols-12 md:items-end">
           <h2 className="display text-[clamp(2.8rem,7vw,6.4rem)] leading-[0.92] md:col-span-8">
@@ -37,10 +49,15 @@ export function CtaBand({ room, title = ["Let\u2019s design", "your room."] }: {
             {title[1]}
           </h2>
           <div className="md:col-span-4">
-            <p className="text-[17px] leading-relaxed text-black/75">A designer visits, measures, and designs the room with you in 3D. Then our team builds it.</p>
+            <p className="text-[17px] leading-relaxed text-black/75">
+              {text ??
+                (room
+                ? "A designer visits, measures and designs the room with you in 3D. Then we coordinate the work from start to finish."
+                : "We visit, learn your goals and walk you through what's possible, from remodeling to smart-home technology and efficiency upgrades.")}
+            </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={room ? `/book?room=${room}` : "/book"} className="group inline-flex h-14 items-center gap-3 bg-black px-7 text-[15px] font-medium text-white transition-colors hover:bg-black/85">
-                Book a free consultation <span className="transition-transform duration-500 group-hover:translate-x-1">→</span>
+              <Link href={href ?? (room ? `/book?room=${room}` : "/book")} className="group inline-flex h-14 items-center gap-3 bg-black px-7 text-[15px] font-medium text-white transition-colors hover:bg-black/85">
+                Schedule a Home Consultation <span className="transition-transform duration-500 group-hover:translate-x-1">→</span>
               </Link>
               {site.phone && (
                 <a href={telHref(site.phone)} className="inline-flex h-14 items-center border border-black/30 px-7 text-[15px] transition-colors hover:border-black">

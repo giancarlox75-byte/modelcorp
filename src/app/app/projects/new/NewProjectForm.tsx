@@ -23,9 +23,11 @@ function Dim({ label, name, err }: { label: string; name: string; err?: string }
   );
 }
 
-export function NewProjectForm() {
+export function NewProjectForm({ categories }: { categories: { key: string; label: string }[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createProject, undefined);
   const [room, setRoom] = useState("bathroom");
+  const [cats, setCats] = useState<string[]>(["remodeling"]);
+  const rooms = [...ROOM_TYPES.map((r) => ({ value: r.value as string, label: r.label })), { value: "whole_home", label: "Whole home" }];
   const fe = state?.fieldErrors ?? {};
 
   return (
@@ -34,8 +36,8 @@ export function NewProjectForm() {
 
       <section className="grid gap-8 md:grid-cols-12">
         <div className="md:col-span-4">
-          <p className="text-lg tracking-tight">The room</p>
-          <p className="mt-2 text-[14px] text-white/45">What you&rsquo;re remodeling.</p>
+          <p className="text-lg tracking-tight">The project</p>
+          <p className="mt-2 text-[14px] text-white/45">What you&rsquo;re improving, and which services it involves.</p>
         </div>
         <div className="space-y-6 md:col-span-8">
           <Field label="Project name">
@@ -46,7 +48,7 @@ export function NewProjectForm() {
             <span className="eyebrow mb-3 block">Room type</span>
             <input type="hidden" name="room_type" value={room} />
             <div className="flex flex-wrap gap-2">
-              {ROOM_TYPES.map((r) => (
+              {rooms.map((r) => (
                 <button
                   key={r.value}
                   type="button"
@@ -58,6 +60,31 @@ export function NewProjectForm() {
               ))}
             </div>
           </div>
+          {categories.length > 0 && (
+            <div>
+              <span className="eyebrow mb-3 block">Services</span>
+              {cats.map((c) => (
+                <input key={c} type="hidden" name="service_categories" value={c} />
+              ))}
+              <div className="flex flex-wrap gap-2">
+                {categories.map((c) => {
+                  const on = cats.includes(c.key);
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setCats((x) => (on ? x.filter((k) => k !== c.key) : [...x, c.key]))}
+                      className={`rounded-full border px-4 py-2 text-[13.5px] transition-colors ${on ? "border-white bg-white text-black" : "border-line-strong text-white/70 hover:border-white/60"}`}
+                    >
+                      {c.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {fe.service_categories && <span className="mt-2 block text-[12px] text-red-300">{fe.service_categories}</span>}
+            </div>
+          )}
         </div>
       </section>
 

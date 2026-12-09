@@ -12,7 +12,8 @@ const num = z.preprocess((v) => (v === "" || v == null ? undefined : Number(v)),
 
 const ProjectInput = z.object({
   name: z.string().trim().min(1, "Give the project a name").max(120),
-  room_type: z.enum(["bathroom", "kitchen", "living_room", "bedroom", "basement"]),
+  room_type: z.enum(["bathroom", "kitchen", "living_room", "bedroom", "basement", "whole_home"]),
+  service_categories: z.array(z.string().regex(/^[a-z][a-z0-9_]{1,39}$/)).max(12).default(["remodeling"]),
   budget_min: num,
   budget_max: num,
   description: z.string().trim().max(4000).optional(),
@@ -34,7 +35,7 @@ export async function createProject(_: FormState, form: FormData): Promise<FormS
   const { supabase, user } = await getSessionProfile();
   if (!user) redirect("/login");
 
-  const parsed = ProjectInput.safeParse(Object.fromEntries(form));
+  const parsed = ProjectInput.safeParse({ ...Object.fromEntries(form), service_categories: form.getAll("service_categories").map(String) });
   if (!parsed.success) {
     const fieldErrors: Record<string, string> = {};
     for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] = issue.message;
@@ -52,6 +53,7 @@ export async function createProject(_: FormState, form: FormData): Promise<FormS
       created_by: user.id,
       name: d.name,
       room_type: d.room_type,
+      service_categories: d.service_categories.length ? d.service_categories : ["remodeling"],
       budget_min: d.budget_min ?? null,
       budget_max: d.budget_max ?? null,
       description: d.description || null,

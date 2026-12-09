@@ -5,6 +5,7 @@ export const ROOM_OPTIONS = [
   { v: "basement", l: "Basement" },
   { v: "living_room", l: "Living room" },
   { v: "bedroom", l: "Bedroom" },
+  { v: "whole_home", l: "Whole home" },
   { v: "multiple", l: "More than one room" },
   { v: "other", l: "Something else" },
 ] as const;
@@ -33,3 +34,19 @@ export const FINANCING_OPTIONS = [
 ] as const;
 
 export const labelOf = (opts: readonly { v: string; l: string }[], v: string | null | undefined) => opts.find((o) => o.v === v)?.l ?? null;
+
+/** What a visitor is asking for; values match leads.inquiry. */
+export const INQUIRY_OPTIONS = [
+  { v: "remodel", l: "Remodeling" },
+  { v: "smartliving", l: "SmartLiving smart home" },
+  { v: "assessment", l: "Home Intelligence Assessment" },
+  { v: "general", l: "Not sure yet" },
+] as const;
+
+export const HOME_AGE_OPTIONS = [
+  { v: "under_10", l: "Under 10 years" },
+  { v: "10_25", l: "10–25 years" },
+  { v: "25_50", l: "25–50 years" },
+  { v: "over_50", l: "Over 50 years" },
+  { v: "unsure", l: "Not sure" },
+] as const;

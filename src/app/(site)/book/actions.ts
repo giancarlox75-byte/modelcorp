@@ -45,6 +45,29 @@ export async function bookConsultation(_: BookState, form: FormData): Promise<Bo
   if (form.get("consent") !== "on") fieldErrors.consent = "Please agree so we can reach you";
   if (Object.keys(fieldErrors).length) return { error: "Please check the highlighted fields.", fieldErrors };
 
+  const inquiry = str(form, "inquiry", 20) || "remodel";
+  const features = form.getAll("features").filter((v): v is string => typeof v === "string").slice(0, 12);
+  // Service categories follow from what was asked for; staff can adjust them later.
+  const cats = new Set<string>();
+  if (inquiry === "remodel") cats.add("remodeling");
+  if (inquiry === "assessment") cats.add("modernization");
+  if (inquiry === "smartliving") {
+    cats.add("smart_home");
+    if (features.includes("security")) cats.add("security");
+    if (features.includes("energy")) cats.add("energy");
+    if (features.includes("climate")) cats.add("hvac");
+  }
+  const smart_home =
+    inquiry === "smartliving" || inquiry === "assessment"
+      ? {
+          features,
+          existing: str(form, "existing", 1000),
+          ecosystem: str(form, "ecosystem", 30),
+          package: str(form, "package", 40),
+          home_age: str(form, "home_age", 20),
+        }
+      : {};
+
   const h = await headers();
   const p = {
     full_name,
@@ -58,6 +81,9 @@ export async function bookConsultation(_: BookState, form: FormData): Promise<Bo
     budget_range: str(form, "budget_range", 20),
     financing_interest: str(form, "financing_interest", 10),
     message: str(form, "message", 4000),
+    inquiry,
+    service_categories: [...cats],
+    smart_home,
     consent: true,
     utm_source: str(form, "utm_source", 120),
     utm_medium: str(form, "utm_medium", 120),

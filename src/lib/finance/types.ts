@@ -86,7 +86,10 @@ export const METHOD_LABEL: Record<(typeof METHODS)[number], string> = {
   other: "Other",
 };
 
-export const TRADES = ["general", "plumbing", "electrical", "tile", "flooring", "cabinetry", "carpentry", "drywall", "painting", "glass", "hvac", "demolition", "roofing", "other"] as const;
+export const TRADES = [
+  "general", "plumbing", "electrical", "tile", "flooring", "cabinetry", "carpentry", "drywall", "painting", "glass", "hvac", "demolition", "roofing",
+  "smart_home", "low_voltage", "security", "solar_battery", "lighting", "networking", "other",
+] as const;
 export type Trade = (typeof TRADES)[number];
 export const TRADE_LABEL: Record<Trade, string> = {
   general: "General contractor",
@@ -102,8 +105,16 @@ export const TRADE_LABEL: Record<Trade, string> = {
   hvac: "HVAC",
   demolition: "Demolition",
   roofing: "Roofing",
+  smart_home: "Smart home installation",
+  low_voltage: "Low-voltage systems",
+  security: "Security systems",
+  solar_battery: "Solar & battery",
+  lighting: "Lighting",
+  networking: "Networking & connectivity",
   other: "Other",
 };
+/** Trades whose work is regulated and must be performed by appropriately licensed professionals. */
+export const LICENSED_TRADES: Trade[] = ["electrical", "plumbing", "hvac", "solar_battery", "roofing"];
 
 export interface ProjectFinancials {
   project_id: string;

@@ -36,6 +36,7 @@ export const ROOM_LABEL: Record<string, string> = {
   living_room: "Living room",
   bedroom: "Bedroom",
   basement: "Basement",
+  whole_home: "Whole home",
 };
 
 export const STATUS_LABEL: Record<string, string> = {

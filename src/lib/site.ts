@@ -28,7 +28,7 @@ export const site = {
   /** Google Tag Manager container (GTM-XXXX): loads Google Ads / GA4 / Meta tags configured there. */
   gtmId: v(process.env.NEXT_PUBLIC_GTM_ID),
   url: (v(process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:3000").replace(/\/$/, ""),
-  tagline: "See it before we build it.",
+  tagline: "Smarter Homes. Better Living. Lasting Value.",
 };
 
 export const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, "")}`;

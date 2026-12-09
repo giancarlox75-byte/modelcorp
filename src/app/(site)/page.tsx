@@ -3,46 +3,12 @@ import { Hero } from "@/components/landing/Hero";
 import { StudioDemo } from "@/components/landing/StudioDemo";
 import { Reveal } from "@/components/ui/Reveal";
 import { CtaBand, FaqJsonLd, FaqList } from "@/components/site/Cta";
-import { GENERAL_FAQS, PROCESS, SERVICES } from "@/lib/services";
+import { HomeAdvantageSteps, SectionHead, WhyGrid } from "@/components/site/brand";
+import { ControlPanelDemo } from "@/components/site/smart/ControlPanelDemo";
+import { GENERAL_FAQS, SERVICES } from "@/lib/services";
+import { ASSESSMENT_EXAMPLE, ENERGY_ITEMS, PHILOSOPHY, PURPOSE_HELPS, SMART_CATEGORIES } from "@/lib/brand";
 import { site } from "@/lib/site";
 import { BusinessJsonLd } from "@/components/site/BusinessJsonLd";
-
-const TECH = [
-  { t: "3D design studio", d: "Your room is modeled in 3D from real measurements. Move the layout, swap tile and fixtures, and see every change before anything is ordered." },
-  { t: "Measured, not guessed", d: "Dimensions, openings and fixture locations are captured on site, so the design, the order list and the price come from the same numbers." },
-  { t: "Digital proposals", d: "Scope, selections, price and payment schedule in one clear document. Review it on any device and sign it online." },
-  { t: "Your project portal", d: "Timeline, milestones, progress photos and messages with your project team, in one login. No chasing texts." },
-  { t: "Written change orders", d: "If something changes, you see the price and schedule impact in writing and approve it before the work happens." },
-  { t: "Payments and documents", d: "Your payment schedule, contracts, permits and warranty papers, stored with your project and always up to date." },
-];
-
-const STANDARDS = [
-  ["You see it first", "Your room is designed in 3D and you approve it before anything is ordered."],
-  ["A written price", "Scope, selections and price in writing before work begins. Changes are written down too."],
-  ["Licensed professionals", "Construction by licensed, insured contractors. Permits and inspections are handled by licensed pros."],
-  ["One team, start to finish", "One point of contact from the first visit to the final walkthrough and warranty."],
-];
-
-function SectionHead({ n, label, title, sub }: { n: string; label: string; title: React.ReactNode; sub?: string }) {
-  return (
-    <div className="mb-12 grid gap-6 border-t border-line-strong pt-6 md:mb-16 md:grid-cols-12">
-      <Reveal className="font-mono text-[12px] uppercase tracking-[0.16em] text-white md:col-span-3 md:pt-3">
-        <span className="text-white/50">{n}</span>
-        <span className="ml-3">{label}</span>
-      </Reveal>
-      <div className="md:col-span-9">
-        <Reveal as="h2" delay={50} className="display text-[clamp(2.3rem,4.8vw,4.4rem)]">
-          {title}
-        </Reveal>
-        {sub && (
-          <Reveal as="p" delay={90} className="mt-6 max-w-2xl text-[17px] leading-relaxed text-white/80 md:text-[18px]">
-            {sub}
-          </Reveal>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const RENDERS: Record<string, string> = {
   kitchens: "/renders/kitchen.webp",
@@ -51,59 +17,7 @@ const RENDERS: Record<string, string> = {
   "living-spaces": "/renders/living-room.webp",
 };
 
-const DESIGN = ["A designer measures and photographs your room", "Your new room drawn in 3D from those measurements", "Layout, cabinets, tile and fixtures chosen together", "A written price before anything is ordered"];
-const BUILD = ["Our project manager runs the schedule and the job site", "Licensed, insured trades for plumbing, electrical and structural work", "Permits and inspections where they're required", "Photo updates in your portal, then a final walkthrough"];
-
-/** A static illustration of the client portal (sample content, labelled as such). */
-function PortalPreview() {
-  const steps: [string, string, "done" | "now" | "next"][] = [
-    ["Design approved", "3D design signed off", "done"],
-    ["Demolition", "Completed", "done"],
-    ["Rough-in plumbing & electrical", "Inspection scheduled", "now"],
-    ["Tile & fixtures", "Upcoming", "next"],
-    ["Final walkthrough", "Upcoming", "next"],
-  ];
-  return (
-    <div className="border border-line-strong bg-ink-2 p-5 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)] md:p-7">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-white/70">Client portal · sample</p>
-          <p className="mt-1.5 text-[18px] tracking-[-0.02em]">Primary bathroom remodel</p>
-        </div>
-        <span className="border border-line-strong px-3 py-1 font-mono text-[11px] uppercase tracking-[0.12em] text-white">In progress</span>
-      </div>
-      <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-white/10">
-        <div className="h-full w-[45%] rounded-full bg-white" />
-      </div>
-      <ol className="mt-6 space-y-0">
-        {steps.map(([t, d, s], i) => (
-          <li key={t} className="relative flex gap-4 pb-5 last:pb-0">
-            {i < steps.length - 1 && <span className="absolute left-[7px] top-5 h-full w-px bg-white/12" />}
-            <span className={`relative mt-1 grid h-[15px] w-[15px] shrink-0 place-items-center rounded-full border ${s === "done" ? "border-white bg-white" : s === "now" ? "border-white" : "border-white/25"}`}>
-              {s === "now" && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-            </span>
-            <div className="min-w-0">
-              <p className={`text-[14px] ${s === "next" ? "text-white/55" : "text-white"}`}>{t}</p>
-              <p className="text-[12.5px] text-white/60">{d}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-6 grid grid-cols-3 gap-2 border-t border-line pt-5 text-center">
-        {[
-          ["Photos", "Progress updates"],
-          ["Messages", "Your project team"],
-          ["Documents", "Contract & permits"],
-        ].map(([a, b]) => (
-          <div key={a} className="bg-white/[0.05] px-2 py-3">
-            <p className="text-[13px]">{a}</p>
-            <p className="mt-0.5 text-[11px] text-white/60">{b}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+const MORE_REMODELING = ["Flooring", "Painting", "Cabinetry", "Countertops", "Interior renovations", "Windows & doors", "Whole-home renovations"];
 
 export default function Home() {
   const faqs = GENERAL_FAQS.slice(0, 5);
@@ -111,17 +25,58 @@ export default function Home() {
     <div className="relative overflow-x-clip">
       <Hero />
 
-      {/* ─── What we do ───────────────────────────────────────────── */}
+      {/* ─── Purpose ──────────────────────────────────────────────── */}
+      <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
+        <SectionHead n="01" label="Our purpose" title="We help homeowners get more out of their homes." />
+        <div className="grid gap-12 md:grid-cols-12">
+          <div className="space-y-5 text-[17px] leading-relaxed text-white/80 md:col-span-6 md:col-start-4">
+            <Reveal as="p">
+              A home is one of the largest investments most people make, yet improving it can be confusing, expensive and hard to coordinate. A new kitchen, modern
+              bathrooms, better lighting, smart-home technology, stronger security, more efficient heating and cooling: each usually means more research, more
+              contractors, more schedules and more estimates to decode.
+            </Reveal>
+            <Reveal as="p" delay={60}>
+              ModelCorp brings home improvement, remodeling, design, smart-home technology and modernization together under one coordinated company.
+            </Reveal>
+            <Reveal as="p" delay={90} className="border-l border-white pl-5 text-[clamp(1.35rem,2.2vw,1.8rem)] leading-[1.25] tracking-[-0.02em] text-white">
+              {PHILOSOPHY}
+            </Reveal>
+          </div>
+          <Reveal delay={60} className="md:col-span-3">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/70">We help you</p>
+            <ul className="mt-4 divide-y divide-line border-y border-line">
+              {PURPOSE_HELPS.map((h) => (
+                <li key={h} className="py-3 text-[14.5px] text-white/85">
+                  {h}
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ─── Why ModelCorp ────────────────────────────────────────── */}
       <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
         <SectionHead
-          n="01"
-          label="What we do"
-          title="We design it. Then we build it."
-          sub="Design and construction under one roof, so the room you approve on screen is the room our team builds in your home. No handing drawings to a stranger, no coordinating a designer, a showroom and a crew yourself."
+          n="02"
+          label="Why ModelCorp"
+          title="A Better Way to Improve Your Home."
+          sub="Your home deserves more than disconnected upgrades and complicated projects. ModelCorp brings design, renovation, technology, and home improvement together to make the entire process more thoughtful, transparent, and manageable."
         />
-        <div className="grid gap-x-6 gap-y-12 md:grid-cols-2">
+        <WhyGrid />
+      </section>
+
+      {/* ─── Services ─────────────────────────────────────────────── */}
+      <section id="services" className="mx-auto max-w-[1320px] scroll-mt-24 px-6 pt-28 md:px-10 md:pt-40">
+        <SectionHead n="03" label="Our services" title="Remodeling, technology and efficiency. Planned together." />
+
+        <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-line pb-4">
+          <h3 className="text-[26px] tracking-[-0.02em] md:text-[30px]">Remodeling &amp; Renovation</h3>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/60">Images: sample rooms from our 3D design studio</p>
+        </div>
+        <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
           {SERVICES.map((s, i) => (
-            <Reveal key={s.slug} delay={(i % 2) * 60}>
+            <Reveal key={s.slug} delay={(i % 4) * 50}>
               <Link href={`/remodeling/${s.slug}`} className="group block">
                 <div className="relative overflow-hidden bg-[#e9e9e7]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -129,85 +84,133 @@ export default function Home() {
                     src={RENDERS[s.slug]}
                     alt={`${s.name}: a sample room from our 3D design studio`}
                     loading="lazy"
-                    className="aspect-[16/10] w-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
+                    className="aspect-[4/3] w-full object-cover transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover:scale-[1.04]"
                   />
-                  <span className="absolute left-0 top-0 bg-black px-3 py-2 font-mono text-[11px] uppercase tracking-[0.14em] text-white">0{i + 1}</span>
                 </div>
-                <div className="mt-5 flex items-baseline justify-between gap-6 border-b border-line pb-5">
-                  <h3 className="text-[28px] leading-tight tracking-[-0.03em] md:text-[32px]">{s.name}</h3>
-                  <span className="font-mono text-[12px] uppercase tracking-[0.14em] text-white transition-transform duration-300 group-hover:translate-x-1">View →</span>
+                <div className="mt-4 flex items-baseline justify-between gap-4">
+                  <h4 className="text-[20px] leading-tight tracking-[-0.02em]">{s.name}</h4>
+                  <span className="font-mono text-[11px] uppercase tracking-[0.14em] transition-transform duration-300 group-hover:translate-x-1">View →</span>
                 </div>
-                <p className="mt-4 max-w-xl text-[15.5px] leading-relaxed text-white/80">{s.intro}</p>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-white/75">{s.intro}</p>
               </Link>
             </Reveal>
           ))}
         </div>
-        <p className="mt-8 font-mono text-[11px] uppercase tracking-[0.14em] text-white/60">Images: sample rooms from our 3D design studio</p>
-      </section>
+        <p className="mt-8 text-[14.5px] text-white/80">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/60">Also: </span>
+          {MORE_REMODELING.join(" · ")}
+        </p>
 
-      {/* ─── Design + Build ───────────────────────────────────────── */}
-      <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
-        <SectionHead n="02" label="Design + build" title="More than a design service." sub="Plenty of companies will draw you a room. We're the ones who show up and build it, and we stay responsible for it until the final walkthrough." />
-        <div className="grid border border-line-strong md:grid-cols-2">
-          {[
-            { t: "Design", sub: "In your home and in 3D", items: DESIGN },
-            { t: "Build", sub: "By our team, start to finish", items: BUILD },
-          ].map((col, ci) => (
-            <Reveal key={col.t} delay={ci * 60} className={`p-7 md:p-10 ${ci === 1 ? "border-t border-line-strong bg-white text-black md:border-l md:border-t-0" : ""}`}>
-              <div className="flex items-baseline justify-between">
-                <h3 className="display text-[clamp(2.4rem,4vw,3.6rem)]">{col.t}</h3>
-                <span className={`font-mono text-[11px] uppercase tracking-[0.14em] ${ci === 1 ? "text-black/60" : "text-white/70"}`}>{col.sub}</span>
-              </div>
-              <ul className="mt-10">
-                {col.items.map((it, i) => (
-                  <li key={it} className={`flex gap-5 border-t py-4 text-[16px] ${ci === 1 ? "border-black/15" : "border-line"}`}>
-                    <span className={`font-mono text-[12px] ${ci === 1 ? "text-black/50" : "text-white/50"} pt-1`}>0{i + 1}</span>
-                    {it}
-                  </li>
+        <div className="mt-16 grid gap-6 lg:grid-cols-2">
+          <Reveal>
+            <Link href="/smartliving" className="group block h-full border border-line-strong bg-white p-7 text-black transition-colors md:p-10">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-black/60">ModelCorp SmartLiving</p>
+              <h3 className="display mt-6 text-[clamp(2rem,3.4vw,3rem)]">A Smarter Home Starts Here.</h3>
+              <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-black/75">
+                Control systems, lighting, security, climate, water protection, automated shades and energy monitoring, designed as one system for your home.
+              </p>
+              <p className="mt-8 inline-flex items-center gap-2 text-[15px] font-medium">
+                Explore SmartLiving <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+              </p>
+            </Link>
+          </Reveal>
+          <Reveal delay={60}>
+            <Link href="/energy" className="group block h-full border border-line-strong p-7 transition-colors hover:border-white/50 md:p-10">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/70">Home Energy &amp; Efficiency</p>
+              <h3 className="display mt-6 text-[clamp(2rem,3.4vw,3rem)]">Comfort that costs less to run.</h3>
+              <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-2 text-[14.5px] text-white/80">
+                {ENERGY_ITEMS.slice(0, 6).map((e) => (
+                  <li key={e}>{e}</li>
                 ))}
               </ul>
-            </Reveal>
-          ))}
+              <p className="mt-8 inline-flex items-center gap-2 text-[15px] font-medium">
+                Energy &amp; efficiency <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
+              </p>
+            </Link>
+          </Reveal>
         </div>
       </section>
 
-      {/* ─── How it works ─────────────────────────────────────────── */}
-      <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
-        <SectionHead n="03" label="How it works" title="Four steps. No surprises." />
-        <ol className="border-b border-line">
-          {PROCESS.map((s, i) => (
-            <Reveal as="li" key={s.t} delay={i * 50} className="grid gap-3 border-t border-line py-8 md:grid-cols-12 md:gap-6 md:py-10">
-              <span className="display text-[44px] leading-none md:col-span-3 md:text-[64px]">0{i + 1}</span>
-              <h3 className="text-[24px] leading-tight tracking-[-0.02em] md:col-span-4 md:text-[28px]">{s.t}</h3>
-              <p className="max-w-xl text-[16px] leading-relaxed text-white/80 md:col-span-5">{s.d}</p>
-            </Reveal>
-          ))}
-        </ol>
-        <Link href="/how-it-works" className="mt-8 inline-block border-b border-white pb-1 text-[15px]">
-          The full process →
-        </Link>
-      </section>
-
-      {/* ─── Technology ───────────────────────────────────────────── */}
-      <section id="technology" className="mx-auto max-w-[1320px] scroll-mt-24 px-6 pt-28 md:px-10 md:pt-40">
+      {/* ─── Home Advantage ───────────────────────────────────────── */}
+      <section id="home-advantage" className="mx-auto max-w-[1320px] scroll-mt-24 px-6 pt-28 md:px-10 md:pt-40">
         <SectionHead
           n="04"
-          label="Technology"
-          title="Run on our own platform."
-          sub="Every project runs on the design and project-management software we built. It's how we show you the finished room up front, keep the price honest, and keep you informed until the last tile is set."
+          label="ModelCorp Home Advantage"
+          title="A Smarter Approach to Improving Your Home."
+          sub="Six steps that take you from a first conversation to a finished project, and keep supporting your home after that."
         />
-        <div className="grid items-start gap-12 lg:grid-cols-12">
-          <div className="grid gap-px border border-line bg-line sm:grid-cols-2 lg:col-span-7">
-            {TECH.map((f, i) => (
-              <Reveal key={f.t} delay={i * 40} className="bg-ink p-6">
-                <p className="font-mono text-[11px] text-white/50">0{i + 1}</p>
-                <p className="mt-4 text-[18px] tracking-[-0.01em]">{f.t}</p>
-                <p className="mt-2.5 text-[14.5px] leading-relaxed text-white/75">{f.d}</p>
-              </Reveal>
-            ))}
-          </div>
-          <Reveal delay={80} className="lg:col-span-5">
-            <PortalPreview />
+        <HomeAdvantageSteps />
+      </section>
+
+      {/* ─── SmartLiving ──────────────────────────────────────────── */}
+      <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
+        <SectionHead
+          n="05"
+          label="ModelCorp SmartLiving"
+          title="A Smarter Home Starts Here."
+          sub="Not a box of gadgets: a home that responds to how you live. One screen for lighting, shades, climate, locks and security, with scenes like Good Morning, Away, Movie Night and Good Night."
+        />
+        <div className="grid items-start gap-10 lg:grid-cols-12">
+          <Reveal className="lg:col-span-7">
+            <ControlPanelDemo compact />
+          </Reveal>
+          <Reveal delay={60} className="lg:col-span-5">
+            <ul className="divide-y divide-line border-y border-line">
+              {SMART_CATEGORIES.map((c) => (
+                <li key={c.k} className="py-4">
+                  <p className="text-[17px] tracking-[-0.01em]">{c.t}</p>
+                  <p className="mt-1 text-[14px] leading-relaxed text-white/70">{c.d}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/smartliving" className="inline-flex h-12 items-center bg-white px-6 text-[15px] font-medium text-black transition-colors hover:bg-white/85">
+                SmartLiving & packages →
+              </Link>
+              <Link href="/book?inquiry=smartliving" className="inline-flex h-12 items-center border border-white/40 px-6 text-[15px] transition-colors hover:border-white">
+                Request a SmartLiving consultation
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ─── Home Intelligence Assessment ─────────────────────────── */}
+      <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
+        <SectionHead
+          n="06"
+          label="Home Intelligence Assessment"
+          title="Understand your home before you change it."
+          sub="A thorough look at your home's condition, remodeling opportunities, technology, security, lighting, comfort, water protection, energy and electrical, matched to your priorities. You receive a written report with recommendations, optional upgrades and estimated cost ranges."
+        />
+        <div className="grid gap-px border border-line bg-line md:grid-cols-12">
+          <Reveal className="bg-ink p-7 md:col-span-5 md:p-10">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/70">Example</p>
+            <p className="mt-6 text-[clamp(1.4rem,2.4vw,2rem)] leading-[1.2] tracking-[-0.02em]">&ldquo;I bought a 25-year-old house and want to modernize it.&rdquo;</p>
+            <p className="mt-6 text-[15px] leading-relaxed text-white/75">
+              Recommendations are prioritized and priced as ranges, with any specialist requirements noted. Energy savings are only mentioned where they can be
+              reasonably supported, and rebates only when verified.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link href="/book?inquiry=assessment" className="inline-flex h-12 items-center bg-white px-6 text-[15px] font-medium text-black transition-colors hover:bg-white/85">
+                Request an assessment →
+              </Link>
+              <Link href="/assessment" className="inline-flex h-12 items-center border-b border-white text-[15px]">
+                What&apos;s included
+              </Link>
+            </div>
+          </Reveal>
+          <Reveal delay={60} className="bg-ink p-7 md:col-span-7 md:p-10">
+            <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/70">Possible recommendations</p>
+            <ol className="mt-4">
+              {ASSESSMENT_EXAMPLE.map((r, i) => (
+                <li key={r} className="flex gap-5 border-t border-line py-3 text-[16px]">
+                  <span className="pt-0.5 font-mono text-[12px] text-white/50">{String(i + 1).padStart(2, "0")}</span>
+                  {r}
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 font-mono text-[10.5px] uppercase tracking-[0.12em] text-white/55">Illustrative. Your recommendations depend on your home.</p>
           </Reveal>
         </div>
       </section>
@@ -215,26 +218,12 @@ export default function Home() {
       {/* ─── Studio ───────────────────────────────────────────────── */}
       <section id="studio" className="mx-auto max-w-[1320px] scroll-mt-24 px-3 pt-28 md:px-10 md:pt-40">
         <div className="px-3 md:px-0">
-          <SectionHead n="05" label="Try the studio" title="Change it. See it. Instantly." sub="A sample bathroom in the same studio we use at your consultation. Select a fixture to move it, change the finishes, and watch the planning estimate update." />
+          <SectionHead n="07" label="Visualize it" title="See the possibilities first." sub="A sample bathroom in the same 3D studio we use at your consultation. Select a fixture to move it, change the finishes, and watch the planning estimate update." />
         </div>
         <Reveal>
           <StudioDemo />
         </Reveal>
         <p className="mt-4 px-3 font-mono text-[11px] uppercase tracking-[0.12em] text-white/60 md:px-0">Sample room and planning estimate. Your final price comes in a written proposal after we measure your home.</p>
-      </section>
-
-      {/* ─── Standards ────────────────────────────────────────────── */}
-      <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
-        <SectionHead n="06" label="Our standards" title="What you can count on." />
-        <div className="grid gap-px border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          {STANDARDS.map(([t, d], i) => (
-            <Reveal key={t} delay={i * 50} className="bg-ink p-6 md:p-7">
-              <span className="font-mono text-[11px] text-white/50">0{i + 1}</span>
-              <p className="mt-6 text-[20px] tracking-[-0.02em]">{t}</p>
-              <p className="mt-3 text-[14.5px] leading-relaxed text-white/75">{d}</p>
-            </Reveal>
-          ))}
-        </div>
       </section>
 
       {/* ─── Financing ────────────────────────────────────────────── */}
@@ -246,7 +235,7 @@ export default function Home() {
           </div>
           <div className="flex flex-col justify-end md:col-span-5">
             <p className="text-[16px] leading-relaxed text-black/75">
-              {site.financingPartner ? `Financing is available through ${site.financingPartner}, subject to credit approval.` : "Many homeowners finance their remodel. Ask your designer about financing options at your consultation."}
+              {site.financingPartner ? `Financing is available through ${site.financingPartner}, subject to credit approval.` : "Many homeowners finance their improvements. Ask about financing options at your consultation."}
             </p>
             <Link href="/financing" className="mt-6 inline-flex h-12 w-fit items-center bg-ink px-6 text-[15px] text-white">
               About financing →
@@ -257,7 +246,7 @@ export default function Home() {
 
       {/* ─── FAQ ──────────────────────────────────────────────────── */}
       <section className="mx-auto max-w-[1320px] px-6 pt-28 md:px-10 md:pt-40">
-        <SectionHead n="07" label="Questions" title="Good questions to ask." />
+        <SectionHead n="08" label="Questions" title="Good questions to ask." />
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-9 lg:col-start-4">
             <FaqList faqs={faqs} />

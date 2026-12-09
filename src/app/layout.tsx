@@ -9,11 +9,11 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: {
-    default: `${site.name} | Kitchen, bathroom & basement remodeling, designed in 3D`,
+    default: `${site.name} | Smarter Homes. Better Living. Lasting Value.`,
     template: `%s · ${site.name}`,
   },
   description:
-    "Design-build remodeling for kitchens, bathrooms, basements and living spaces. See your new room in 3D at a free in-home consultation, then get a written proposal before work begins.",
+    "Home improvement and modernization: remodeling, SmartLiving smart-home technology and energy-conscious upgrades, planned and coordinated through one company. Schedule a free home consultation.",
   metadataBase: new URL(site.url),
   openGraph: { type: "website", siteName: site.name, locale: "en_US" },
   twitter: { card: "summary_large_image" },

@@ -13,6 +13,12 @@ const SERVICES = [
   { href: "/remodeling/living-spaces", l: "Living spaces & bedrooms", d: "Family rooms, bedrooms, offices and laundry" },
 ];
 
+const MODERN = [
+  { href: "/smartliving", l: "ModelCorp SmartLiving", d: "Control panels, lighting, security, climate and water protection" },
+  { href: "/energy", l: "Energy & efficiency", d: "Monitoring, smart panels, HVAC and efficiency upgrades" },
+  { href: "/assessment", l: "Home Intelligence Assessment", d: "A whole-home review with prioritized recommendations" },
+];
+
 const LINKS = [
   { href: "/how-it-works", l: "How it works" },
   { href: "/about", l: "About" },
@@ -49,7 +55,7 @@ export function SiteHeader() {
   const leave = () => {
     closeTimer.current = setTimeout(() => setMenu(false), 120);
   };
-  const servicesActive = path.startsWith("/remodeling");
+  const servicesActive = path.startsWith("/remodeling") || ["/smartliving", "/energy", "/assessment"].includes(path);
 
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled || open || menu ? "border-b border-line bg-ink/90 backdrop-blur-xl" : "border-b border-line bg-ink"}`}>
@@ -71,15 +77,27 @@ export function SiteHeader() {
               </svg>
             </button>
             {menu && (
-              <div className="absolute left-1/2 top-full w-[520px] -translate-x-1/2 pt-3">
-                <div className="grid grid-cols-2 gap-1 border border-line-strong bg-ink-2 p-2 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]">
+              <div className="absolute left-1/2 top-full w-[760px] -translate-x-1/2 pt-3">
+                <div className="grid grid-cols-3 gap-1 border border-line-strong bg-ink-2 p-2 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]">
+                  <p className="col-span-2 px-3.5 pt-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-white/55">Remodeling &amp; renovation</p>
+                  <p className="px-3.5 pt-2 font-mono text-[10.5px] uppercase tracking-[0.14em] text-white/55">Smarter homes</p>
+                  <div className="col-span-2 grid grid-cols-2 gap-1">
                   {SERVICES.map((s) => (
                     <Link key={s.href} href={s.href} className="p-3.5 transition-colors hover:bg-white/[0.06]">
                       <p className="text-[14.5px] text-white">{s.l}</p>
                       <p className="mt-1 text-[12.5px] leading-snug text-white/70">{s.d}</p>
                     </Link>
                   ))}
-                  <Link href="/how-it-works" className="col-span-2 mt-1 flex items-center justify-between border-t border-line px-3.5 py-3 text-[13px] text-white/80 hover:text-white">
+                  </div>
+                  <div className="grid gap-1 border-l border-line pl-1">
+                    {MODERN.map((s) => (
+                      <Link key={s.href} href={s.href} className="p-3.5 transition-colors hover:bg-white/[0.06]">
+                        <p className="text-[14.5px] text-white">{s.l}</p>
+                        <p className="mt-1 text-[12.5px] leading-snug text-white/70">{s.d}</p>
+                      </Link>
+                    ))}
+                  </div>
+                  <Link href="/how-it-works" className="col-span-3 mt-1 flex items-center justify-between border-t border-line px-3.5 py-3 text-[13px] text-white/80 hover:text-white">
                     See how a project works, start to finish <span>→</span>
                   </Link>
                 </div>
@@ -103,7 +121,7 @@ export function SiteHeader() {
             Client sign in
           </Link>
           <Link href="/book" className="hidden h-10 items-center bg-white px-5 text-[14px] font-medium text-black transition-colors hover:bg-white/85 sm:inline-flex">
-            Free consultation
+            Book a consultation
           </Link>
           <button className="ml-2 grid h-10 w-10 place-items-center lg:hidden" onClick={() => setOpen(!open)} aria-label="Menu" aria-expanded={open}>
             <span className="relative block h-3 w-6">
@@ -118,6 +136,12 @@ export function SiteHeader() {
         <div className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-line bg-ink px-6 pb-8 pt-4 lg:hidden">
           <p className="eyebrow mb-2 mt-2">Services</p>
           {SERVICES.map((l) => (
+            <Link key={l.href} href={l.href} className="block border-b border-line py-3.5 text-[20px] tracking-tight">
+              {l.l}
+            </Link>
+          ))}
+          <p className="eyebrow mb-2 mt-8">Smarter homes</p>
+          {MODERN.map((l) => (
             <Link key={l.href} href={l.href} className="block border-b border-line py-3.5 text-[20px] tracking-tight">
               {l.l}
             </Link>

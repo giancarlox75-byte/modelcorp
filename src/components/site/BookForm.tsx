@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { ATTR_FIELDS, readAttr, type Attr } from "./Attribution";
-import { BUDGET_OPTIONS, FINANCING_OPTIONS, ROOM_OPTIONS, TIMELINE_OPTIONS } from "@/lib/leadOptions";
+import { BUDGET_OPTIONS, FINANCING_OPTIONS, HOME_AGE_OPTIONS, INQUIRY_OPTIONS, ROOM_OPTIONS, TIMELINE_OPTIONS } from "@/lib/leadOptions";
+import { ECOSYSTEMS, SMART_FEATURES } from "@/lib/modernization";
 import type { BookState } from "@/app/(site)/book/actions";
 import { site, telHref } from "@/lib/site";
 
@@ -12,8 +13,24 @@ type Action = (prev: BookState, form: FormData) => Promise<BookState>;
 const input =
   "h-13 w-full rounded-xl border border-line-strong bg-transparent px-4 text-[16px] text-white placeholder:text-white/30 outline-none transition-colors focus:border-white aria-[invalid=true]:border-red-400/70";
 
-export function BookForm({ action, initialRoom }: { action: Action; initialRoom?: string }) {
+export type PackageOption = { slug: string; name: string };
+
+export function BookForm({
+  action,
+  initialRoom,
+  initialInquiry = "remodel",
+  initialPackage,
+  packages = [],
+}: {
+  action: Action;
+  initialRoom?: string;
+  initialInquiry?: string;
+  initialPackage?: string;
+  packages?: PackageOption[];
+}) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  const [inquiry, setInquiry] = useState(initialInquiry);
+  const smart = inquiry === "smartliving";
   const [attr, setAttr] = useState<Attr>({});
   const [t, setT] = useState("");
   const done = useRef(false);
@@ -36,7 +53,7 @@ export function BookForm({ action, initialRoom }: { action: Action; initialRoom?
         <p className="eyebrow">Request received</p>
         <h2 className="display mt-6 text-[clamp(2.2rem,5vw,3.6rem)]">Thank you. We&apos;ll be in touch.</h2>
         <p className="mt-6 max-w-lg text-[16px] leading-relaxed text-white/65">
-          Someone from our design team will contact you to pick a time for your free in-home consultation{site.hours ? ` (${site.hours})` : ""}. There&apos;s nothing else you need to do right now.
+          Someone from our team will contact you to pick a time for your consultation{site.hours ? ` (${site.hours})` : ""}. There&apos;s nothing else you need to do right now.
         </p>
         {site.phone && (
           <p className="mt-6 text-[16px] text-white/65">
@@ -71,9 +88,44 @@ export function BookForm({ action, initialRoom }: { action: Action; initialRoom?
       <input type="hidden" name="landing_path" value={attr.landing_path ?? ""} />
       <input type="hidden" name="referrer" value={attr.referrer ?? ""} />
 
-      <Group n="01" title="What are you thinking of remodeling?">
-        <Choices name="room_type" options={ROOM_OPTIONS} defaultValue={initialRoom} />
+      <Group n="01" title="What can we help with?">
+        <Choices name="inquiry" options={INQUIRY_OPTIONS} defaultValue={inquiry} onChange={setInquiry} />
+        <div className="mt-8">
+          <p className="mb-3 text-[14px] text-white/60">{inquiry === "remodel" ? "Which space?" : "Any particular space?"}</p>
+          <Choices name="room_type" options={ROOM_OPTIONS} defaultValue={initialRoom ?? (inquiry === "assessment" ? "whole_home" : undefined)} key={inquiry} />
+        </div>
       </Group>
+
+      {smart && (
+        <Group n="01b" title="Your SmartLiving system" sub="All optional. Choose anything you're curious about.">
+          <div className="space-y-8">
+            <div>
+              <p className="mb-3 text-[14px] text-white/60">What would you like to control?</p>
+              <Checks name="features" options={SMART_FEATURES.map((f) => ({ v: f.k, l: f.l }))} />
+            </div>
+            {packages.length > 0 && (
+              <div>
+                <p className="mb-3 text-[14px] text-white/60">Package you&apos;re interested in</p>
+                <Choices name="package" options={[...packages.map((p) => ({ v: p.slug, l: p.name })), { v: "", l: "Not sure" }]} defaultValue={initialPackage} />
+              </div>
+            )}
+            <div>
+              <p className="mb-3 text-[14px] text-white/60">Do you already use a platform?</p>
+              <Choices name="ecosystem" options={[...ECOSYSTEMS.map((e) => ({ v: e.k, l: e.l })), { v: "none", l: "None yet" }, { v: "unsure", l: "Not sure" }]} />
+            </div>
+            <Field label="Smart devices you already have" hint="optional">
+              <textarea name="existing" rows={2} maxLength={1000} className={`${input} h-auto py-3 leading-relaxed`} placeholder="e.g. a video doorbell, two smart thermostats, smart speakers…" />
+            </Field>
+          </div>
+        </Group>
+      )}
+
+      {(smart || inquiry === "assessment") && (
+        <div>
+          <p className="mb-3 text-[14px] text-white/60">About how old is the home?</p>
+          <Choices name="home_age" options={HOME_AGE_OPTIONS} />
+        </div>
+      )}
 
       <Group n="02" title="How can we reach you?">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -136,10 +188,10 @@ export function BookForm({ action, initialRoom }: { action: Action; initialRoom?
           disabled={pending}
           className="group inline-flex h-14 w-full items-center justify-center gap-3 rounded-full bg-white px-8 text-[16px] font-medium text-black transition-transform duration-500 hover:scale-[1.01] disabled:opacity-60 sm:w-auto"
         >
-          {pending ? "Sending…" : "Request my free consultation"}
+          {pending ? "Sending…" : inquiry === "assessment" ? "Request an assessment" : "Request my consultation"}
           {!pending && <span className="transition-transform duration-500 group-hover:translate-x-1">→</span>}
         </button>
-        <p className="text-[13px] text-white/40">No cost and no obligation. We&apos;ll call to set a time that works for you.</p>
+        <p className="text-[13px] text-white/40">{inquiry === "assessment" ? "We\u2019ll call to talk through the assessment and set a time." : "The consultation is free, with no obligation. We\u2019ll call to set a time that works for you."}</p>
       </div>
     </form>
   );
@@ -171,12 +223,37 @@ function Field({ label, hint, error, className = "", children }: { label: string
   );
 }
 
-function Choices({ name, options, defaultValue }: { name: string; options: readonly { v: string; l: string }[]; defaultValue?: string }) {
+function Choices({
+  name,
+  options,
+  defaultValue,
+  onChange,
+}: {
+  name: string;
+  options: readonly { v: string; l: string }[];
+  defaultValue?: string;
+  onChange?: (v: string) => void;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((o) => (
         <label key={o.v} className="cursor-pointer">
-          <input type="radio" name={name} value={o.v} defaultChecked={defaultValue === o.v} className="peer sr-only" />
+          <input type="radio" name={name} value={o.v} defaultChecked={defaultValue === o.v} onChange={onChange ? () => onChange(o.v) : undefined} className="peer sr-only" />
+          <span className="inline-flex h-11 items-center rounded-full border border-line-strong px-5 text-[15px] text-white/75 transition-colors hover:border-white/60 peer-checked:border-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-white/60">
+            {o.l}
+          </span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function Checks({ name, options }: { name: string; options: readonly { v: string; l: string }[] }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <label key={o.v} className="cursor-pointer">
+          <input type="checkbox" name={name} value={o.v} className="peer sr-only" />
           <span className="inline-flex h-11 items-center rounded-full border border-line-strong px-5 text-[15px] text-white/75 transition-colors hover:border-white/60 peer-checked:border-white peer-checked:bg-white peer-checked:text-black peer-focus-visible:ring-2 peer-focus-visible:ring-white/60">
             {o.l}
           </span>

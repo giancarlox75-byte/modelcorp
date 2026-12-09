@@ -193,8 +193,8 @@ export const PROCESS = [
     d: "You get a written proposal with scope, selections and price. Nothing is ordered and no work begins until you sign.",
   },
   {
-    t: "We build it",
-    d: "Licensed, insured contractors do the work, coordinated by your project team from demolition to final walkthrough.",
+    t: "We coordinate the work",
+    d: "Qualified, appropriately licensed and insured contractors do the work, coordinated by your project team from demolition to final walkthrough.",
   },
 ];
 

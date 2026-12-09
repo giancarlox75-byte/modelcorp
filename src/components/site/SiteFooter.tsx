@@ -3,7 +3,7 @@ import { Wordmark } from "@/components/ui/Wordmark";
 import { site, telHref } from "@/lib/site";
 
 const COLS: [string, [string, string][]][] = [
-  ["Remodeling", [["Kitchens", "/remodeling/kitchens"], ["Bathrooms", "/remodeling/bathrooms"], ["Basements", "/remodeling/basements"], ["Living spaces & bedrooms", "/remodeling/living-spaces"]]],
+  ["Services", [["Kitchens", "/remodeling/kitchens"], ["Bathrooms", "/remodeling/bathrooms"], ["Basements", "/remodeling/basements"], ["Living spaces & bedrooms", "/remodeling/living-spaces"], ["SmartLiving", "/smartliving"], ["Energy & efficiency", "/energy"], ["Home Intelligence Assessment", "/assessment"]]],
   ["Company", [["About us", "/about"], ["How it works", "/how-it-works"], ["Financing", "/financing"], ["FAQ", "/faq"], ["Book a consultation", "/book"]]],
   ["More", [["Contractors: work with us", "/contractors"], ["Client sign in", "/login"], ["Privacy", "/privacy"], ["Terms", "/terms"]]],
 ];
@@ -14,7 +14,8 @@ export function SiteFooter() {
       <div className="mx-auto max-w-[1320px] px-6 pb-10 pt-20 md:px-10">
         <div className="grid grid-cols-2 gap-10 text-[14px] md:grid-cols-12">
           <div className="col-span-2 space-y-4 md:col-span-4">
-            <p className="max-w-xs text-white/80">Design-build remodeling. We design it in 3D, put the price in writing, then build it.</p>
+            <p className="font-mono text-[12px] uppercase tracking-[0.14em] text-white">Smarter Homes. Better Living. Lasting Value.</p>
+            <p className="max-w-xs text-white/80">Home improvement and modernization: remodeling, smart-home technology and efficiency upgrades, coordinated through one company.</p>
             {(site.phone || site.email) && (
               <div className="space-y-1 text-white/80">
                 {site.phone && (
@@ -51,7 +52,8 @@ export function SiteFooter() {
         <Wordmark className="mt-28 block select-none text-[clamp(3.5rem,16vw,16rem)] tracking-[-0.07em] text-white" />
         <div className="mt-8 space-y-3 border-t border-line pt-8 text-[12px] leading-relaxed text-white/60">
           {site.licenseLine && <p>{site.licenseLine}</p>}
-          <p>3D designs, renderings and estimates are for planning. Final scope and price are confirmed in a written proposal after an on-site review.</p>
+          <p>Electrical, plumbing, HVAC, solar, battery and other regulated work is performed by appropriately licensed and insured professionals.</p>
+          <p>3D designs, renderings, design concepts and estimates are for planning. Final scope and price are confirmed in a written proposal after an on-site review.</p>
           <p className="font-mono uppercase tracking-[0.12em]">
             © {new Date().getFullYear()} {site.legalName ?? site.name}
           </p>

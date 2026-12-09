@@ -2,37 +2,41 @@ import type { Metadata } from "next";
 import { BookForm } from "@/components/site/BookForm";
 import { bookConsultation } from "./actions";
 import { site, telHref } from "@/lib/site";
-import { ROOM_OPTIONS } from "@/lib/leadOptions";
+import { INQUIRY_OPTIONS, ROOM_OPTIONS } from "@/lib/leadOptions";
+import { getPackages } from "@/lib/smartliving";
 
 export const metadata: Metadata = {
-  title: "Book a free in-home design consultation",
-  description: "A designer comes to your home, measures the room and shows you design ideas in 3D. Free, with no obligation.",
+  title: "Schedule a home consultation",
+  description: "Remodeling, SmartLiving smart-home technology or a Home Intelligence Assessment: tell us about your home and we'll set up a visit.",
   alternates: { canonical: "/book" },
 };
 
 const EXPECT = [
   ["We call you", "to learn about the project and set a time that works."],
-  ["A designer visits", "measures the room, photographs it and talks through what you want."],
-  ["You see it in 3D", "layouts, finishes and fixtures, changed live while you watch."],
-  ["You get a written proposal", "with scope and price, before anything is built."],
+  ["We visit your home", "measure, photograph and talk through what you want."],
+  ["You see the possibilities", "designs in 3D, finishes, technology and options."],
+  ["You get a written proposal", "itemized, with scope and price, before any work begins."],
 ];
 
-export default async function BookPage({ searchParams }: { searchParams: Promise<{ room?: string }> }) {
-  const { room } = await searchParams;
+export default async function BookPage({ searchParams }: { searchParams: Promise<{ room?: string; inquiry?: string; package?: string }> }) {
+  const { room, inquiry, package: pkg } = await searchParams;
   const initialRoom = ROOM_OPTIONS.some((o) => o.v === room) ? room : undefined;
+  const initialInquiry = INQUIRY_OPTIONS.some((o) => o.v === inquiry) ? inquiry : "remodel";
+  const packages = (await getPackages()).map((p) => ({ slug: p.slug, name: p.name }));
+  const initialPackage = packages.some((p) => p.slug === pkg) ? pkg : undefined;
   return (
     <div className="mx-auto max-w-[1320px] px-6 pb-32 pt-36 md:px-12 md:pt-44">
       <div className="grid gap-16 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <div className="lg:sticky lg:top-32">
-            <p className="eyebrow">Free in-home consultation</p>
+            <p className="eyebrow">Home consultation</p>
             <h1 className="display mt-6 text-[clamp(2.8rem,6vw,5.2rem)]">
-              Let&apos;s design it
+              Let&apos;s talk about
               <br />
-              <span>together.</span>
+              <span>your home.</span>
             </h1>
             <p className="mt-8 max-w-md text-[17px] leading-relaxed text-white/80">
-              Tell us a little about your project. We&apos;ll reach out to schedule a visit with a designer{site.serviceArea ? ` anywhere in ${site.serviceArea}` : ""}.
+              Tell us a little about your home and what you&apos;d like to improve. We&apos;ll reach out to schedule a visit{site.serviceArea ? ` anywhere in ${site.serviceArea}` : ""}.
             </p>
             <ol className="mt-12 space-y-6 border-t border-line pt-8">
               {EXPECT.map(([t, d], i) => (
@@ -55,7 +59,7 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
           </div>
         </div>
         <div className="relative lg:col-span-7">
-          <BookForm action={bookConsultation} initialRoom={initialRoom} />
+          <BookForm action={bookConsultation} initialRoom={initialRoom} initialInquiry={initialInquiry} initialPackage={initialPackage} packages={packages} />
         </div>
       </div>
     </div>
