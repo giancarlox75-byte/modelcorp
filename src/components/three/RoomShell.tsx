@@ -30,7 +30,7 @@ function useSurfaceMaterial(spec: SurfaceSpec, wMeters: number, hMeters: number,
  * camera are cut away, dollhouse-style, so the room reads from any orbit angle.
  * Includes a window with daylight on the wet wall and baseboards on painted walls.
  */
-export function RoomShell({ room, clay = false }: { room: RoomSpec; clay?: boolean }) {
+export function RoomShell({ room, clay = false, enclosed = false }: { room: RoomSpec; clay?: boolean; enclosed?: boolean }) {
   const { width: W, depth: D, height: H } = room;
   const floorMat = useSurfaceMaterial(room.floor, W, D, clay);
   const wallMat = useSurfaceMaterial(room.walls, W, H, clay);
@@ -121,6 +121,37 @@ export function RoomShell({ room, clay = false }: { room: RoomSpec; clay?: boole
           <meshStandardMaterial color={clay ? "#e2e2e0" : "#f2f1ee"} roughness={0.25} />
         </mesh>
       </group>
+      {enclosed && (
+        <>
+          {/* left and front walls, plus a ceiling, for eye-level interior shots */}
+          <mesh position={[-W / 2, H / 2, 0]} rotation-y={Math.PI / 2} receiveShadow material={rightWallMat}>
+            <planeGeometry args={[D, H]} />
+          </mesh>
+          <mesh position={[-W / 2 + 0.008, 0.045, 0]} rotation-y={Math.PI / 2} receiveShadow>
+            <boxGeometry args={[D, 0.09, 0.016]} />
+            <meshStandardMaterial color={trim} roughness={0.5} />
+          </mesh>
+          <mesh position={[0, H / 2, D / 2]} rotation-y={Math.PI} receiveShadow material={wallMat}>
+            <planeGeometry args={[W, H]} />
+          </mesh>
+          <mesh position={[0, H, 0]} rotation-x={Math.PI / 2} receiveShadow>
+            <planeGeometry args={[W, D]} />
+            <meshStandardMaterial color={clay ? "#e4e4e2" : "#f5f4f1"} emissive={clay ? "#000000" : "#f3efe8"} emissiveIntensity={0.42} roughness={0.95} side={THREE.DoubleSide} />
+          </mesh>
+          {!clay &&
+            [-0.25, 0.25].flatMap((fx) =>
+              [-0.25, 0.25].map((fz) => (
+                <group key={`${fx}${fz}`} position={[W * fx, H - 0.004, D * fz]}>
+                  <mesh rotation-x={Math.PI / 2}>
+                    <circleGeometry args={[0.06, 24]} />
+                    <meshStandardMaterial color="#fff6e8" emissive="#fff1dc" emissiveIntensity={2.2} toneMapped={false} />
+                  </mesh>
+                  <pointLight position={[0, -0.7, 0]} intensity={1.1} distance={5} decay={2} color="#ffe8c8" />
+                </group>
+              )),
+            )}
+        </>
+      )}
       {!clay && (
         <spotLight
           position={[W / 2 + 1.8, win.y + 1.4, win.z]}

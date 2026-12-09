@@ -52,7 +52,7 @@ export function SiteHeader() {
   const servicesActive = path.startsWith("/remodeling");
 
   return (
-    <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled || open || menu ? "border-b border-line bg-ink/85 backdrop-blur-xl" : "border-b border-transparent"}`}>
+    <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled || open || menu ? "border-b border-line bg-ink/90 backdrop-blur-xl" : "border-b border-line bg-ink"}`}>
       <div className="mx-auto flex h-[72px] max-w-[1320px] items-center justify-between gap-6 px-6 md:px-10">
         <Wordmark className="text-[24px]" />
 

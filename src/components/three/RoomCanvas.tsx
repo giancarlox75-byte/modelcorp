@@ -2,7 +2,9 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { ContactShadows, Environment, Lightformer, OrbitControls, SoftShadows } from "@react-three/drei";
+import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
 import type { DesignScene, SceneObject } from "@/lib/design/types";
 import { RoomShell } from "./RoomShell";
@@ -32,6 +34,30 @@ export interface RoomCanvasProps {
   onMoveEnd?: (id: string) => void;
   /** Animate the camera to a preset; change `key` to trigger. */
   view?: { key: number; position: [number, number, number]; target: [number, number, number] };
+  /**
+   * "standard": ambient occlusion at half resolution (interactive use).
+   * "photo": full-resolution AO, glow on lamps and a light vignette, for
+   * still images. "fast": no post-processing.
+   */
+  quality?: "fast" | "standard" | "photo";
+  /** Close the room (all four walls and a ceiling) for eye-level interior shots. */
+  enclosed?: boolean;
+  /** Vertical field of view in degrees. */
+  fov?: number;
+  /** Orbit target / look-at point. */
+  target?: [number, number, number];
+}
+
+function Effects({ quality, clay }: { quality: "standard" | "photo"; clay: boolean }) {
+  const photo = quality === "photo";
+  return (
+    <EffectComposer multisampling={photo ? 8 : 4} enableNormalPass={false}>
+      <N8AO aoRadius={photo ? 0.7 : 0.55} distanceFalloff={1} intensity={clay ? 3 : photo ? 3.2 : 2.6} quality={photo ? "ultra" : "medium"} halfRes={!photo} color="black" />
+      <>{photo && !clay ? <Bloom mipmapBlur luminanceThreshold={0.92} intensity={0.35} radius={0.6} /> : null}</>
+      <>{photo ? <Vignette offset={0.32} darkness={0.42} /> : null}</>
+      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+    </EffectComposer>
+  );
 }
 
 /** Eases the camera and orbit target to a requested preset. */
@@ -69,6 +95,16 @@ function SelectionBox({ obj, color = "#ffffff", dashed = false }: { obj: SceneOb
       <lineBasicMaterial color={color} transparent opacity={dashed ? 0.35 : 0.9} depthTest={false} />
     </lineSegments>
   );
+}
+
+/** Aim the camera at the target; OrbitControls doesn't update while disabled. */
+function AimCamera({ target }: { target: [number, number, number] }) {
+  const { camera } = useThree();
+  const [x, y, z] = target;
+  useEffect(() => {
+    camera.lookAt(x, y, z);
+  }, [camera, x, y, z]);
+  return null;
 }
 
 /** Widen the field of view on portrait screens so the whole room stays in frame. */
@@ -137,11 +173,11 @@ function useFloorDrag(onMove?: RoomCanvasProps["onMove"], onMoveEnd?: RoomCanvas
   return { drag, start };
 }
 
-function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover, onMove, onMoveEnd }: RoomCanvasProps) {
+function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover, onMove, onMoveEnd, enclosed }: RoomCanvasProps) {
   const { drag, start } = useFloorDrag(onMove, onMoveEnd);
   return (
     <group>
-      <RoomShell room={scene.room} clay={clay} />
+      <RoomShell room={scene.room} clay={clay} enclosed={enclosed} />
       {scene.objects.map((obj) => (
         <group
           key={obj.id}
@@ -193,24 +229,27 @@ function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover, 
 }
 
 export function RoomCanvas(props: RoomCanvasProps) {
-  const { clay = false, autoRotate = false, interactive = true, allowZoom = true, className, camera = [-3.6, 3.1, 4.4], onSelect } = props;
+  const { clay = false, autoRotate = false, interactive = true, allowZoom = true, className, camera = [-3.6, 3.1, 4.4], onSelect, quality = "standard", enclosed = false, fov = 36, target = [0, 0.9, 0] } = props;
   const { width, depth } = props.scene.room;
   return (
     <div className={className}>
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: camera, fov: 36, near: 0.1, far: 60 }}
+        camera={{ position: camera, fov, near: 0.05, far: 60 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: clay ? 1.05 : 0.95 }}
         onPointerMissed={() => onSelect?.(null)}
       >
-        <AdaptiveFov />
+        <AdaptiveFov base={fov} />
+        <AimCamera target={target} />
         <CameraRig view={props.view} />
+        {quality !== "fast" && <SoftShadows size={18} focus={0.6} samples={quality === "photo" ? 20 : 10} />}
         <Suspense fallback={null}>
           <ambientLight intensity={clay ? 0.55 : 0.3} />
           <directionalLight
             position={[-4, 6, 5]}
             intensity={clay ? 1.6 : 1.3}
+            color={clay ? "#ffffff" : "#fff3e2"}
             castShadow
             shadow-mapSize={[2048, 2048]}
             shadow-bias={-0.0004}
@@ -227,8 +266,9 @@ export function RoomCanvas(props: RoomCanvasProps) {
             <Lightformer intensity={0.8} position={[5, 2, 2]} rotation-y={-Math.PI / 2} scale={[6, 3, 1]} />
             <Lightformer intensity={0.5} position={[0, 1, 6]} rotation-y={Math.PI} scale={[10, 4, 1]} />
           </Environment>
-          <SceneContents {...props} clay={clay} />
-          <ContactShadows position={[0, 0.006, 0]} scale={Math.max(width, depth) * 1.6} blur={2.4} opacity={0.45} far={2.5} resolution={512} />
+          <SceneContents {...props} clay={clay} enclosed={enclosed} />
+          {!enclosed && <ContactShadows position={[0, 0.006, 0]} scale={Math.max(width, depth) * 1.6} blur={2.4} opacity={0.45} far={2.5} resolution={512} />}
+          {quality !== "fast" && <Effects quality={quality} clay={clay} />}
         </Suspense>
         <OrbitControls
           makeDefault
@@ -245,7 +285,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
           maxPolarAngle={Math.PI / 2.08}
           minAzimuthAngle={-Math.PI * 0.62}
           maxAzimuthAngle={Math.PI * 0.05}
-          target={[0, 0.9, 0]}
+          target={target}
         />
       </Canvas>
     </div>
