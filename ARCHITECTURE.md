@@ -66,7 +66,7 @@ Claude analyzes images but does not generate them, which is why photo redesign u
 
 Claude requests go through the beta Messages endpoint with server-side refusal fallbacks (`fallbacks: "default"`) and a Zod schema (`RoomAnalysisSchema`) enforced via structured outputs.
 
-## Data model (supabase/migrations/0001–0019)
+## Data model (supabase/migrations/0001–0020)
 
 - **Identity:** `profiles` (role: customer, consultant, contractor, admin, owner), `service_areas`
 - **Company-managed pipeline:** `leads`, `appointments` (status scheduled → in_progress → completed / cancelled / no_show; wrap-up `outcome`), `proposals`
@@ -77,6 +77,7 @@ Claude requests go through the beta Messages endpoint with server-side refusal f
 - **Estimating & documents:** `regional_pricing`, `estimates`, `documents`
 - **Contractors:** `contractors` (staff-managed companies; login optional; trades; `is_general_contractor`), `contractor_credentials`, `project_assignments`, `quotes`, `messages`
 - **Project financials (owner/admin only):** `project_financials` (delivery model, prime contractor, contract price, signed date; one row per project, created by trigger), `project_costs` (category, contractor or vendor, budget vs committed, status estimated → committed → invoiced → paid / void), `project_ledger` (money in from the customer, money out to contractors and vendors; scheduled / completed / cancelled), view `project_profitability` (projected cost = committed else budget; gross profit; margin; customer balance; owed to vendors)
+- **Modernization (0020):** `service_categories` (admin-editable list used by leads, projects, equipment and reports), `smartliving_packages` (website packages with illustrative ranges), `project_equipment` (installed systems: model, serial, status, installer, warranty, manual, maintenance, protocols; costs staff-only), `home_assessments` + `assessment_recommendations` (Home Intelligence Assessment with a private report token), new columns on `leads` (`inquiry`, `service_categories`, `smart_home`, `photo_paths`), `projects.service_categories`, catalog compatibility fields, `project_costs.equipment_id`
 - **Reserved for later:** `payments`, `commissions`, `subscription_plans`, `disputes`
 - **Platform:** `platform_settings` (e.g. `commission_rate`), `activity_log`
 
@@ -225,3 +226,38 @@ The customer dashboard shows a "Needs your decision" list (designs to approve, c
 ## AI project brief
 
 Staff can ask for a brief on any project (project page → "AI project brief"). The server builds a text snapshot of the project's records (status and dates, milestones, tasks, recent daily reports, change orders, invoices, punch list, warranty, calendar; financials only for the owner and admins) and Claude returns a health rating, summary, risks, recommended next steps, what isn't recorded, and a draft homeowner update (`src/lib/ai/project-brief.ts`). It is advisory: it reads, writes text, and changes nothing. The draft update is never sent; staff edit and post it themselves. Usage is logged to `ai_usage` (operation `project_brief`). Needs `ANTHROPIC_API_KEY`.
+
+
+## ModelCorp expansion: SmartLiving, equipment, assessments (0020)
+
+**Positioning.** The website leads with the tagline *Smarter Homes. Better Living. Lasting Value.* and three service lines: remodeling, ModelCorp SmartLiving (`/smartliving`) and home energy & efficiency (`/energy`), plus the Home Intelligence Assessment (`/assessment`). Brand copy lives in `src/lib/brand.ts`; it makes no claims about history, volume, savings, returns or resale value, and states that regulated work is performed by appropriately licensed professionals.
+
+**Service categories.** `service_categories` is the single list (Remodeling, Smart Home Technology, Home Security, Energy Management, Home Modernization, Electrical Upgrades, HVAC & Climate, Other), editable at `/app/settings/services`. A trigger (`categories_guard`) dedupes and rejects unknown keys on `projects` and `leads`.
+
+**SmartLiving inquiries are leads.** The public booking form and the portal's `/app/request` call `submit_lead()` with `inquiry`, `service_categories` and a whitelisted `smart_home` object (features, platform, existing devices, package, home age). Signed-in customers' leads are linked to their account; photos are accepted only from their own `project-media/inquiries/<uid>/` folder. Leads show the request type, SmartLiving details and photos (signed URLs).
+
+**Packages.** `smartliving_packages` (Essentials, Plus, Complete seeded with the owner's ranges) render on `/smartliving` with the disclaimer that ranges are illustrative and confirmed after an assessment. The page hides the packages section when none are available.
+
+**Equipment.** `/app/projects/[id]/equipment`: staff record equipment (manually or from the catalog), status planned → ordered → delivered → installed, serials, installer, warranty, manual (https only), maintenance, protocols and installation instructions. Unit and installation costs are owner/admin only and post once to `project_costs` (categories `equipment` and `subcontractor_labor`, linked by `equipment_id`), so they flow into `project_profitability` and Reports → Profit by service. Customers and contractors read equipment through `project_equipment_list()`, which never returns costs; instructions are shown to staff and the assigned contractor only. Contractors record installs with `contractor_record_install()` (no price or scope changes).
+
+**Estimating.** Proposal items gain an optional `kind` (equipment, materials, labor, installation, subcontractor, delivery, permits, fees, other), `qty` × `unit_cents` (recomputed on the server) and `optional` (shown as optional upgrades, excluded from the total). A SmartLiving package can be added as a section of lines to price. Remodeling and SmartLiving can be combined in one proposal; versioning, approval and the ledger are unchanged.
+
+**Contractor specialties.** Trades gain smart_home, low_voltage, security, solar_battery, lighting, networking. Bid invitations filter by specialty and list contractors that match the project's services first (`CATEGORY_TRADES`).
+
+**Home Intelligence Assessment.** `/app/assessments`: start from a lead or project, record findings per area (rating + notes), add recommendations (area, recommended/optional, priority, cost range, specialist, energy note; a rebate requires a source link, enforced by a check constraint). Sending generates a private link `/a/<token>`; the customer marks items interested / not now (`respond_assessment()`), staff are notified, and "Convert to proposal" creates a draft proposal (and a project from the lead if needed) priced at the top of each range for staff to refine.
+
+**Customer home record.** `/app/home` (from `customer_home_record()`) lists only real records: the customer's projects, installed equipment with warranties and manuals, and warranty requests.
+
+## Future-ready foundation (not built as working features)
+
+These are deliberately **not** presented as features. The data model leaves room for them; each needs credentials, partner agreements or hardware before it can be real.
+
+| Future capability | Foundation already in place | What it still needs |
+|---|---|---|
+| Connected home dashboard (live device status) | `project_equipment` with protocols, platform and location per device; `catalog_products.ecosystems` | A device integration per platform (e.g. a Home Assistant instance the homeowner authorizes, or vendor cloud APIs with OAuth), a token store per home, and the homeowner's consent. No device data is read today. |
+| Energy insights from smart panels | Equipment rows for panels and monitors; `energy` service category | A vendor API agreement and per-home authorization; savings would still be shown only with stated assumptions. |
+| AI home assistant | The AI project brief pattern (`src/lib/ai/project-brief.ts`): read-only snapshot → Claude → advisory text | A homeowner-facing prompt over the home record and equipment manuals, with the same rule: advisory, never acts on devices. |
+| Digital home record / maintenance reminders | `customer_home_record()`, warranty expiry dates, maintenance notes | Scheduled reminders need an email/SMS provider (Resend or similar) and the homeowner's opt-in. |
+| Rebate lookup | `rebate_note` + required `rebate_source_url` | A maintained, sourced rebate dataset; until then staff enter only verified programs. |
+
+Platform names (Apple Home, Google Home, Alexa, SmartThings, Home Assistant, Matter) are stored as compatibility facts from manufacturer specifications; the app does not connect to any of them.

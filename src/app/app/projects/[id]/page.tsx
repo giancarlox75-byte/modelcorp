@@ -51,6 +51,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { data: catRows } = staff ? await supabase.from("service_categories").select("key, label").eq("active", true).order("sort") : { data: [] };
   const { data: equipRows } = await supabase.rpc("project_equipment_list", { p_project: id });
   const equipment = (equipRows ?? []) as { status: string }[];
+  const { data: assessRows } = staff ? await supabase.from("home_assessments").select("id, status").eq("project_id", id).order("created_at", { ascending: false }).limit(1) : { data: [] };
+  const assessment = (assessRows ?? [])[0] as { id: string; status: string } | undefined;
   const team = (teamRows ?? []) as { id: string; full_name: string | null }[];
   const ms = (msRows ?? []) as { status: string }[];
   const progress = ms.length ? Math.round((ms.filter((m) => m.status === "done").length / ms.length) * 100) : null;
@@ -158,6 +160,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 {(openCOs ?? []).length > 0 && <span className="text-amber-200"> · {(openCOs ?? []).length} change order{(openCOs ?? []).length === 1 ? "" : "s"} to decide</span>}
               </p>
               <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">Open jobsite →</p>
+            </Link>
+          )}
+          {staff && (
+            <Link href={assessment ? `/app/assessments/${assessment.id}` : `/app/assessments/new?project=${project.id}`} className="group block rounded-[20px] border border-line p-6 transition-colors hover:border-white/40">
+              <p className="eyebrow">Home Intelligence Assessment</p>
+              <p className="mt-3 text-[14px] leading-relaxed text-white/55">{assessment ? `Assessment: ${assessment.status}.` : "Review the whole home and send prioritized recommendations with cost ranges."}</p>
+              <p className="mt-4 text-[13px] text-white/60 group-hover:text-white">{assessment ? "Open →" : "Start an assessment →"}</p>
             </Link>
           )}
           {(staff || equipment.length > 0) && (

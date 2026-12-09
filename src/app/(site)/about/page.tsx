@@ -33,13 +33,13 @@ export default function AboutPage() {
     <>
       <PageIntro
         eyebrow="About ModelCorp"
-        title={["Smarter Homes. Better Living.", "Lasting Value."]}
+        title={["We help homeowners get", "more out of their homes."]}
         sub="ModelCorp is a modern home improvement and modernization company. We help homeowners transform, improve and modernize their homes through renovation, intelligent technology and professionally coordinated home solutions."
       />
 
       {/* Why we exist */}
       <section className="mx-auto max-w-[1320px] px-6 pt-24 md:px-10 md:pt-32">
-        <SectionHead label="Why ModelCorp exists" title="To help homeowners get more out of their homes." />
+        <SectionHead label="Why ModelCorp exists" title="Improving a home shouldn't be this hard." />
         <div className="grid gap-12 md:grid-cols-12">
           <div className="space-y-6 text-[17px] leading-relaxed text-white/80 md:col-span-6 md:col-start-4">
             <Reveal as="p">
