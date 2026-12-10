@@ -344,11 +344,24 @@ export function StudioDemo() {
   const canRotate = sel && MOVE_AXIS[sel.id] === "xz" && sel.id !== "pendant";
   const axis = sel ? MOVE_AXIS[sel.id] : undefined;
 
+  // Load the 3D scene only as the demo approaches, so the first screen and
+  // the early scroll stay light.
+  const viewport = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || near) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "900px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+
   return (
     <div className="grid grid-cols-12 gap-3 md:gap-4">
       {/* ── viewport ── */}
-      <div className="relative col-span-12 aspect-[4/5] overflow-hidden rounded-[24px] bg-ink-3 sm:aspect-[4/3] lg:col-span-8 lg:aspect-auto lg:h-[560px]">
-        <RoomCanvas
+      <div ref={viewport} className="relative col-span-12 aspect-[4/5] overflow-hidden rounded-[24px] bg-ink-3 sm:aspect-[4/3] lg:col-span-8 lg:aspect-auto lg:h-[560px]">
+        {near && <RoomCanvas
+          dpr={[1, 1.5]}
           scene={scene}
           clay={clay}
           selectedId={selected}
@@ -360,7 +373,7 @@ export function StudioDemo() {
           allowZoom={false}
           className="absolute inset-0"
           camera={[-4.1, 3.0, 4.9]}
-        />
+        />}
 
         {/* top bar */}
         <div className="absolute inset-x-4 top-4 flex items-start justify-between gap-3 md:inset-x-6 md:top-6">

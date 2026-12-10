@@ -46,6 +46,8 @@ export interface RoomCanvasProps {
   fov?: number;
   /** Orbit target / look-at point. */
   target?: [number, number, number];
+  /** Device-pixel-ratio range. Lower the top end on busy pages. */
+  dpr?: [number, number];
 }
 
 function Effects({ quality, clay }: { quality: "standard" | "photo"; clay: boolean }) {
@@ -62,11 +64,14 @@ function Effects({ quality, clay }: { quality: "standard" | "photo"; clay: boole
 
 /** Eases the camera and orbit target to a requested preset. */
 function CameraRig({ view }: { view?: RoomCanvasProps["view"] }) {
-  const { camera, controls } = useThree();
+  const { camera, controls, invalidate } = useThree();
   const goal = useRef<{ p: THREE.Vector3; t: THREE.Vector3 } | null>(null);
   useEffect(() => {
-    if (view) goal.current = { p: new THREE.Vector3(...view.position), t: new THREE.Vector3(...view.target) };
-  }, [view]);
+    if (view) {
+      goal.current = { p: new THREE.Vector3(...view.position), t: new THREE.Vector3(...view.target) };
+      invalidate();
+    }
+  }, [view, invalidate]);
   useFrame((_, dt) => {
     const g = goal.current;
     const ctl = controls as unknown as { target: THREE.Vector3; update: () => void } | null;
@@ -76,6 +81,7 @@ function CameraRig({ view }: { view?: RoomCanvasProps["view"] }) {
     ctl.target.lerp(g.t, k);
     ctl.update();
     if (camera.position.distanceTo(g.p) < 0.01 && ctl.target.distanceTo(g.t) < 0.01) goal.current = null;
+    else invalidate();
   });
   return null;
 }
@@ -83,14 +89,8 @@ function CameraRig({ view }: { view?: RoomCanvasProps["view"] }) {
 function SelectionBox({ obj, color = "#ffffff", dashed = false }: { obj: SceneObject; color?: string; dashed?: boolean }) {
   const [w, h, d] = obj.size;
   const pad = 0.04;
-  const ref = useRef<THREE.LineSegments>(null);
-  useFrame(({ clock }) => {
-    if (ref.current && !dashed) {
-      (ref.current.material as THREE.LineBasicMaterial).opacity = 0.65 + Math.sin(clock.elapsedTime * 4) * 0.3;
-    }
-  });
   return (
-    <lineSegments ref={ref} position={[0, h / 2, 0]}>
+    <lineSegments position={[0, h / 2, 0]}>
       <edgesGeometry args={[new THREE.BoxGeometry(w + pad, h + pad, d + pad)]} />
       <lineBasicMaterial color={color} transparent opacity={dashed ? 0.35 : 0.9} depthTest={false} />
     </lineSegments>
@@ -118,6 +118,32 @@ function AdaptiveFov({ base = 36 }: { base?: number }) {
     cam.updateProjectionMatrix();
   }
   return null;
+}
+
+/**
+ * Whether the element is on screen and the tab is visible. The canvas stops
+ * rendering entirely otherwise, so scrolling past it costs nothing.
+ */
+function useOnScreen<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let inView = true;
+    const update = () => setOnScreen(inView && document.visibilityState === "visible");
+    const io = new IntersectionObserver(([e]) => {
+      inView = e.isIntersecting;
+      update();
+    }, { rootMargin: "100px" });
+    io.observe(el);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  return [ref, onScreen] as const;
 }
 
 interface DragState {
@@ -231,11 +257,16 @@ function SceneContents({ scene, clay, selectedId, hoveredId, onSelect, onHover, 
 export function RoomCanvas(props: RoomCanvasProps) {
   const { clay = false, autoRotate = false, interactive = true, allowZoom = true, className, camera = [-3.6, 3.1, 4.4], onSelect, quality = "standard", enclosed = false, fov = 36, target = [0, 0.9, 0] } = props;
   const { width, depth } = props.scene.room;
+  const [box, onScreen] = useOnScreen<HTMLDivElement>();
+  // Render on demand: a frame only when something changes (camera, scene,
+  // pointer). Auto-rotate needs a continuous loop. Off screen: nothing.
+  const frameloop = !onScreen ? "never" : autoRotate ? "always" : "demand";
   return (
-    <div className={className}>
+    <div ref={box} className={className}>
       <Canvas
         shadows
-        dpr={[1, 2]}
+        frameloop={frameloop}
+        dpr={props.dpr ?? [1, 2]}
         camera={{ position: camera, fov, near: 0.05, far: 60 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: clay ? 1.05 : 0.95 }}
         onPointerMissed={() => onSelect?.(null)}
