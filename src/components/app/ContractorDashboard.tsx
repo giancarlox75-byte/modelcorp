@@ -4,6 +4,9 @@ import { ROOM_LABEL } from "@/lib/projects/types";
 import { usd } from "@/lib/estimate/model";
 import { Card, CardHeader, Empty, PageHeader, Pill, Stat, StatGrid, relTime } from "./ui";
 
+const CRED_LABEL: Record<string, string> = { license: "License", insurance: "Insurance certificate", bond: "Bond", workers_comp: "Workers' comp", w9: "W-9", other: "Other document" };
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
 const STATUS_COPY: Record<string, { t: string; d: string; tone: "default" | "ok" | "warn" }> = {
   pending: { t: "Verification in review", d: "Our team reviews your license and insurance before you can receive project invitations.", tone: "default" },
   verified: { t: "Verified", d: "You're eligible for bid requests from the Model Corp. team.", tone: "ok" },
@@ -58,7 +61,7 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
             <StatGrid>
               <Stat label="Active jobs" value={activeJobs.length} note={`${data.jobs.length - activeJobs.length} completed`} href="/app/jobs" />
               <Stat label="Open tasks" value={data.tasks.filter((t) => t.status !== "completed").length} note={overdue.length ? `${overdue.length} overdue` : "none overdue"} />
-              <Stat label="Pending approvals" value={pendingCO.length + pendingInv.length} note={`${pendingCO.length} change orders · ${pendingInv.length} invoices`} />
+              <Stat label="Pending approvals" value={pendingCO.length + pendingInv.length} note={`${plural(pendingCO.length, "change order")} · ${plural(pendingInv.length, "invoice")}`} />
               <Stat label="Invoices" value={usd(data.invoices.filter((i) => i.status === "paid").reduce((a, i) => a + i.amount_cents, 0) / 100)} note={`paid · ${usd(data.invoices.filter((i) => i.status === "approved").reduce((a, i) => a + i.amount_cents, 0) / 100)} approved, unpaid`} />
             </StatGrid>
           </div>
@@ -136,7 +139,7 @@ export function ContractorDashboard({ data, now }: { data: ContractorDashboardDa
                   {data.credentials.map((c) => (
                     <li key={c.id} className="flex items-center justify-between gap-4 py-3 first:pt-0">
                       <div>
-                        <p className="text-[14px] capitalize">{c.kind}</p>
+                        <p className="text-[14px]">{CRED_LABEL[c.kind] ?? c.kind}</p>
                         <p className="font-mono text-[11px] text-white/40">{c.expires_on ? `expires ${new Date(c.expires_on).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}` : "no expiry recorded"}</p>
                       </div>
                       <Pill tone={c.reviewed ? "ok" : "default"}>{c.reviewed ? "reviewed" : "in review"}</Pill>

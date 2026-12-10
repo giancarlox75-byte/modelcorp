@@ -42,7 +42,7 @@ export function ContractorsView({ rows, projectCount, canEdit, save }: { rows: C
       }),
     [rows, trade, q],
   );
-  const usedTrades = TRADES.filter((t) => rows.some((r) => r.trades.includes(t)));
+  const usedTrades = TRADES.filter((t) => t !== "general" && rows.some((r) => r.trades.includes(t)));
 
   return (
     <div className="space-y-4">
