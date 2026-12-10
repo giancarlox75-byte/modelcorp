@@ -49,7 +49,7 @@ export function SiteFooter() {
             </div>
           ))}
         </div>
-        <Wordmark className="mt-28 block select-none text-[clamp(3.5rem,16vw,16rem)] tracking-[-0.07em] text-white" />
+        <Wordmark tagline className="mt-28 block w-full max-w-[1180px] select-none text-white" svgClassName="h-auto w-full" />
         <div className="mt-8 space-y-3 border-t border-line pt-8 text-[12px] leading-relaxed text-white/60">
           {site.licenseLine && <p>{site.licenseLine}</p>}
           <p>Electrical, plumbing, HVAC, solar, battery and other regulated work is performed by appropriately licensed and insured professionals.</p>

@@ -60,7 +60,7 @@ export function SiteHeader() {
   return (
     <header className={`fixed inset-x-0 top-0 z-50 transition-colors duration-300 ${scrolled || open || menu ? "border-b border-line bg-ink/[0.97]" : "border-b border-line bg-ink"}`}>
       <div className="mx-auto flex h-[72px] max-w-[1320px] items-center justify-between gap-6 px-6 md:px-10">
-        <Wordmark className="text-[24px]" />
+        <Wordmark className="text-[29px]" />
 
         <nav className="hidden items-center gap-1 text-[14px] lg:flex" aria-label="Main">
           <div className="relative" onMouseEnter={enter} onMouseLeave={leave}>

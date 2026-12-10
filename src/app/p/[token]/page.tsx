@@ -1,6 +1,6 @@
+import { Wordmark } from "@/components/ui/Wordmark";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { site, telHref } from "@/lib/site";
@@ -52,9 +52,7 @@ export default async function PublicProposalPage({ params }: { params: Promise<{
   return (
     <main className="min-h-screen bg-ink px-4 py-8 sm:py-12 print:bg-white print:p-0">
       <div className="mx-auto mb-6 flex max-w-[860px] flex-wrap items-center justify-between gap-4 print:hidden">
-        <Link href="/" className="text-[18px] font-semibold tracking-[-0.03em] text-white">
-          {site.name}
-        </Link>
+        <Wordmark className="text-[20px] text-white" />
         <PrintButton />
       </div>
       {banner && <p className="mx-auto mb-6 max-w-[860px] rounded-xl border border-white/20 px-5 py-4 text-[14px] text-white/85 print:hidden">{banner}</p>}

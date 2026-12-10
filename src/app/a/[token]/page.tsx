@@ -1,5 +1,5 @@
+import { Logo, Wordmark } from "@/components/ui/Wordmark";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { site, telHref } from "@/lib/site";
@@ -86,16 +86,14 @@ export default async function AssessmentReportPage({ params }: { params: Promise
   return (
     <main className="min-h-screen bg-ink px-4 py-8 sm:py-12 print:bg-white print:p-0">
       <div className="mx-auto mb-6 flex max-w-[860px] flex-wrap items-center justify-between gap-4 print:hidden">
-        <Link href="/" className="text-[18px] font-semibold tracking-[-0.03em] text-white">
-          {site.name}
-        </Link>
+        <Wordmark className="text-[20px] text-white" />
         <PrintButton />
       </div>
       {r.status === "converted" && <p className="mx-auto mb-6 max-w-[860px] rounded-xl border border-white/20 px-5 py-4 text-[14px] text-white/85 print:hidden">Thank you. We&apos;ve prepared a proposal from the items you chose; we&apos;ll send it to you separately.</p>}
       <article className="mx-auto max-w-[860px] rounded-[18px] bg-white px-6 py-10 text-black shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] sm:px-12 sm:py-14 print:max-w-none print:rounded-none print:px-0 print:py-0 print:shadow-none">
         <header className="flex flex-wrap items-start justify-between gap-6 border-b border-black/10 pb-8">
           <div>
-            <p className="text-[22px] font-semibold tracking-[-0.03em]">{site.name}</p>
+            <Logo className="h-[46px] w-auto text-black" title={site.name} />
             <p className="mt-1 text-[12.5px] text-black/50">{site.tagline}</p>
           </div>
           <div className="text-right text-[12.5px] leading-relaxed text-black/60">
