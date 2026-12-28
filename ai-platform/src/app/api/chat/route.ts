@@ -1,7 +1,7 @@
 import { createUIMessageStreamResponse } from "ai";
 import { after } from "next/server";
 import { z } from "zod";
-import { getSession, lockedOut, logError } from "@/lib/platform/db";
+import { db, getSession, lockedOut, logError } from "@/lib/platform/db";
 import { Problem, startRun } from "@/lib/platform/run";
 
 export const maxDuration = 800;
@@ -9,8 +9,9 @@ export const maxDuration = 800;
 const body = z.object({
   chatId: z.uuid(),
   model: z.string().max(100).optional(),
+  timezone: z.string().max(60).refine((t) => Intl.DateTimeFormat("en", { timeZone: t })).optional().catch(undefined),
   ask: z.union([
-    z.strictObject({ text: z.string().trim().min(1).max(30_000) }),
+    z.strictObject({ text: z.string().trim().max(30_000), files: z.array(z.uuid()).max(5).optional() }).refine((a) => a.text || a.files?.length),
     z.strictObject({ approvals: z.array(z.object({ id: z.string().max(200), approved: z.boolean() })).min(1).max(50) }),
   ]),
 });
@@ -21,6 +22,12 @@ export async function POST(req: Request) {
   if (lockedOut(session)) return Response.json({ error: "This workspace's plan no longer includes teammates. Ask its owner." }, { status: 403 });
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "That message couldn't be read. It may be too long." }, { status: 400 });
+  const { timezone } = parsed.data;
+  if (timezone && timezone !== session.account.timezone) {
+    // So that "tomorrow" and due dates mean what the customer means.
+    await db().from("accounts").update({ timezone }).eq("id", session.account.id);
+    session.account.timezone = timezone;
+  }
   try {
     const { stream, done } = await startRun(session.account, parsed.data.chatId, parsed.data.ask, { pick: parsed.data.model });
     after(done);

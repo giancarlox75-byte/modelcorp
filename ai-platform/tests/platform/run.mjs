@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
 import { createHmac } from "node:crypto";
-import { ai, jwt, log, PORT, server, sql, stripeState } from "./services.mjs";
+import { strToU8, zipSync } from "fflate";
+import { calculate } from "../../src/lib/platform/calc.ts";
+import { ai, jwt, log, PNG, PORT, server, sql, stored, stripeState } from "./services.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const BASE = "http://localhost:3101";
@@ -20,7 +22,7 @@ await until(() => fetch(BASE + "/login").then((r) => r.ok, () => false), 30000);
 const browser = await chromium.launch();
 const problems = [];
 async function person(email, plan = "", ask = "") {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, timezoneId: "America/New_York" });
   const p = await ctx.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => problems.push(`${email} ${p.url()}: ${e.message}`));
@@ -363,23 +365,220 @@ try {
   const dump = await p.evaluate(async () => (await fetch("/api/export")).json());
   ok("export has the data and no secrets", dump.messages.length > 5 && !JSON.stringify(dump).includes("v1."));
 
+  console.log("Files");
+  const tools = (...t) => (b) => (JSON.stringify(b.messages.at(-1)).includes("tool_result") ? { text: `All set ${log.ai.length}.` } : { tools: t });
+  const turn = async (text, reply, approve) => {
+    ai.reply = reply;
+    const n = await p.locator(".turn-assistant").count();
+    await say(p, text);
+    if (approve !== undefined) {
+      await p.waitForSelector(".approve");
+      await settled(p);
+      const card = await p.innerText(".approve");
+      await p.click(`.approve >> text=${approve ? "Approve" : "Decline"}`);
+      await until(async () => (await p.locator(".approve").count()) === 0);
+      await p.waitForSelector(".composer >> text=Send");
+      await settled(p);
+      return card;
+    }
+    await until(async () => (await p.locator(".turn-assistant").count()) > n);
+    await p.waitForSelector(".composer >> text=Send");
+    await settled(p);
+  };
+  const result = () => JSON.stringify(last().messages.at(-1));
+  await p.goto(`${BASE}/app`);
+  const sheet = Buffer.from(zipSync({
+    "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="People &amp; prices" sheetId="1"/></sheets></workbook>'),
+    "xl/sharedStrings.xml": strToU8("<sst><si><t>Name</t></si><si><r><t>Bo </t></r><r><t>Bell</t></r></si></sst>"),
+    "xl/styles.xml": strToU8('<styleSheet><cellXfs count="2"><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>'),
+    "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="inlineStr"><is><t>Since, roughly</t></is></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2"><v>12.5</v></c><c r="C2" s="1"><v>46000</v></c></row></sheetData></worksheet>'),
+  }));
+  const word = Buffer.from(zipSync({ "word/document.xml": strToU8("<w:document><w:p><w:r><w:t>Terms &amp; notes</w:t></w:r></w:p><w:p><w:t>Second line</w:t></w:p></w:document>") }));
+  await p.setInputFiles(".composer input[type=file]", [
+    { name: "shop.png", mimeType: "image/png", buffer: PNG },
+    { name: "people.xlsx", mimeType: "", buffer: sheet },
+    { name: "terms.docx", mimeType: "", buffer: word },
+    { name: "plan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") },
+  ]);
+  await until(async () => (await p.locator(".attached li").count()) === 4);
+  await p.setInputFiles(".composer input[type=file]", [{ name: "bad.exe", mimeType: "", buffer: Buffer.from([77, 90, 0, 0, 1]) }]);
+  await p.waitForSelector(".composer-note");
+  ok("a file it can't read is refused, in words", (await p.innerText(".composer-note")).includes("ModelCorp reads PDFs"));
+  await shot(p, "attached");
+  ai.reply = () => ({ text: "Files read." });
+  await p.click(".composer button[type=submit]");
+  await p.waitForSelector("text=Files read.");
+  await settled(p);
+  const sent = JSON.stringify(last().messages.at(-1).content.map((c) => [c.type, c.source?.media_type, c.text]));
+  ok("pictures and PDFs reach the AI as they are", sent.includes('"image","image/png"') && sent.includes('"document","application/pdf"'), sent);
+  ok("Excel is read with its gaps, numbers and dates", sent.includes("Sheet: People & prices") && sent.includes('Name,,\\"Since, roughly\\"') && sent.includes("Bo Bell,12.5,2025-12-09"), sent);
+  ok("Word is read", sent.includes("Terms & notes\\nSecond line"), sent);
+  ok("the picture shows in the chat", await until(() => p.evaluate(() => document.querySelector(".sent-files img")?.naturalWidth === 1)));
+  const work = p.url();
+  const png = sql("select id from files where name='shop.png'");
+  ok("files are kept apart in storage", [...stored.keys()].every((k) => k.startsWith(acct)) && stored.size === 4);
+  const peek = await x.evaluate(async (id) => (await fetch(`/api/files/${id}`)).status, png);
+  ok("a stranger can't open a file", peek === 404, String(peek));
+  const theirChat = sql(`insert into chats (account_id) select account_id from members where email='stranger@example.com' returning id`);
+  const stolen = await x.evaluate(async ([chatId, id]) => { const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId, ask: { text: "hi", files: [id] } }) }); return [r.status, (await r.json()).error]; }, [theirChat, png]);
+  ok("a stranger can't attach someone else's file", stolen[0] === 400 && stolen[1].includes("no longer there"), JSON.stringify(stolen));
+  ok("due dates follow the customer's own clock", sql(`select timezone from accounts where id='${acct}'`) === "America/New_York");
+
+  console.log("Running a business");
+  await p.goto(`${BASE}/app/settings`);
+  await p.fill("#business_details", "1 Mill Lane");
+  await p.fill("#pay_details", "Pay at https://pay.example/acme");
+  await p.click("#business button[type=submit]");
+  await until(() => sql(`select pay_details from accounts where id='${acct}'`) !== "");
+  await p.goto(work);
+  await turn("Add these people", tools({ name: "save_customers", input: { customers: [{ name: "Bo Bell", email: "Bo@Example.com", stage: "lead" }, { name: "Cy Diaz", phone: "555-0101", notes: "Wants shelves" }] } }, { name: "save_tasks", input: { tasks: [{ title: "Call Cy", due_on: "2020-01-02" }] } }));
+  const bo = sql("select id from contacts where name='Bo Bell'");
+  await turn("And again", tools({ name: "save_customers", input: { customers: [{ name: "Bo Bell", email: "bo@example.com", company: "Bell Ltd" }] } }));
+  ok("the AI adds customers, and the same email twice is one person", sql("select count(*) from contacts") === "2" && sql("select company||stage from contacts where name='Bo Bell'") === "Bell Ltdlead", sql("select json_agg(c) from contacts c"));
+  await turn("Overview", tools({ name: "business_overview", input: {} }, { name: "calculate", input: { sums: ["2 * 240 * (1 + 8.25%)", "1/0"] } }, { name: "find_customers", input: { search: "shelves" } }));
+  ok("it sees what needs attention, and sums are exact", ["Call Cy", "519.6", "dividing by zero", "Cy Diaz"].every((t) => result().includes(t)), result());
+
+  await turn("Quote Bo", tools({ name: "save_invoice", input: { kind: "quote", customer_id: bo, items: [{ description: "Oak shelf", quantity: 2, unit_price: 240 }, { description: "Fitting", quantity: 1.5, unit_price: 33.33 }], tax_percent: 8.25 } }));
+  const q = sql("select id from invoices");
+  // 480.00 + 50.00 (1.5 x 33.33 = 49.995) = 530.00, plus 8.25% (43.725) = 573.73
+  ok("a quote is added up to the cent", sql("select total_cents||status||customer_name from invoices") === "57373draftBell Ltd", sql("select total_cents||status||customer_name from invoices"));
+  const token = sql("select token from invoices");
+  const anon = await (await browser.newContext()).newPage();
+  ok("a draft can't be opened from outside", (await anon.goto(`${BASE}/i/${token}`)).status() === 404);
+  await turn("Finish it", tools({ name: "issue_invoice", input: { id: q, title: "Quote 0001", customer: "Bell Ltd", total: "$9.00" } }), true);
+  ok("an approval card that doesn't match the quote does nothing", sql("select status from invoices") === "draft" && result().includes("don't match"), result());
+  const card = await turn("Finish it properly", tools({ name: "issue_invoice", input: { id: q, title: "Quote 0001", customer: "Bell Ltd", total: "$573.73" } }), true);
+  ok("finishing a quote needs approval, then opens its link", card.includes("$573.73") && sql("select status from invoices") === "sent" && result().includes(`/i/${token}`), card + result());
+  await turn("Change it", tools({ name: "save_invoice", input: { id: q, note: "sneaky" } }));
+  ok("a finished quote can't be changed", sql("select note from invoices") === "" && result().includes("already sent"), result());
+  await anon.goto(`${BASE}/i/${token}`);
+  await shot(anon, "public-quote");
+  ok("the customer sees the quote", ((b) => ["Quote 0001", "Oak shelf", "$573.73", "1 Mill Lane"].every((t) => b.includes(t)))(await anon.innerText("body")));
+  await anon.click("text=Accept this quote");
+  await anon.waitForSelector(".paper-state");
+  ok("and can accept it, which tells the owner", sql("select status from invoices") === "accepted" && sql("select count(*) from tasks where source='quote'") === "1" && (await until(() => log.mail.some((m) => m.to[0] === "owner@example.com" && m.subject.includes("accepted")))));
+
+  await p.goto(`${BASE}/app/money/${q}`);
+  await p.click("text=Make the invoice");
+  await p.waitForURL((u) => /money\//.test(u) && !u.href.includes(q));
+  ok("the invoice has the quote's lines and its own number", sql("select number||kind||total_cents from invoices where kind='invoice'") === "1invoice57373");
+  await p.fill("#p1", "40");
+  await p.click("text=Save draft");
+  await until(() => sql("select total_cents from invoices where kind='invoice'") === "58455");
+  ok("a draft can be edited by hand", sql("select total_cents from invoices where kind='invoice'") === "58455", sql("select total_cents from invoices where kind='invoice'"));
+  await p.reload();
+  await p.click("text=Finish this invoice");
+  await p.waitForSelector("text=Mark paid");
+  await shot(p, "invoice");
+  const inv = sql("select token from invoices where kind='invoice'");
+  await anon.goto(`${BASE}/i/${inv}`);
+  ok("the invoice says how to pay", (await anon.innerText("body")).includes("pay.example/acme"));
+  ok("the lead became a customer", sql("select stage from contacts where name='Bo Bell'") === "customer");
+  await p.click("text=Mark paid");
+  await p.waitForSelector(".paper-state");
+  ok("paid: the money is recorded once", sql("select concat(count(*), ' ', sum(amount_cents)) from entries") === "1 58455");
+  await p.click("text=paid after all");
+  await p.waitForSelector("text=Mark paid");
+  ok("and taken back with it", sql("select count(*) from entries") === "0" && sql("select status from invoices where kind='invoice'") === "sent");
+  await p.click("text=Mark paid");
+  await p.waitForSelector(".paper-state");
+  await p.goto(`${BASE}/app/money`);
+  await p.fill("#amount", "1,120.40");
+  await p.fill("#category", "Materials");
+  await p.click(".entry-form button");
+  await p.waitForSelector("text=Recorded.");
+  await p.goto(work);
+  await turn("Receipts", tools({ name: "save_money", input: { entries: [{ kind: "out", day: new Date().toISOString().slice(0, 10), amount: 30, category: "Travel" }] } }));
+  await turn("Report", tools({ name: "money_report", input: { from: `${new Date().getUTCFullYear()}-01-01`, to: `${new Date().getUTCFullYear()}-12-31` } }));
+  ok("money adds up in the report", result().includes('in_cents\\":58455') && result().includes('out_cents\\":115040'), result().slice(0, 600));
+  await p.goto(`${BASE}/app/money`);
+  await shot(p, "money");
+  ok("and on the page", (await p.innerText(".stats")).includes("$1,150.40"), await p.innerText(".stats"));
+  await p.goto(`${BASE}/app/today`);
+  await shot(p, "today");
+  ok("Today shows what's late", (await p.innerText(".tasks")).includes("Late"));
+  await p.locator(".tasks li", { hasText: "Call Cy" }).locator("button").click();
+  await until(() => sql("select done from tasks where title='Call Cy'") === "t");
+  ok("a task is finished in one click", sql("select done from tasks where title='Call Cy'") === "t");
+
+  console.log("Websites");
+  await p.goto(work);
+  await turn("Draw my shop", tools({ name: "create_picture", input: { title: "Shop front", description: "A small kitchen shop at dawn", shape: "wide" } }));
+  const pic = sql("select id from files where made");
+  ok("it makes a picture, shows it and charges for it", (await p.locator(".made-picture img").count()) === 1 && sql("select cost_micros from usage where purpose='picture'") === "50000");
+  await turn("Make a site", tools({ name: "create_document", input: { title: "Acme site", kind: "website", content: `<!DOCTYPE html><html><body><h1>Acme Kitchens</h1><script>document.title="hacked"</script><img src="mcfile:${pic}" alt="Shop"><form method="post" action="mcform"><input name="name"><input name="email"><textarea name="message"></textarea><input name="room"><button>Send</button></form></body></html>` } }));
+  const site = sql("select id from documents where title='Acme site'");
+  await turn("Tweak it", tools({ name: "update_document", input: { id: site, edits: [{ find: "<h1>Acme Kitchens</h1>", replace: "<h1>Acme Kitchens $& Co</h1>" }] } }));
+  ok("small changes don't need a rewrite, and the old version is kept", sql(`select version from documents where id='${site}'`) === "2" && sql(`select content from documents where id='${site}'`).includes("Kitchens $& Co</h1>") && sql(`select count(*) from document_versions where document_id='${site}'`) === "1");
+  await turn("Publish", tools({ name: "publish_website", input: { document_id: site, title: "Acme site", address: "Acme Kitchens!" } }), false);
+  ok("declining keeps it offline", sql("select count(*) from sites") === "0");
+  await turn("Publish now", tools({ name: "publish_website", input: { document_id: site, title: "Acme site", address: "Acme Kitchens!" } }), true);
+  const live = await anon.goto(`${BASE}/s/acme-kitchens`);
+  await sleep(300);
+  await shot(anon, "live-site");
+  ok("approving puts it online, without its scripts", live.status() === 200 && (await anon.innerText("h1")) === "Acme Kitchens $& Co" && (await anon.title()) !== "hacked" && live.headers()["content-security-policy"].includes("sandbox"));
+  ok("its picture is public, and no other file is", (await anon.evaluate(() => document.querySelector("img").naturalWidth)) === 1 && (await fetch(`${BASE}/s/acme-kitchens/${pic}`)).status === 200 && (await fetch(`${BASE}/s/acme-kitchens/${png}`)).status === 404);
+  await anon.fill("[name=name]", "Dee <b>Fox</b>");
+  await anon.fill("[name=email]", "dee@example.com");
+  await anon.fill("[name=message]", "Do you do pantries?");
+  await anon.fill("[name=room]", "Kitchen");
+  await anon.click("button");
+  await anon.waitForSelector("text=Your message was sent.");
+  ok("its contact form makes a lead, a task and an email", sql("select stage||source from contacts where email='dee@example.com'") === "leadwebsite" && sql("select notes from tasks where source='website'").includes("room: Kitchen") && (await until(() => log.mail.some((m) => m.subject.includes("Dee") && m.text.includes("pantries")))));
+  await fetch(`${BASE}/s/acme-kitchens/lead`, { method: "POST", body: new URLSearchParams({ name: "Not Bo", email: "bo@example.com", message: "x" }) });
+  ok("a stranger's form can't change someone on the list", sql("select name from contacts where email='bo@example.com'") === "Bo Bell" && sql("select count(*) from tasks where source='website'") === "2");
+  await Promise.all(Array.from({ length: 62 }, () => fetch(`${BASE}/s/acme-kitchens/lead`, { method: "POST", body: new URLSearchParams({ email: "spam@example.com" }) })));
+  ok("a flood of messages is cut off", Number(sql("select count(*) from tasks where source='website'")) < 80 && (await fetch(`${BASE}/s/acme-kitchens/lead`, { method: "POST", body: new URLSearchParams({ email: "spam@example.com" }) })).status === 429, sql("select count(*) from tasks where source='website'"));
+  sql("delete from tasks where title='Reply to spam@example.com'");
+  await p.goto(`${BASE}/app/documents/${site}`);
+  await shot(p, "website");
+  await p.fill("#address", "acme");
+  await p.click("button:has-text('Update')");
+  await p.waitForSelector("text=Your website is online.");
+  ok("the address can change", (await fetch(`${BASE}/s/acme`)).status === 200 && (await fetch(`${BASE}/s/acme-kitchens`)).status === 404);
+  await p.click("text=Edit it yourself");
+  await p.fill("#content", "<h1>By hand</h1>");
+  await p.click("details button:has-text('Save')");
+  await until(() => sql(`select version from documents where id='${site}'`) === "3");
+  ok("editing doesn't change the live site until it's updated", !(await (await fetch(`${BASE}/s/acme`)).text()).includes("By hand"));
+  await p.reload();
+  await p.click("text=Earlier versions");
+  await p.locator("li", { hasText: "Version 2" }).locator("button").click();
+  await p.locator(".confirm button[type=submit]").click();
+  await until(() => sql(`select version from documents where id='${site}'`) === "4");
+  ok("an earlier version can be brought back", sql(`select content from documents where id='${site}'`).includes("$& Co"));
+  await p.goto(`${BASE}/app/admin`);
+  await p.fill("#slug", `${BASE}/s/acme`);
+  await p.click("button:has-text('Apply')");
+  await p.waitForSelector("text=acme is offline.");
+  ok("the founder can take a bad site down", (await fetch(`${BASE}/s/acme`)).status === 404);
+  await p.goto(`${BASE}/app/documents/${site}`);
+  ok("and the customer can't put it back", (await p.innerText(".app-page")).includes("taken down") && (await p.locator("#address").count()) === 0);
+  sql("update sites set blocked=false");
+  ok("the new records are private in the database too", (await Promise.all(["contacts", "tasks", "invoices", "entries", "sites", "document_versions"].map(async (t) => (await (await direct(theirs, `/${t}`)).json()).length === 0 && (await direct(mine, `/${t}`)).status === 200))).every(Boolean));
+  for (const path of [`/app/customers/${bo}`, `/app/money/${q}`]) ok(`a stranger can't open ${path.split("/")[2]}`, (await x.goto(BASE + path)).status() === 404);
+
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/app", `/app/c/${chat}`, "/app/projects", "/app/documents", "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
-    for (const w of [1440, 390, 320]) {
-      await p.setViewportSize({ width: w, height: 844 });
-      for (const path of pages) {
-        await p.goto(BASE + path);
-        const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        ok(`${path.slice(0, 16)} fits ${w}px`, over <= 0, `${over}px too wide`);
-        if (w === 320) continue;
-        await p.addScriptTag({ path: process.env.AXE });
-        const v = await p.evaluate(async () => (await window.axe.run()).violations.map((x) => `${x.id}: ${x.nodes[0].target}`));
-        ok(`${path.slice(0, 16)} passes axe at ${w}px`, !v.length, v.join(" | "));
-        if (w === 390) await shot(p, `m-${path.split("/")[2] ?? "new"}`);
-      }
-    }
-    await p.setViewportSize({ width: 1440, height: 900 });
+    const pages = ["/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
+    await Promise.all(
+      [1440, 390, 320].map(async (w) => {
+        const v = await p.context().newPage();
+        await v.setViewportSize({ width: w, height: 844 });
+        for (const path of pages) {
+          const name = path.replace(/[0-9a-f-]{36}/, "one");
+          await v.goto(BASE + path);
+          const over = await v.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          ok(`${name} fits ${w}px`, over <= 0, `${over}px too wide`);
+          if (w === 320) continue;
+          await v.addScriptTag({ path: process.env.AXE });
+          const bad = await v.evaluate(async () => (await window.axe.run()).violations.map((x) => `${x.id}: ${x.nodes[0].target}`));
+          ok(`${name} passes axe at ${w}px`, !bad.length, bad.join(" | "));
+          if (w === 390) await shot(v, `m${name.replace(/\W+/g, "-")}`);
+        }
+        await v.close();
+      }),
+    );
   }
 
   console.log("Leaving");
@@ -394,7 +593,7 @@ try {
   await p.fill("#confirm", "delete");
   await p.click("text=Delete for good");
   await p.waitForURL(/deleted=1/);
-  ok("deleting cancels billing and removes everything", stripeState.subs[0].status === "canceled" && sql(`select count(*) from accounts where id='${acct}'`) === "0" && sql(`select count(*) from messages where account_id='${acct}'`) === "0" && sql("select count(*) from auth.users where email='owner@example.com'") === "0");
+  ok("deleting cancels billing and removes everything", stripeState.subs[0].status === "canceled" && ![...stored.keys()].some((k) => k.startsWith(acct)) && sql(`select count(*) from accounts where id='${acct}'`) === "0" && sql(`select count(*) from messages where account_id='${acct}'`) === "0" && sql("select count(*) from auth.users where email='owner@example.com'") === "0");
   ok("a teammate keeps their own sign-in and workspace", sql("select role from members where email='mate@example.com'") === "owner");
   ok("no browser errors", problems.length === 0, problems.join("\n"));
 } catch (e) {

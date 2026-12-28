@@ -10,20 +10,22 @@ import { ModelPicker, type ModelOption } from "../ModelPicker";
 import { newChat } from "@/lib/platform/actions";
 import type { ChatMessage } from "@/lib/platform/run";
 import { Md } from "./Md";
+import { PickFiles, upload, type Attached } from "./Upload";
 
 const starters: Record<string, string[]> = {
   individual: ["Help me plan my week around what matters most.", "Research this for me and tell me what you'd do: ", "Turn my rough notes into something I can send: "],
   entrepreneur: ["Is this business worth starting? Research it and give me a straight answer: ", "Find my biggest competitors and what they get wrong.", "Build me a one-page website for my business."],
-  business: ["Look at my business and find what I'm missing.", "Find three ways to earn more from the customers I already have.", "Create a marketing plan for the next 90 days."],
+  business: ["Look at my business and find what I'm missing.", "Build me a website that brings in inquiries.", "Write a quote for a customer: "],
   team: ["Summarise where our project stands and what's stuck.", "Turn this meeting into decisions and next steps: ", "Compare our options and recommend one: "],
 };
 
 type Part = ChatMessage["parts"][number];
 type Labels = Record<string, string>;
 
-export function NewChat({ models, projectId, project, use, blocked }: { models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
+export function NewChat({ models, projectId, project, use, blocked, ask }: { ask: string; models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
   const router = useRouter();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(ask);
+  const attach = useAttached();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -39,7 +41,7 @@ export function NewChat({ models, projectId, project, use, blocked }: { models: 
     setBusy(true);
     try {
       const id = await newChat(projectId);
-      sessionStorage.setItem(`ask:${id}`, text.trim());
+      sessionStorage.setItem(`ask:${id}`, JSON.stringify({ text: text.trim(), files: attach.files }));
       router.push(`/app/c/${id}`);
     } catch {
       setBusy(false);
@@ -49,7 +51,7 @@ export function NewChat({ models, projectId, project, use, blocked }: { models: 
   return (
     <div className="newchat">
       <h1>{project ?? "What do you want done?"}</h1>
-      <Composer {...{ text, setText, box, models }} onSend={send} busy={busy} blocked={blocked} error={error} label="Your request" />
+      <Composer {...{ text, setText, box, models, attach }} onSend={send} busy={busy} blocked={blocked} error={error} label="Your request" />
       <ul className="starters">
         {(starters[use] ?? starters.business).map((s) => (
           <li key={s}>
@@ -69,8 +71,34 @@ export function NewChat({ models, projectId, project, use, blocked }: { models: 
   );
 }
 
-function Composer({ models, text, setText, onSend, onStop, working, busy, blocked, error, label, box }: { models: ModelOption[]; text: string; setText: (s: string) => void; onSend: () => void; onStop?: () => void; working?: boolean; busy?: boolean; blocked?: string; error?: string; label: string; box?: React.RefObject<HTMLTextAreaElement | null> }) {
-  const can = Boolean(text.trim()) && !working && !busy && !blocked;
+type Attach = ReturnType<typeof useAttached>;
+function useAttached() {
+  const [files, setFiles] = useState<Attached[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const add = async (list: File[]) => {
+    setError("");
+    setBusy(true);
+    let left = 5 - files.length;
+    for (const f of list) {
+      if (left-- <= 0) {
+        setError("You can attach up to five files to a message.");
+        break;
+      }
+      try {
+        const done = await upload(f);
+        setFiles((x) => [...x, done]);
+      } catch (e) {
+        setError(`${f.name}: ${(e as Error).message}`);
+      }
+    }
+    setBusy(false);
+  };
+  return { files, busy, error, add, remove: (id: string) => setFiles((x) => x.filter((f) => f.id !== id)), clear: () => setFiles([]) };
+}
+
+function Composer({ attach, models, text, setText, onSend, onStop, working, busy, blocked, error, label, box }: { attach: Attach; models: ModelOption[]; text: string; setText: (s: string) => void; onSend: () => void; onStop?: () => void; working?: boolean; busy?: boolean; blocked?: string; error?: string; label: string; box?: React.RefObject<HTMLTextAreaElement | null> }) {
+  const can = Boolean(text.trim() || attach.files.length) && !working && !busy && !attach.busy && !blocked;
   return (
     <form
       className="composer"
@@ -79,12 +107,32 @@ function Composer({ models, text, setText, onSend, onStop, working, busy, blocke
         if (can) onSend();
       }}
     >
-      {(blocked || error) && (
+      {(blocked || error || attach.error) && (
         <p className="composer-note" role="alert">
-          {blocked || error}
+          {blocked || error || attach.error}
         </p>
       )}
-      <div className="composer-box">
+      <div
+        className="composer-box"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          void attach.add([...e.dataTransfer.files]);
+        }}
+      >
+        {attach.files.length > 0 && (
+          <ul className="attached" aria-label="Attached files">
+            {attach.files.map((f) => (
+              <li key={f.id}>
+                <span>{f.name}</span>
+                <button type="button" className="textbtn" aria-label={`Remove ${f.name}`} onClick={() => attach.remove(f.id)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={box}
           aria-label={label}
@@ -93,6 +141,11 @@ function Composer({ models, text, setText, onSend, onStop, working, busy, blocke
           maxLength={30000}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            if (!e.clipboardData.files.length) return;
+            e.preventDefault();
+            void attach.add([...e.clipboardData.files]);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia("(pointer: fine)").matches) {
               e.preventDefault();
@@ -101,7 +154,12 @@ function Composer({ models, text, setText, onSend, onStop, working, busy, blocke
           }}
         />
         <div className="composer-row">
-          <ModelPicker options={models} />
+          <div className="composer-tools">
+            <PickFiles busy={attach.busy} onPick={attach.add}>
+              Attach
+            </PickFiles>
+            <ModelPicker options={models} />
+          </div>
           {working ? (
             <button type="button" className="btn btn-line btn-sm" onClick={onStop}>
               Stop
@@ -120,14 +178,15 @@ function Composer({ models, text, setText, onSend, onStop, working, busy, blocke
 export function Chat({ models, id, initial, busy, labels: known, blocked }: { models: ModelOption[]; id: string; initial: ChatMessage[]; busy: boolean; labels: Labels; blocked?: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
+  const attach = useAttached();
   const transport = useMemo(
     () =>
       new DefaultChatTransport<ChatMessage>({
         api: "/api/chat",
         prepareSendMessagesRequest: ({ messages }) => {
           const last = messages.at(-1)!;
-          const ask = last.role === "user" ? { text: last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") } : { approvals: last.parts.flatMap((p) => (isToolUIPart(p) && p.state === "approval-responded" ? [{ id: p.approval.id, approved: p.approval.approved }] : [])) };
-          return { body: { chatId: id, ask, model: pickedModel() } };
+          const ask = last.role === "user" ? { text: last.parts.map((p) => (p.type === "text" ? p.text : "")).join(""), files: last.parts.flatMap((p) => (p.type === "file" ? [p.url.split("/").pop()!] : [])) } : { approvals: last.parts.flatMap((p) => (isToolUIPart(p) && p.state === "approval-responded" ? [{ id: p.approval.id, approved: p.approval.approved }] : [])) };
+          return { body: { chatId: id, ask, model: pickedModel(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone } };
         },
       }),
     [id],
@@ -147,7 +206,8 @@ export function Chat({ models, id, initial, busy, labels: known, blocked }: { mo
     const first = sessionStorage.getItem(`ask:${id}`);
     if (!first) return;
     sessionStorage.removeItem(`ask:${id}`);
-    void sendMessage({ text: first });
+    const { text, files } = JSON.parse(first) as { text: string; files: Attached[] };
+    void sendMessage({ text, files: parts(files) });
   }, [id, sendMessage]);
 
   // Opened while a reply is still being written elsewhere: follow along until it is done.
@@ -203,6 +263,7 @@ export function Chat({ models, id, initial, busy, labels: known, blocked }: { mo
         {working ? (stopping ? "Stopping" : "Working") : waiting ? `Waiting for your decision on ${waiting === 1 ? "one action" : `${waiting} actions`}` : ""}
       </p>
       <Composer
+        attach={attach}
         models={models}
         text={text}
         setText={(t) => {
@@ -215,8 +276,9 @@ export function Chat({ models, id, initial, busy, labels: known, blocked }: { mo
         error={problem}
         onSend={() => {
           near.current = true;
-          void sendMessage({ text: text.trim() });
+          void sendMessage({ text: text.trim(), files: parts(attach.files) });
           setText("");
+          attach.clear();
         }}
         onStop={() => {
           setStopping(true);
@@ -227,6 +289,10 @@ export function Chat({ models, id, initial, busy, labels: known, blocked }: { mo
   );
 }
 
+const parts = (files: Attached[]) => files.map((f) => ({ type: "file" as const, mediaType: f.type, filename: f.name, url: `/api/files/${f.id}` }));
+/** Only ever our own files. An address the AI or an app supplied is never loaded. */
+const ours = (url: string) => /^\/api\/files\/[0-9a-f-]{36}$/.test(url);
+
 const hint = (input: unknown) => {
   const i = (input ?? {}) as Record<string, unknown>;
   const v = i.title ?? i.query ?? i.subject ?? i.fact ?? i.name ?? (i.action as { query?: string } | undefined)?.query;
@@ -234,7 +300,27 @@ const hint = (input: unknown) => {
 };
 
 function Turn({ message, labels, live, open, onDecide }: { message: ChatMessage; labels: Labels; live: boolean; open: boolean; onDecide: (id: string, approved: boolean) => void }) {
-  if (message.role === "user") return <p className="said">{message.parts.map((p) => (p.type === "text" ? p.text : "")).join("")}</p>;
+  if (message.role === "user") {
+    const said = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+    const files = message.parts.flatMap((p) => (p.type === "file" && ours(p.url) ? [p] : []));
+    return (
+      <>
+        {files.length > 0 && (
+          <ul className="sent-files">
+            {files.map((f) => (
+              <li key={f.url}>
+                <a href={f.url} target="_blank" rel="noopener">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {f.mediaType.startsWith("image/") ? <img src={f.url} alt={f.filename ?? "Picture"} /> : f.filename}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {said && <p className="said">{said}</p>}
+      </>
+    );
+  }
   const plan = message.parts.filter((p) => p.type === "tool-set_plan").at(-1);
   const sources = [...new Map(message.parts.flatMap((p) => (p.type === "source-url" && /^https?:/.test(p.url) ? [[p.url, p] as const] : []))).values()];
   return (
@@ -283,7 +369,7 @@ function PlanList({ input, live }: { input: unknown; live: boolean }) {
 
 function Step({ part, name, label, live, open, onDecide }: { part: Extract<Part, { toolCallId: string }>; name: string; label: string; live: boolean; open: boolean; onDecide: (id: string, approved: boolean) => void }) {
   if (part.state === "approval-requested" && open) return <Approval label={label} input={part.input} onDecide={(ok) => onDecide(part.approval.id, ok)} />;
-  const out = part.state === "output-available" ? (part.output as { id?: string; title?: string; kind?: string; error?: string; role?: string; result?: string } | undefined) : undefined;
+  const out = part.state === "output-available" ? (part.output as { id?: string; title?: string; kind?: string; error?: string; role?: string; result?: string; picture?: string; name?: string; link?: string; total?: string; customer?: string; status?: string } | undefined) : undefined;
   if (out?.id && out.title && (name === "create_document" || name === "update_document"))
     return (
       <Link className="made" href={`/app/documents/${out.id}`}>
@@ -291,6 +377,31 @@ function Step({ part, name, label, live, open, onDecide }: { part: Extract<Part,
         <span>{name === "create_document" ? `New ${out.kind}` : `Updated ${out.kind}`}</span>
         <span className="textlink">Open</span>
       </Link>
+    );
+  if (out?.picture && ours(`/api/files/${out.picture}`))
+    return (
+      <a className="made-picture" href={`/api/files/${out.picture}`} target="_blank" rel="noopener">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`/api/files/${out.picture}`} alt={out.name ?? "Picture"} />
+      </a>
+    );
+  if (out?.id && out.total && ["save_invoice", "issue_invoice"].includes(name))
+    return (
+      <Link className="made" href={`/app/money/${out.id}`}>
+        <b>
+          {out.title}, {out.total}
+        </b>
+        <span>{out.status === "draft" ? `Draft for ${out.customer}` : `For ${out.customer}`}</span>
+        <span className="textlink">Open</span>
+      </Link>
+    );
+  if (out?.link && name === "publish_website")
+    return (
+      <a className="made" href={out.link} target="_blank" rel="noopener">
+        <b>{out.title}</b>
+        <span>Online now</span>
+        <span className="textlink">Open</span>
+      </a>
     );
   const failed = part.state === "output-error" || Boolean(out?.error);
   // Undecided in an older turn: the server has already counted it as a no.
@@ -315,7 +426,7 @@ function Step({ part, name, label, live, open, onDecide }: { part: Extract<Part,
 }
 
 function Approval({ label, input, onDecide }: { label: string; input: unknown; onDecide: (ok: boolean) => void }) {
-  const fields = Object.entries((input ?? {}) as Record<string, unknown>).filter(([, v]) => v !== undefined && v !== null && v !== "");
+  const fields = Object.entries((input ?? {}) as Record<string, unknown>).filter(([k, v]) => v !== undefined && v !== null && v !== "" && !/^(id|document_id)$/.test(k));
   return (
     <section className="approve white" aria-label={`Approve: ${label}`}>
       <h2>{label}?</h2>

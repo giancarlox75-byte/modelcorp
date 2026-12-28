@@ -1,11 +1,16 @@
 import "server-only";
-import { generateText, isStepCount, tool, type ToolSet } from "ai";
+import { generateImage, generateText, isStepCount, tool, type ToolSet } from "ai";
 import { z } from "zod";
+import { cash, invoiceName } from "@/config/money";
+import { contactInput, entryInput, findContacts, getInvoice, invoiceInput, invoiceLink, issueInvoice, report, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, summary, taskInput, today, type Invoice } from "./business";
+import { calculate } from "./calc";
 import { db, must, type Account } from "./db";
+import { readFileText, saveFile } from "./files";
 import { googleTools } from "./google";
 import { mcpTools } from "./mcp";
-import { modelsFor, options, searchTool } from "./models";
-import { record } from "./usage";
+import { imageModel, modelsFor, options, searchTool } from "./models";
+import { publish } from "./sites";
+import { credits, record, recordFlat } from "./usage";
 
 const specialists = {
   researcher: "You research questions on the web. Prefer primary and recent sources. Give each fact its source link and date. Say what you could not find.",
@@ -17,6 +22,7 @@ const specialists = {
 
 export const toolLabels: Record<string, string> = {
   web_search: "Search the web",
+  web_fetch: "Read a web page",
   set_plan: "Plan",
   remember: "Remember",
   forget: "Forget",
@@ -24,6 +30,20 @@ export const toolLabels: Record<string, string> = {
   update_document: "Change a document",
   read_document: "Read a document",
   ask_specialist: "Ask a specialist",
+  read_file: "Read a file",
+  calculate: "Calculate",
+  create_picture: "Make a picture",
+  business_overview: "Check your business",
+  find_customers: "Look up customers",
+  save_customers: "Save customers",
+  save_tasks: "Save tasks",
+  find_invoices: "Look up quotes and invoices",
+  save_invoice: "Prepare a quote or invoice",
+  issue_invoice: "Finish a quote or invoice and open its link",
+  mark_paid: "Mark an invoice paid",
+  save_money: "Record money in or out",
+  money_report: "Add up the money",
+  publish_website: "Put a website online",
   create_routine: "Set up a routine",
   gmail_search: "Search Gmail",
   gmail_read: "Read an email",
@@ -60,16 +80,21 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
     }),
     create_document: tool({
       description:
-        "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it and no outside scripts. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
+        "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it, no scripts and no outside files or fonts. It must work well on a phone. Use the customer's own pictures and pictures you made with <img src=\"mcfile:FILE_ID\" alt=\"...\">. For a contact form, use <form method=\"post\" action=\"mcform\"> with fields named name, email, phone and message: once the site is live, each inquiry becomes a customer and a task in ModelCorp. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
       inputSchema: z.object({ title: z.string().min(1).max(120), kind: z.enum(["document", "website", "table"]), content: z.string().min(1).max(200_000) }),
       execute: async (d) => must(db().from("documents").insert({ ...d, account_id, chat_id: chatId, project_id: projectId }).select("id, title, kind").single()),
     }),
     update_document: tool({
-      description: "Replace a saved document's content with a new full version.",
-      inputSchema: z.object({ id: z.uuid(), content: z.string().min(1).max(200_000) }),
-      execute: async ({ id, content }) => {
-        const old = await must(db().from("documents").select("version").eq("account_id", account_id).eq("id", id).single());
-        return must(db().from("documents").update({ content, version: old.version + 1, updated_at: new Date().toISOString() }).eq("account_id", account_id).eq("id", id).select("id, title, kind, version").single());
+      description: "Change a saved document. For small changes send edits, where each find is text that occurs exactly once. For a rewrite send the full content. Earlier versions are kept.",
+      inputSchema: z.object({ id: z.uuid(), content: z.string().min(1).max(200_000).optional(), edits: z.array(z.object({ find: z.string().min(1), replace: z.string() })).max(40).optional() }),
+      execute: async ({ id, content, edits }) => {
+        const old = await must(db().from("documents").select("content").eq("account_id", account_id).eq("id", id).single());
+        let next = content ?? (old.content as string);
+        for (const e of edits ?? []) {
+          if (next.split(e.find).length !== 2) return { error: `This text must occur exactly once, so nothing was changed: ${e.find.slice(0, 80)}` };
+          next = next.replace(e.find, () => e.replace);
+        }
+        return must(db().from("documents").update({ content: next }).eq("account_id", account_id).eq("id", id).select("id, title, kind, version").single());
       },
     }),
     read_document: tool({
@@ -111,7 +136,21 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
       },
     }),
   };
-  const asks = new Set(["create_routine"]);
+  Object.assign(own, businessTools(account));
+  const image = imageModel();
+  if (image)
+    own.create_picture = tool({
+      description: `Make a picture from a description, for a website, post, logo idea or anything else. Costs about ${Math.ceil(image.dollars * 100)} credits, so make one at a time. Returns a file id. Never imitate a real person or another company's brand.`,
+      inputSchema: z.object({ title: z.string().min(1).max(80), description: z.string().min(10).max(3000), shape: z.enum(["square", "wide", "tall"]) }),
+      execute: async ({ title, description, shape }) => {
+        if ((await credits(account)).leftMicros < image.dollars * 1e6) return { error: "There aren't enough credits left for a picture." };
+        const r = await generateImage({ model: image.model, prompt: description, size: { square: "1024x1024", wide: "1536x1024", tall: "1024x1536" }[shape] as `${number}x${number}`, maxRetries: 1, abortSignal: AbortSignal.any([signal, AbortSignal.timeout(180_000)]) });
+        await recordFlat(account_id, chatId, "picture", image.id, image.dollars);
+        const f = await saveFile(account, `${title}.${r.image.mediaType.split("/")[1]}`, r.image.uint8Array, true);
+        return { picture: f.id, name: f.name };
+      },
+    });
+  const asks = new Set(["create_routine", "issue_invoice", "publish_website"]);
 
   const conns = await must(db().from("connections").select("id, account_id, kind, name, url, permission, secret").eq("account_id", account_id).eq("status", "connected").order("created_at"));
   const g = conns.find((c) => c.kind === "google" && c.secret);
@@ -120,4 +159,109 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
   for (const n of [...google.asks, ...mcp.asks]) asks.add(n);
 
   return { tools: { ...own, ...google.tools, ...mcp.tools } as ToolSet, asks, labels: { ...toolLabels, ...mcp.labels }, connected: conns.map((c) => ({ name: c.name as string, permission: c.permission as string })), close: mcp.close };
+}
+
+/** The customer's own records. Saving them needs no approval; anything other people will see does. */
+function businessTools(account: Account): ToolSet {
+  const id = z.uuid().optional().describe("Only to change an existing one");
+  const some = (o: z.ZodRawShape, required: string[]) => z.object(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, required.includes(k) ? v : (v as z.ZodType).optional()])));
+  const show = (i: Invoice) => ({ id: i.id, title: invoiceName(i), kind: i.kind, status: i.status, customer: i.customer_name, email: i.customer_email || undefined, total: cash(i.total_cents, i.currency), issued_on: i.issued_on, due_on: i.due_on, ...(i.status === "draft" ? {} : { link: invoiceLink(i) }) });
+  return {
+    read_file: tool({
+      description: "Read more of a text, Word or spreadsheet file the customer uploaded.",
+      inputSchema: z.object({ id: z.uuid(), from: z.number().int().min(0).default(0).describe("Character to start at") }),
+      execute: ({ id, from }) => readFileText(account.id, id, from),
+    }),
+    calculate: tool({
+      description: "Work out sums exactly. Write plain numbers without currency signs or thousands separators. Supports + - * / ^ % brackets, sum(), avg(), min(), max(), round(x, decimals).",
+      inputSchema: z.object({ sums: z.array(z.string().max(4000)).min(1).max(40) }),
+      execute: async ({ sums }) =>
+        sums.map((s) => {
+          try {
+            return { sum: s, answer: calculate(s) };
+          } catch (e) {
+            return { sum: s, error: (e as Error).message };
+          }
+        }),
+    }),
+    business_overview: tool({
+      description: "What needs attention now in the customer's own records: open tasks, people to get back to, unpaid invoices, open quotes, customer counts and this month's money. Amounts end in _cents.",
+      inputSchema: z.object({}),
+      execute: () => summary(account),
+    }),
+    find_customers: tool({
+      description: "Find people in the customer list by part of a name, email, company, phone or note. Leave search empty for the most recent.",
+      inputSchema: z.object({ search: z.string().max(100).default(""), stage: contactInput.shape.stage.optional(), limit: z.number().int().min(1).max(100).default(30) }),
+      execute: async ({ search, stage, limit }) => (await findContacts(account, search, stage ?? null, limit)).map(({ created_at: _a, updated_at: _b, ...c }) => c),
+    }),
+    save_customers: tool({
+      description: "Add or change people in the customer list, up to 100 at once. Notes replace the old notes, so include what should stay.",
+      inputSchema: z.object({ customers: z.array(z.object({ id, ...some(contactInput.shape, []).shape })).min(1).max(100) }),
+      execute: async ({ customers }) => {
+        const r = await saveContacts(account.id, customers, "chat");
+        return { added: r.added, changed: r.saved.length - r.added, customers: r.saved.map((c) => ({ id: c.id, name: c.name })) };
+      },
+    }),
+    save_tasks: tool({
+      description: "Add, change or finish tasks on the customer's Today page.",
+      inputSchema: z.object({ tasks: z.array(z.object({ id, ...some(taskInput.shape, []).shape })).min(1).max(50) }),
+      execute: async ({ tasks }) => ({ tasks: await saveTasks(account.id, tasks) }),
+    }),
+    find_invoices: tool({
+      description: "List quotes and invoices, newest first.",
+      inputSchema: z.object({ kind: z.enum(["quote", "invoice"]).optional(), status: z.enum(["draft", "sent", "accepted", "paid", "void"]).optional(), customer: z.string().max(100).optional().describe("Part of the customer's name") }),
+      execute: async ({ kind, status, customer }) => {
+        let q = db().from("invoices").select("*").eq("account_id", account.id);
+        if (kind) q = q.eq("kind", kind);
+        if (status) q = q.eq("status", status);
+        if (customer) q = q.ilike("customer_name", `%${customer.replace(/[%_\\]/g, "\\$&")}%`);
+        return ((await must(q.order("created_at", { ascending: false }).limit(50))) as Invoice[]).map((i) => ({ ...show(i), items: i.items }));
+      },
+    }),
+    save_invoice: tool({
+      description: `Prepare a quote or invoice as a draft, or change a draft. Prices are in ${account.currency}. Never guess a price or a tax rate: ask. Nobody outside sees a draft.`,
+      inputSchema: z.object({ id, ...some(invoiceInput.shape, []).shape }),
+      execute: async (d) => show(await saveInvoice(account, d)),
+    }),
+    issue_invoice: tool({
+      description: "Finish a draft quote or invoice: it can no longer be changed, and it gets a private link the customer can open, print and, for a quote, accept. This doesn't email it; use the link in an email. Copy the title, customer and total exactly from the draft. Needs approval.",
+      inputSchema: z.object({ id: z.uuid(), title: z.string(), customer: z.string(), total: z.string() }),
+      execute: async (d) => {
+        const i = await getInvoice(account.id, d.id);
+        // The customer approved what the card said, so it has to be true.
+        if (!i || invoiceName(i) !== d.title || i.customer_name !== d.customer || cash(i.total_cents, i.currency) !== d.total) return { error: "Those details don't match the draft, so nothing was done. Check the draft and ask again." };
+        return show(await issueInvoice(account, d.id));
+      },
+    }),
+    mark_paid: tool({
+      description: "Mark a sent invoice paid once the customer says so or a connected payment app shows it. This also records the money in.",
+      inputSchema: z.object({ id: z.uuid(), on: z.iso.date().optional() }),
+      execute: async ({ id, on }) => {
+        await setPaid(account, id, true, on ?? today(account));
+        return show((await getInvoice(account.id, id))!);
+      },
+    }),
+    save_money: tool({
+      description: `Record money in or out, in ${account.currency}, such as costs from receipts. Don't record invoices marked paid: that happens by itself. Check money_report first if it may already be there.`,
+      inputSchema: z.object({ entries: z.array(z.object(some(entryInput.shape, ["kind", "day", "amount"]).shape)).min(1).max(200) }),
+      execute: async ({ entries }) => ({ recorded: (await saveEntries(account.id, entries as Parameters<typeof saveEntries>[1])).length }),
+    }),
+    money_report: tool({
+      description: "Add up recorded money between two days by month and category, with the latest entries. Amounts end in _cents.",
+      inputSchema: z.object({ from: z.iso.date(), to: z.iso.date() }),
+      execute: async ({ from, to }) => {
+        if (from > to || Number(to.slice(0, 4)) - Number(from.slice(0, 4)) > 10) return { error: "Choose up to ten years, earliest day first." };
+        return { currency: account.currency, ...(await report(account, from, to)), latest: await must(db().from("entries").select("day, kind, amount_cents, category, note").eq("account_id", account.id).gte("day", from).lte("day", to).order("day", { ascending: false }).limit(150)) };
+      },
+    }),
+    publish_website: tool({
+      description: "Put a website document online at an address on ModelCorp, or bring the live copy up to date. Don't publish while it still has [placeholders]. Needs approval.",
+      inputSchema: z.object({ document_id: z.uuid(), title: z.string().describe("The document's title"), address: z.string().max(48).describe("Short name for the web address, such as ana-kitchens") }),
+      execute: async ({ document_id, title, address }) => {
+        const d = await must(db().from("documents").select("title").eq("account_id", account.id).eq("id", document_id).maybeSingle());
+        if (d?.title !== title) return { error: "That title doesn't match the document, so nothing was published." };
+        return publish(account, document_id, address);
+      },
+    }),
+  };
 }

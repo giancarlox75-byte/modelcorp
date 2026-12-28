@@ -4,6 +4,8 @@ import { getPlan, plans, usd } from "@/config/plans";
 import { signOut } from "@/lib/auth-actions";
 import { checkout, deleteAccount, invite, portal, remove, removePerson, saveGoals, sendFeedback, setPaused, toggleRoutine } from "@/lib/platform/actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
+import { currencies } from "@/config/money";
+import { saveBusiness } from "@/lib/platform/business-actions";
 import { setup } from "@/lib/platform/env";
 import { day, moment } from "@/lib/platform/format";
 import { credits } from "@/lib/platform/usage";
@@ -101,6 +103,36 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <label htmlFor="goals">What you do and what you want to achieve</label>
               <textarea id="goals" name="goals" rows={5} defaultValue={account.goals} maxLength={2000} />
             </div>
+            <Submit>Save</Submit>
+          </form>
+        </section>
+      )}
+
+      {owner && (
+        <section id="business">
+          <h2>Quotes, invoices and emails</h2>
+          <form action={saveBusiness} className="stack">
+            <div className="field">
+              <label htmlFor="business_details">Printed under your name: address, phone, tax number</label>
+              <textarea id="business_details" name="business_details" rows={3} defaultValue={account.business_details} maxLength={1000} />
+            </div>
+            <div className="field">
+              <label htmlFor="pay_details">How customers pay you: a payment link or bank details</label>
+              <textarea id="pay_details" name="pay_details" rows={3} defaultValue={account.pay_details} maxLength={1000} />
+            </div>
+            <div className="field">
+              <label htmlFor="currency">Currency for new quotes, invoices and records</label>
+              <select id="currency" name="currency" defaultValue={account.currency}>
+                {currencies.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <label className="tick">
+              <input type="checkbox" name="email_updates" defaultChecked={account.email_updates} />
+              Email me about new inquiries, accepted quotes and finished routines
+            </label>
+            {!setup().email && <p className="empty">Emails from ModelCorp aren&rsquo;t switched on yet.</p>}
             <Submit>Save</Submit>
           </form>
         </section>
@@ -221,7 +253,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {owner && (
           <details className="custom">
             <summary>Delete this workspace and account</summary>
-            <p>This cancels any subscription at once and deletes your chats, documents, memory and connections for good. Download everything first if you need a copy.</p>
+            <p>This cancels any subscription at once and deletes your chats, documents, files, customers, invoices, live websites, memory and connections for good. Download everything first if you need a copy.</p>
             <Form action={deleteAccount} className="inline">
               <div className="field">
                 <label htmlFor="confirm">Type delete to confirm</label>

@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { Form, Submit } from "@/components/app/Forms";
+import { blockSite } from "@/lib/platform/actions";
 import { getPlan, plans, usd, type PlanId } from "@/config/plans";
 import { db, isAdmin, must, requireAccount } from "@/lib/platform/db";
 import { setup } from "@/lib/platform/env";
@@ -52,7 +54,7 @@ export default async function Admin() {
   const paying = s.plans.filter((p) => p.plan !== "starter");
   const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
   const on = setup();
-  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines]];
+  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines], ["Emails from ModelCorp", on.email], ["Making pictures", on.pictures]];
   return (
     <div className="app-page admin">
       <h1>Admin</h1>
@@ -91,6 +93,24 @@ export default async function Admin() {
             <span>{speed} ms</span>
           </li>
         </ul>
+      </section>
+      <section>
+        <h2>Take down a website</h2>
+        <p className="empty">For customer websites that break the terms, such as scams.</p>
+        <Form action={blockSite} className="inline">
+          <div className="field">
+            <label htmlFor="slug">Its address</label>
+            <input id="slug" name="slug" required maxLength={400} />
+          </div>
+          <div className="field field-short">
+            <label htmlFor="blocked">Do what</label>
+            <select id="blocked" name="blocked">
+              <option value="true">Take down</option>
+              <option value="false">Restore</option>
+            </select>
+          </div>
+          <Submit>Apply</Submit>
+        </Form>
       </section>
       <Table title="Subscriptions" head={["Plan", "Billing", "Accounts"]} rows={plans.flatMap((p) => s.plans.filter((x) => x.plan === p.id).map((x) => [p.name, x.billing_period ?? "Free", x.count]))} />
       <Table title="AI models, 30 days" head={["Model", "Calls", "Cost"]} rows={s.models.map((m) => [m.model, m.calls.toLocaleString("en-US"), dollars(m.cost)])} />

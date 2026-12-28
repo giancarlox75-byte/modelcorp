@@ -18,7 +18,7 @@ export type Plan = {
   badge?: string;
   featured?: boolean;
   /** Credits renew monthly. One credit pays for one US cent of AI work (see lib/platform/usage.ts). */
-  limits: { credits: number; projects: number | null; seats: number; connections: number | null };
+  limits: { credits: number; projects: number | null; seats: number; connections: number | null; sites: number; storageMb: number };
   includes: string[];
 };
 
@@ -31,7 +31,7 @@ export const plans: Plan[] = [
     audience: "For trying it on something real.",
     price: { monthly: 0, annual: 0 },
     cta: "Start free",
-    limits: { credits: 100, projects: 3, seats: 1, connections: 1 },
+    limits: { credits: 100, projects: 3, seats: 1, connections: 1, sites: 1, storageMb: 50 },
     includes: ["The whole chat, with specialists", "Claude Opus, Sonnet and Haiku", "Web research with sources", "Documents and websites", "Approvals and activity log"],
   },
   {
@@ -42,7 +42,7 @@ export const plans: Plan[] = [
     cta: "Choose Pro",
     badge: "Recommended",
     featured: true,
-    limits: { credits: 1500, projects: null, seats: 1, connections: null },
+    limits: { credits: 1500, projects: null, seats: 1, connections: null, sites: 10, storageMb: 2000 },
     includes: [
       "Everything in Starter",
       "15 times the credits",
@@ -58,7 +58,7 @@ export const plans: Plan[] = [
     audience: "For businesses and teams.",
     price: { monthly: 99, annual: 990 },
     cta: "Choose Business",
-    limits: { credits: 5000, projects: null, seats: 5, connections: null },
+    limits: { credits: 5000, projects: null, seats: 5, connections: null, sites: 50, storageMb: 10_000 },
     includes: [
       "Everything in Pro",
       "50 times Starter's credits",

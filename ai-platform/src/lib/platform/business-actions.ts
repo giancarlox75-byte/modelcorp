@@ -1,0 +1,177 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { currencies } from "@/config/money";
+import { cash, invoiceName } from "@/config/money";
+import type { Result } from "./actions";
+import { contactInput, entryInput, invoiceFromQuote, invoiceInput, issueInvoice, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid } from "./business";
+import { db, lockedOut, logActivity, must, requireAccount } from "./db";
+import { deleteFile } from "./files";
+import { publish } from "./sites";
+
+async function member() {
+  const s = await requireAccount();
+  if (lockedOut(s)) redirect("/app");
+  return s;
+}
+const text = (f: FormData, name: string, max = 300) => String(f.get(name) ?? "").trim().slice(0, max);
+const uuid = (f: FormData, name = "id") => z.uuid().parse(f.get(name));
+const refresh = () => revalidatePath("/app", "layout");
+/** Our own messages are written for people. Zod's aren't. */
+const why = (e: unknown, fallback: string): Result => ({ error: e instanceof z.ZodError || !(e instanceof Error) ? fallback : e.message });
+
+// ── Customers and tasks ───────────────────────────────────────────────
+export async function saveContact(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const id = z.uuid().safeParse(f.get("id")).data;
+  const parsed = contactInput.safeParse({ ...Object.fromEntries(["name", "email", "phone", "company", "stage"].map((k) => [k, text(f, k)])), address: text(f, "address", 400), notes: text(f, "notes", 8000), next_contact_on: text(f, "next_contact_on") || null });
+  if (!parsed.success) return { error: "Check the name and the email address." };
+  if (!id && parsed.data.email && (await must(db().from("contacts").select("id").eq("account_id", account.id).eq("email", parsed.data.email.toLowerCase()).limit(1))).length) return { error: "Someone with that email address is already on your list." };
+  const { saved } = await saveContacts(account.id, [{ ...parsed.data, id }]);
+  refresh();
+  if (!id) redirect(`/app/customers/${saved[0].id}`);
+  return { ok: "Saved." };
+}
+
+export async function addTask(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const title = text(f, "title", 200);
+  if (!title) return { error: "Say what needs doing." };
+  await saveTasks(account.id, [{ title, due_on: z.iso.date().safeParse(f.get("due_on")).data ?? null, customer_id: z.uuid().safeParse(f.get("customer_id")).data ?? null }]);
+  refresh();
+}
+
+export async function finishTask(f: FormData) {
+  const { account } = await member();
+  await saveTasks(account.id, [{ id: uuid(f), done: f.get("done") !== "false" }]);
+  refresh();
+}
+
+// ── Quotes, invoices and money ────────────────────────────────────────
+export async function saveInvoiceForm(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  let id: string;
+  try {
+    const items = JSON.parse(text(f, "items", 60_000)) as unknown;
+    const d = invoiceInput.parse({
+      kind: f.get("kind"),
+      customer_id: f.get("customer_id") || null,
+      customer_name: text(f, "customer_name", 160),
+      customer_email: text(f, "customer_email"),
+      customer_address: text(f, "customer_address", 400),
+      items,
+      tax_percent: Number(text(f, "tax_percent") || 0),
+      due_on: text(f, "due_on") || null,
+      note: text(f, "note", 2000),
+    });
+    id = (await saveInvoice(account, { ...d, id: z.uuid().safeParse(f.get("id")).data })).id;
+  } catch (e) {
+    return why(e, "Every line needs a description, a quantity and a price.");
+  }
+  refresh();
+  redirect(`/app/money/${id}`);
+}
+
+export async function changeInvoice(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const id = uuid(f);
+  const to = z.enum(["issue", "paid", "unpaid", "void", "invoice"]).parse(f.get("to"));
+  let next = id;
+  try {
+    if (to === "issue") {
+      const i = await issueInvoice(account, id);
+      await logActivity({ account_id: account.id, action: `${invoiceName(i)} was finished`, detail: `${i.customer_name}, ${cash(i.total_cents, i.currency)}`, outcome: "done" });
+    } else if (to === "paid" || to === "unpaid") await setPaid(account, id, to === "paid", z.iso.date().safeParse(f.get("on")).data);
+    else if (to === "invoice") next = (await invoiceFromQuote(account, id)).id;
+    else await must(db().from("invoices").update({ status: "void" }).eq("account_id", account.id).eq("id", id).in("status", ["sent", "accepted"]).select("id"));
+  } catch (e) {
+    return why(e, "That didn't work. Try again.");
+  }
+  refresh();
+  if (next !== id) redirect(`/app/money/${next}`);
+}
+
+export async function addEntry(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const d = entryInput.safeParse({ kind: f.get("kind"), day: f.get("day"), amount: Number(text(f, "amount").replace(/,/g, "")), category: text(f, "category", 60) || "Other", note: text(f, "note") });
+  if (!d.success) return { error: "Enter an amount and a day." };
+  try {
+    await saveEntries(account.id, [d.data]);
+  } catch (e) {
+    return why(e, "Check the amount.");
+  }
+  refresh();
+  return { ok: "Recorded." };
+}
+
+export async function saveBusiness(f: FormData) {
+  const s = await member();
+  if (s.role !== "owner") redirect("/app");
+  await must(
+    db()
+      .from("accounts")
+      .update({ currency: currencies.includes(text(f, "currency")) ? text(f, "currency") : "USD", business_details: text(f, "business_details", 1000), pay_details: text(f, "pay_details", 1000), email_updates: f.get("email_updates") === "on" })
+      .eq("id", s.account.id)
+      .select("id"),
+  );
+  revalidatePath("/app/settings");
+}
+
+const places = { contacts: "/app/customers", tasks: "/app/today", entries: "/app/money", invoices: "/app/money", files: "/app/documents" } as const;
+export async function removeRecord(f: FormData) {
+  const { account } = await member();
+  const table = z.enum(Object.keys(places) as [keyof typeof places]).parse(f.get("table"));
+  const id = uuid(f);
+  if (table === "files") await deleteFile(account.id, id);
+  else {
+    let q = db().from(table).delete().eq("account_id", account.id).eq("id", id);
+    // Sent invoices are kept, and money from an invoice goes only when the invoice is unmarked.
+    if (table === "invoices") q = q.eq("status", "draft");
+    if (table === "entries") q = q.is("invoice_id", null);
+    await must(q.select("id"));
+  }
+  refresh();
+  redirect(places[table]);
+}
+
+// ── Documents and websites ────────────────────────────────────────────
+export async function editDocument(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const id = uuid(f);
+  const content = String(f.get("content") ?? "").slice(0, 200_000);
+  const title = text(f, "title", 120);
+  if (!content.trim() || !title) return { error: "A document needs a title and some text." };
+  await must(db().from("documents").update({ title, content }).eq("account_id", account.id).eq("id", id).select("id"));
+  refresh();
+  return { ok: "Saved." };
+}
+
+export async function restoreVersion(f: FormData) {
+  const { account } = await member();
+  const id = uuid(f);
+  const v = await must(db().from("document_versions").select("content").eq("account_id", account.id).eq("document_id", id).eq("version", z.coerce.number().int().parse(f.get("version"))).single());
+  await must(db().from("documents").update({ content: v.content }).eq("account_id", account.id).eq("id", id).select("id"));
+  refresh();
+}
+
+export async function publishSite(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  try {
+    const { slug } = await publish(account, uuid(f), text(f, "address", 48));
+    await logActivity({ account_id: account.id, action: "Put a website online", detail: slug, outcome: "done" });
+  } catch (e) {
+    return why(e, "The website couldn't be published. Try again.");
+  }
+  refresh();
+  return { ok: "Your website is online." };
+}
+
+export async function unpublish(f: FormData) {
+  const { account } = await member();
+  // A blocked site keeps its row, so that it can't simply be published again.
+  const gone = await must(db().from("sites").delete().eq("account_id", account.id).eq("document_id", uuid(f)).eq("blocked", false).select("slug"));
+  if (gone[0]) await logActivity({ account_id: account.id, action: "Took a website offline", detail: gone[0].slug, outcome: "done" });
+  refresh();
+}

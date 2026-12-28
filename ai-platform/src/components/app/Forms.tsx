@@ -51,7 +51,15 @@ export function Confirm({ action, fields, children, sure }: { action: (f: FormDa
   );
 }
 
-export function Copy({ text }: { text: string }) {
+export function Print({ children = "Print or save as PDF" }: { children?: ReactNode }) {
+  return (
+    <button type="button" className="btn btn-line btn-sm" onClick={() => print()}>
+      {children}
+    </button>
+  );
+}
+
+export function Copy({ text, children = "Copy" }: { text: string; children?: ReactNode }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -63,7 +71,7 @@ export function Copy({ text }: { text: string }) {
         setTimeout(() => setDone(false), 2000);
       }}
     >
-      {done ? "Copied" : "Copy"}
+      {done ? "Copied" : children}
     </button>
   );
 }

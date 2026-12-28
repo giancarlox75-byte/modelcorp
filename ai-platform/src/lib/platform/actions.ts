@@ -7,8 +7,10 @@ import { connectors } from "@/config/connectors";
 import { getPlan } from "@/config/plans";
 import { getSupabase } from "@/lib/supabase";
 import { priceFor, stripe, syncSubscription } from "./billing";
-import { db, lockedOut, logActivity, logError, must, requireAccount } from "./db";
+import { db, isAdmin, lockedOut, logActivity, logError, must, requireAccount } from "./db";
+import { sendEmail } from "./email";
 import { setup, siteUrl } from "./env";
+import { deleteAllFiles } from "./files";
 import { googleAuthUrl } from "./google";
 import { mcpStart, type McpConnection } from "./mcp";
 import { checkUrl } from "./safe-fetch";
@@ -193,7 +195,8 @@ export async function invite(_: Result, f: FormData): Promise<Result> {
   if (members.length + invites.length >= seats) return { error: seats === 1 ? "Teams are part of the Business plan." : `Your plan includes ${seats} people.` };
   await must(db().from("invites").upsert({ account_id: account.id, email: email.data }).select("email"));
   revalidatePath("/app/settings");
-  return { ok: `${email.data} joins this workspace when they create an account with that address. ModelCorp doesn't email them, so send them the sign-up link yourself.` };
+  const told = await sendEmail(email.data, `Join ${account.name} on ModelCorp`, `You've been invited to work in ${account.name} on ModelCorp.\n\nCreate your account with this email address and you'll join it:\n${siteUrl()}/signup\n\nIf you weren't expecting this, you can ignore it.`);
+  return { ok: `${email.data} joins this workspace when they create an account with that address. ${told ? "We've emailed them the link." : "ModelCorp doesn't email them, so send them the sign-up link yourself."}` };
 }
 
 /** Someone who leaves a team keeps their sign-in, with an empty workspace of their own. */
@@ -264,6 +267,12 @@ export async function deleteAccount(_: Result, f: FormData): Promise<Result> {
       return { error: "We couldn't cancel your subscription, so nothing was deleted. Try again in a moment." };
     }
   }
+  try {
+    await deleteAllFiles(account.id);
+  } catch (e) {
+    await logError("delete files", e, account.id);
+    return { error: "We couldn't delete your files, so your account is still here. Try again in a moment." };
+  }
   const team = await must(db().from("members").select("user_id, email").eq("account_id", account.id).eq("role", "member"));
   await must(db().from("accounts").delete().eq("id", account.id).select("id"));
   for (const m of team) await ownWorkspace(m.user_id, m.email);
@@ -271,4 +280,14 @@ export async function deleteAccount(_: Result, f: FormData): Promise<Result> {
   const { error } = await db().auth.admin.deleteUser(user.id);
   if (error) await logError("delete user", error);
   redirect("/?deleted=1");
+}
+
+/** For the founder: takes down, or restores, a customer's website that breaks the terms. */
+export async function blockSite(_: Result, f: FormData): Promise<Result> {
+  const { user } = await requireAccount();
+  if (!isAdmin(user.email)) redirect("/app");
+  const slug = text(f, "slug", 400).replace(/\/+$/, "").split("/").pop()!;
+  const blocked = f.get("blocked") === "true";
+  const hit = await must(db().from("sites").update({ blocked }).eq("slug", slug).select("slug"));
+  return hit.length ? { ok: `${slug} is ${blocked ? "offline" : "online again"}.` } : { error: "There's no website at that address." };
 }

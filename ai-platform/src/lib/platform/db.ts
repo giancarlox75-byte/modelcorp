@@ -38,6 +38,11 @@ export type Account = {
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   created_at: string;
+  currency: string;
+  business_details: string;
+  pay_details: string;
+  timezone: string;
+  email_updates: boolean;
 };
 export type Session = { user: { id: string; email: string; interest?: string }; account: Account; role: "owner" | "member" };
 

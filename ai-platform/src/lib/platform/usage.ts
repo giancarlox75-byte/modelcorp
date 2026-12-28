@@ -25,6 +25,11 @@ export async function credits(account: Account) {
   return { limit, used: Math.min(limit, Math.ceil(spent / MICROS_PER_CREDIT)), leftMicros: Math.max(0, limit * MICROS_PER_CREDIT - spent), renews: next.toISOString() };
 }
 
+/** For work that has one price, such as a picture. */
+export async function recordFlat(account_id: string, chat_id: string, purpose: string, model: string, dollars: number) {
+  await must(db().from("usage").insert({ account_id, chat_id, purpose, model, cost_micros: Math.ceil(dollars * 1e6) }).select("id"));
+}
+
 export async function record(account_id: string, chat_id: string | null, purpose: string, c: Choice, u: LanguageModelUsage, searches = 0) {
   const cost_micros = costMicros(c.price, u, searches);
   await must(

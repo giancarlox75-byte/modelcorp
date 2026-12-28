@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { db, logActivity, logError, must, type Account } from "@/lib/platform/db";
+import { notify } from "@/lib/platform/email";
+import { siteUrl } from "@/lib/platform/env";
 import { Problem, startRun } from "@/lib/platform/run";
 
 export const maxDuration = 800;
@@ -17,6 +19,7 @@ export async function POST(req: Request) {
       const { stream, done } = await startRun(account, r.chat_id, { text: r.request }, { routine: true });
       await stream.cancel();
       await done;
+      await notify(r.account_id, `${r.title} is ready`, `Your routine "${r.title}" has run. Read it, and approve anything that's waiting:\n${siteUrl()}/app/c/${r.chat_id}`);
     } catch (e) {
       const why = e instanceof Problem ? e.message : "Something went wrong on our side.";
       await logActivity({ account_id: r.account_id, chat_id: r.chat_id, action: `Routine: ${r.title}`, detail: `Skipped. ${why}`, outcome: "blocked" });

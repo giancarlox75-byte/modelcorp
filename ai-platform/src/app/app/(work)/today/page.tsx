@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { Form, Submit } from "@/components/app/Forms";
+import { cash, invoiceName } from "@/config/money";
+import { summary, today } from "@/lib/platform/business";
+import { addTask, finishTask } from "@/lib/platform/business-actions";
+import { requireAccount } from "@/lib/platform/db";
+import { calendarDay } from "@/lib/platform/format";
+
+export const metadata = { title: "Today" };
+
+export default async function Today() {
+  const { account } = await requireAccount();
+  const s = await summary(account);
+  const now = today(account);
+  const when = (d: string | null) => (!d ? "" : d < now ? `Late, ${calendarDay(d)}` : d === now ? "Today" : calendarDay(d));
+  return (
+    <div className="app-page">
+      <h1>Today</h1>
+      <p className="lead">What needs you, from your tasks, customers and invoices.</p>
+      <Link href={`/app?ask=${encodeURIComponent("Look at my business today. What should I do first, and what can you do for me?")}`} className="btn btn-solid btn-sm">
+        Ask what to do first
+      </Link>
+
+      <h2>Tasks</h2>
+      {s.tasks.length ? (
+        <ul className="plain tasks">
+          {s.tasks.map((t) => (
+            <li key={t.id}>
+              <form action={finishTask}>
+                <input type="hidden" name="id" value={t.id} />
+                <Submit wait="Saving">Done</Submit>
+              </form>
+              <span>
+                <b>{t.title}</b>
+                {t.notes && <span className="task-notes">{t.notes}</span>}
+              </span>
+              <span>
+                {t.contact_id && (
+                  <Link href={`/app/customers/${t.contact_id}`} className="textlink">
+                    {t.customer}
+                  </Link>
+                )}{" "}
+                {when(t.due_on)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="empty">Nothing to do. Add a task, or ask in a chat: &ldquo;Remind me to call Ana on Friday.&rdquo;</p>
+      )}
+      {s.open_tasks > s.tasks.length && <p className="empty">Showing the first {s.tasks.length} of {s.open_tasks}.</p>}
+      <Form action={addTask} className="inline">
+        <div className="field">
+          <label htmlFor="title">New task</label>
+          <input id="title" name="title" required maxLength={200} />
+        </div>
+        <div className="field field-short">
+          <label htmlFor="due_on">Due</label>
+          <input id="due_on" name="due_on" type="date" />
+        </div>
+        <Submit>Add</Submit>
+      </Form>
+
+      {s.get_back_to.length > 0 && (
+        <>
+          <h2>Get back to</h2>
+          <ul className="list">
+            {s.get_back_to.map((c) => (
+              <li key={c.id}>
+                <Link href={`/app/customers/${c.id}`}>
+                  <b>{c.name}</b>
+                  <span>{when(c.next_contact_on)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {s.unpaid_invoices.length > 0 && (
+        <>
+          <h2>Waiting to be paid</h2>
+          <ul className="list">
+            {s.unpaid_invoices.map((i) => (
+              <li key={i.id}>
+                <Link href={`/app/money/${i.id}`}>
+                  <b>
+                    {i.customer_name}, {cash(i.total_cents, i.currency)}
+                  </b>
+                  <span>
+                    {invoiceName({ kind: "invoice", number: i.number })}. {i.overdue ? "Late" : "Due"} {i.due_on && calendarDay(i.due_on)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {s.open_quotes.length > 0 && (
+        <>
+          <h2>Quotes without an answer</h2>
+          <ul className="list">
+            {s.open_quotes.map((i) => (
+              <li key={i.id}>
+                <Link href={`/app/money/${i.id}`}>
+                  <b>
+                    {i.customer_name}, {cash(i.total_cents, i.currency)}
+                  </b>
+                  <span>Sent {i.issued_on && calendarDay(i.issued_on)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}

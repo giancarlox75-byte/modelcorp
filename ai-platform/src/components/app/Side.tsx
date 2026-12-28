@@ -31,6 +31,9 @@ export function Side({ chats, admin, credits, plan }: { chats: { id: string; tit
         </Link>
         <nav aria-label="Workspace">
           {[
+            ["Today", "/app/today"],
+            ["Customers", "/app/customers"],
+            ["Money", "/app/money"],
             ["Projects", "/app/projects"],
             ["Documents", "/app/documents"],
             ["Connections", "/app/connections"],

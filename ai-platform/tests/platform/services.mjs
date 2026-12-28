@@ -14,7 +14,10 @@ export const jwt = (claims) => {
 export const sql = (q) => execFileSync("psql", ["-qtAX", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 
-export const log = { ai: [], google: [], stripe: [], mcp: [] };
+export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+/** Supabase's file storage. */
+export const stored = new Map();
+export const log = { mail: [], ai: [], google: [], stripe: [], mcp: [] };
 /** Set by tests: decides what the "model" does. */
 export const ai = { reply: null, status: null, delay: 0 };
 export const stripeState = { subs: [], failCancel: false };
@@ -164,7 +167,22 @@ function stripe(q, r, path, body) {
   json(r, { error: { message: "unknown" } }, 404);
 }
 
+async function storage(q, r, path) {
+  const parts = [];
+  for await (const d of q) parts.push(d);
+  const body = Buffer.concat(parts);
+  if (!q.headers.authorization?.includes(".")) return json(r, {}, 401);
+  if (path === "/object/list/files") return json(r, [...stored.keys()].filter((k) => k.startsWith(JSON.parse(body).prefix + "/")).map((k) => ({ name: k.split("/")[1] })));
+  if (q.method === "DELETE") return JSON.parse(body).prefixes.forEach((k) => stored.delete(k)), json(r, []);
+  const key = path.replace(/^\/object\/files\//, "").split("?")[0];
+  if (q.method === "POST") return stored.set(key, { body, type: q.headers["content-type"] }), json(r, { Id: "x", Key: `files/${key}` });
+  const f = stored.get(key);
+  if (!f) return json(r, { statusCode: "404", error: "not_found", message: "Object not found" }, 400);
+  r.writeHead(200, { "content-type": f.type }).end(f.body);
+}
+
 export const server = http.createServer(async (q, r) => {
+  if (q.url.startsWith("/storage/v1")) return storage(q, r, q.url.slice(11));
   const body = q.url.startsWith("/rest/") ? "" : await read(q);
   const cut = (p) => q.url.slice(p.length);
   try {
@@ -175,6 +193,8 @@ export const server = http.createServer(async (q, r) => {
     }
     if (q.url.startsWith("/auth/v1")) return auth(q, r, cut("/auth/v1").split("?redirect")[0], body);
     if (q.url.startsWith("/anthropic/")) return await anthropic(q, r, body);
+    if (q.url.startsWith("/resend/")) return log.mail.push(JSON.parse(body)), json(r, { id: "mail" });
+    if (q.url.startsWith("/openai/images")) return json(r, { created: 1, data: [{ b64_json: PNG.toString("base64") }] });
     if (q.url.startsWith("/openai/")) return openai(r, body);
     if (q.url.startsWith("/google")) return google(q, r, cut("/google"), body);
     if (q.url.startsWith("/v1/")) return stripe(q, r, q.url, body);

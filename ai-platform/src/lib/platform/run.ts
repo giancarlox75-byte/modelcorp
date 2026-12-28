@@ -2,6 +2,7 @@ import "server-only";
 import { convertToModelMessages, generateId, generateText, isStepCount, isToolUIPart, streamText, toUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import { getPlan } from "@/config/plans";
 import { db, logActivity, logError, must, type Account } from "./db";
+import { fileIdIn, filesForModel } from "./files";
 import { modelOptions, modelsFor, options, searchTool, type Choice } from "./models";
 import { instructions } from "./prompt";
 import { buildTools } from "./tools";
@@ -9,7 +10,7 @@ import { credits, record } from "./usage";
 
 export type Meta = { labels?: Record<string, string>; model?: string };
 export type ChatMessage = UIMessage<Meta>;
-export type Ask = { text: string } | { approvals: { id: string; approved: boolean }[] };
+export type Ask = { text: string; files?: string[] } | { approvals: { id: string; approved: boolean }[] };
 
 /** A problem the customer can understand and act on. */
 export class Problem extends Error {
@@ -59,12 +60,17 @@ export function dropWaiting(m: ChatMessage): ChatMessage {
 }
 
 /** What the model sees of earlier turns: words and our own tools' results, in a form any provider accepts. */
-export function forModel(messages: ChatMessage[]): ChatMessage[] {
+export function forModel(messages: ChatMessage[], files: Awaited<ReturnType<typeof filesForModel>>): ChatMessage[] {
   return messages
     .map((m) => ({
       ...m,
       parts: m.parts
-        .filter((p) => (p.type === "text" && p.text) || p.type === "step-start" || (isToolUIPart(p) && !p.providerExecuted))
+        .flatMap((p): Part[] => {
+          if (p.type !== "file") return [p];
+          const f = files.get(fileIdIn(p.url) ?? "");
+          return [f ?? { type: "text", text: `[The file "${p.filename}" was deleted.]` }];
+        })
+        .filter((p) => p.type === "file" || (p.type === "text" && p.text) || p.type === "step-start" || (isToolUIPart(p) && !p.providerExecuted))
         .map((p) => {
           const { providerMetadata: _a, callProviderMetadata: _b, resultProviderMetadata: _c, ...rest } = p as Part & Record<string, unknown>;
           return rest as Part;
@@ -107,10 +113,13 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
         if (JSON.stringify(next) !== JSON.stringify(last)) await saveMessage(account.id, chatId, next);
         history[history.length - 1] = next;
       }
-      const m: ChatMessage = { id: generateId(), role: "user", parts: [{ type: "text", text: ask.text }] };
+      const wanted = ask.files ?? [];
+      const found = wanted.length ? await must(db().from("files").select("id, name, type").eq("account_id", account.id).in("id", wanted)) : [];
+      if (found.length !== new Set(wanted).size) throw new Problem("A file you attached is no longer there. Attach it again.");
+      const m: ChatMessage = { id: generateId(), role: "user", parts: [...found.map((f): Part => ({ type: "file", mediaType: f.type, filename: f.name, url: `/api/files/${f.id}` })), { type: "text", text: ask.text }] };
       await saveMessage(account.id, chatId, m);
       history.push(m);
-      if (chat.title === "New chat") titling = title(account.id, chatId, ask.text);
+      if (chat.title === "New chat") titling = title(account.id, chatId, ask.text || found.map((f) => f.name).join(", "));
     } else {
       if (last?.role !== "assistant") throw new Problem("There's nothing waiting for approval.", 409);
       const { message, decided, complete } = decide(last, ask.approvals);
@@ -138,7 +147,8 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
     }, 3000);
 
     const system = await instructions(account, chat.project_id, connected, routine);
-    const modelMessages = await convertToModelMessages(forModel(history), { tools, ignoreIncompleteToolCalls: true });
+    const files = await filesForModel(account.id, history.flatMap((m) => (m.role === "user" ? m.parts.flatMap((p) => (p.type === "file" ? (fileIdIn(p.url) ?? []) : [])) : [])));
+    const modelMessages = await convertToModelMessages(forModel(history, files), { tools, ignoreIncompleteToolCalls: true });
 
     const attempt = (choice: Choice) => {
       let written = 0;
@@ -164,12 +174,12 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
         },
         onAbort: async () => {
           // A stopped reply was still generated, so charge an estimate of it.
-          const inputTokens = spent || Math.ceil((system.length + JSON.stringify(modelMessages).length) / 4);
+          const inputTokens = spent || Math.ceil((system.length + JSON.stringify(modelMessages, (_, v) => (typeof v === "string" && v.startsWith("data:") ? v.slice(0, 8000) : v)).length) / 4);
           if (written) await record(account.id, chatId, "stopped", choice, { inputTokens, outputTokens: Math.ceil(written / 3), totalTokens: 0 } as Parameters<typeof record>[4]);
         },
         onToolExecutionEnd: async (e) => {
           const name = e.toolCall.toolName;
-          if (["set_plan", "read_document"].includes(name)) return;
+          if (["set_plan", "read_document", "read_file", "calculate"].includes(name)) return;
           await logActivity({ account_id: account.id, chat_id: chatId, action: labels[name] ?? name, detail: summary(e.toolCall.input), outcome: e.toolOutput.type === "tool-error" ? "failed" : "done" });
         },
         onError: async ({ error }) => {

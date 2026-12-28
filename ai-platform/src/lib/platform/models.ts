@@ -70,9 +70,22 @@ export function modelOptions(plan: string) {
 
 export const providerNames: Record<Provider, string> = { anthropic: "Claude", openai: "OpenAI", google: "Gemini" };
 
-/** Each provider brings its own web search. Gemini's can't be combined with our tools, so it goes without. */
+/** Draws pictures. Claude can't, so this uses OpenAI's image model and is off until it's set up. */
+export function imageModel() {
+  const { OPENAI_API_KEY: apiKey, IMAGE_MODEL: id } = process.env;
+  const dollars = Number(process.env.IMAGE_PRICE);
+  return apiKey && id && dollars > 0 ? { id, dollars, model: createOpenAI({ apiKey, baseURL: base("OPENAI_BASE_URL") }).image(id) } : null;
+}
+
+/**
+ * Each provider brings its own web search. Gemini's can't be combined with our tools, so it goes without.
+ * Claude can also open pages, but only at addresses already in the conversation, so a page can't trick it into sending data out.
+ */
 export function searchTool(c: Choice, maxUses = 5): ToolSet {
-  if (c.provider === "anthropic") return { web_search: createAnthropic({ apiKey: "unused" }).tools.webSearch_20260318({ maxUses }) } as ToolSet;
+  if (c.provider === "anthropic") {
+    const { webSearch_20260318, webFetch_20260318 } = createAnthropic({ apiKey: "unused" }).tools;
+    return { web_search: webSearch_20260318({ maxUses }), web_fetch: webFetch_20260318({ maxUses, maxContentTokens: 20_000 }) } as ToolSet;
+  }
   if (c.provider === "openai") return { web_search: createOpenAI({ apiKey: "unused" }).tools.webSearch({}) } as ToolSet;
   return {};
 }
