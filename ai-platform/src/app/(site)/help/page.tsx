@@ -19,10 +19,13 @@ export default function HelpPage() {
               { q: "Do I need to talk to anyone to set it up?", a: "No. Sign-up, connections, billing, cancelling and deleting your data are all things you do yourself." },
               { q: "Which AI does it use?", a: "Anthropic's Claude models. Choose Opus, Sonnet or Haiku on any plan, and Fable on Pro and Business, or let ModelCorp choose. Models from OpenAI and Google are planned." },
               { q: "Which apps can I connect?", a: `${connectors.map((c) => c.name).join(", ")}, and any other service that supports MCP. The Updates page lists what's planned.` },
-              { q: "Will it do things without asking?", a: "It will search, read, write drafts in the chat and save documents without asking. Sending email, or changing anything in a connected app, always waits for your approval." },
+              { q: "Will it do things without asking?", a: "It will search, read, write drafts and save documents, customers, tasks and records in your own workspace without asking. Sending email, finishing an invoice, publishing a website, or changing anything in a connected app always waits for your approval." },
               { q: "How is this different from an AI assistant?", a: "It's built around finishing work: projects that remember, approvals before every action, routines, and one place for your apps. Some assistants do parts of this too, so try both." },
-              { q: "Can it publish a website or run my ads?", a: "Not yet. It makes a complete one-page website you can download and put online with any host, and it writes ads for you to place." },
-              { q: "How do I delete my data?", a: "In Settings, choose Delete this workspace. That cancels the subscription and removes the chats, documents and connections." },
+              { q: "Can it put my website online?", a: "Yes. It makes a one-page website and, once you approve, puts it online at a ModelCorp address. You can also download it for any other host. Using your own domain is planned." },
+              { q: "Can I run my whole business in it?", a: "You can keep customers, tasks, quotes, invoices, income and costs in it, next to the chat. It doesn't collect card payments, connect to your bank, run payroll or file taxes. For those, connect or keep the service you use." },
+              { q: "Which files can I give it?", a: "PDFs, photos, Word (.docx), Excel (.xlsx), CSV and text files, up to 10 MB each and five to a message." },
+              { q: "Can it run my ads?", a: "Not yet. It writes the ads and the plan, and you place them." },
+              { q: "How do I delete my data?", a: "In Settings, choose Delete this workspace. That cancels the subscription and removes everything in it: chats, documents, files, customers, invoices, live websites and connections." },
             ]}
           />
         </div>

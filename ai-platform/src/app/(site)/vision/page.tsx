@@ -14,7 +14,7 @@ export default function VisionPage() {
         <h2>Now</h2>
         <p>One chat, several specialists, the first few apps, and approvals you can rely on. Useful on its first day, for one person or a small team.</p>
         <h2>Next</h2>
-        <p>More of the apps people already run on, and finished work that goes further: websites that publish, books that reconcile, campaigns that launch when you say so.</p>
+        <p>More of the apps people already run on, and finished work that goes further: websites on your own domain, books that reconcile, campaigns that launch when you say so.</p>
         <h2>In the long run</h2>
         <p>We imagine an operating system for work: it understands how your business runs, coordinates the specialists to improve it, and leaves the decisions with you. That&rsquo;s a vision, not a product announcement. <Link href="/updates">See what exists today</Link>.</p>
       </PageBody>

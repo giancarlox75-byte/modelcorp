@@ -34,7 +34,8 @@ export async function publish(account: Account, document_id: string, address: st
 export function livePage(slug: string, html: string, credit: boolean) {
   const base = siteLink(slug);
   const foot = credit ? `<p style="margin:0;padding:14px;background:#0a0a0a;color:#fff;font:14px/1.4 sans-serif;text-align:center">Made with <a href="${siteUrl()}/?from=site" style="color:#fff">ModelCorp</a></p>` : "";
-  const page = html.replace(PICTURE, `${base}/$1`).replace(/(\baction\s*=\s*["']?)mcform\b/gi, `$1${base}/lead`);
+  // A page that sends its visitors straight elsewhere is only useful for scams.
+  const page = html.replace(/<meta\b[^>]*\brefresh\b[^>]*>/gi, "").replace(PICTURE, `${base}/$1`).replace(/(\baction\s*=\s*["']?)mcform\b/gi, `$1${base}/lead`);
   const cut = page.toLowerCase().lastIndexOf("</body>");
   return cut < 0 ? page + foot : page.slice(0, cut) + foot + page.slice(cut);
 }

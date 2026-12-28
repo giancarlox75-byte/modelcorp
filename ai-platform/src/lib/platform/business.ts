@@ -158,9 +158,9 @@ export async function invoiceFromQuote(a: Account, id: string) {
   return (await must(db().from("invoices").insert({ account_id: a.id, kind: "invoice", number: 0, contact_id, customer_name, customer_email, customer_address, currency, items, tax_percent, total_cents, note }).select("*").single())) as Invoice;
 }
 
-/** The customer of our customer pressed Accept on a quote. */
+/** The customer of our customer pressed Accept on a quote. A day's grace covers time zones. */
 export async function acceptQuote(token: string) {
-  const [q] = (await must(db().from("invoices").update({ status: "accepted", updated_at: new Date().toISOString() }).eq("token", token).eq("kind", "quote").eq("status", "sent").select("*"))) as Invoice[];
+  const [q] = (await must(db().from("invoices").update({ status: "accepted", updated_at: new Date().toISOString() }).eq("token", token).eq("kind", "quote").eq("status", "sent").or(`due_on.is.null,due_on.gte.${new Date(Date.now() - 864e5).toISOString().slice(0, 10)}`).select("*"))) as Invoice[];
   if (!q) return null;
   await must(db().from("tasks").insert({ account_id: q.account_id, contact_id: q.contact_id, title: `${q.customer_name} accepted ${invoiceName(q).toLowerCase()} for ${cash(q.total_cents, q.currency)}. Plan the work and send the invoice.`.slice(0, 200), source: "quote" }).select("id"));
   await logActivity({ account_id: q.account_id, action: `${invoiceName(q)} was accepted`, detail: `${q.customer_name}, ${cash(q.total_cents, q.currency)}`, outcome: "done" });

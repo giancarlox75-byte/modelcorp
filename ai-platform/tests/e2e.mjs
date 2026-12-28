@@ -74,8 +74,11 @@ async function crawl() {
 async function header() {
   const p = await open("/");
   const btn = p.getByRole("button", { name: "Platform" });
+  // React has to take over the page before a key press can count.
+  await btn.evaluate(async (e) => { while (!Object.keys(e).some((k) => k.startsWith("__react"))) await new Promise((r) => setTimeout(r, 20)); });
   await btn.focus();
   await p.keyboard.press("Enter");
+  await p.locator(".dropdown").waitFor({ timeout: 3000 }).catch(() => {});
   ok("dropdown opens from the keyboard", await p.locator(".dropdown").isVisible());
   const box = await p.locator(".dropdown").boundingBox();
   ok("dropdown stays on screen", box.x >= 0 && box.x + box.width <= 1440);

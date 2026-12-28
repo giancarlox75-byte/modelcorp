@@ -48,6 +48,7 @@ export const modules: Module[] = [
       ["Memory", "It remembers your business and your goals. You can read and delete anything it remembers."],
       ["Your choice of model", "Pick from four Claude models in any chat, or let ModelCorp choose. Models from OpenAI and Google are planned."],
       ["Web search", "Current facts, with links to where they came from."],
+      ["Exact sums", "Totals are worked out by a calculator, not guessed by the AI."],
       ["Plain answers", "What it found, what it estimated and what it couldn't find are kept apart."],
     ],
   },
@@ -56,7 +57,7 @@ export const modules: Module[] = [
     name: "Model Business Intelligence",
     status: "available",
     line: "Finds what you're missing.",
-    summary: "Ask it to look at your business. It searches the apps you connected and the web, then tells you what's slipping, what to do first and how sure it is.",
+    summary: "Ask it to look at your business. It searches your records, the apps you connected and the web, then tells you what's slipping, what to do first and how sure it is.",
     ask: "Look at my business and find what I'm missing.",
     why: "A dashboard shows you numbers and leaves the thinking to you. ModelCorp does the reading, then hands you a short list and offers to do the first item.",
     capabilities: [
@@ -81,6 +82,22 @@ export const modules: Module[] = [
       ["Routines", "Work that repeats every day, week or month, while you do something else."],
       ["Stop and pause", "Stop one reply, or pause the whole workspace."],
       ["Activity", "Every action, and every decision you made, with its time."],
+    ],
+  },
+  {
+    slug: "office",
+    name: "Model Office",
+    status: "available",
+    line: "Runs the everyday business.",
+    summary: "Your customers, tasks, quotes, invoices and money live in the same place as the chat. An inquiry becomes a customer, then a quote, then a paid invoice, and ModelCorp does the steps in between.",
+    ask: "Write Ana a quote for two oak shelves, and remind me to call her on Friday.",
+    why: "Running a small business usually means five subscriptions that don't talk to each other. When the records and the AI share one home, you can simply say what happened, and it's written down, followed up and added up.",
+    capabilities: [
+      ["Customers", "A list that fills itself from your website, your chats or a spreadsheet you attach."],
+      ["Today", "Tasks, people to get back to, late invoices and quotes without an answer, on one page."],
+      ["Quotes and invoices", "Numbered, totaled and sent as a private link. Your customer can accept a quote with one click."],
+      ["Money", "What came in and went out, by month and category. Attach receipts and have them recorded."],
+      ["What it isn't", "It doesn't collect card payments, connect to your bank or file your taxes. Your invoice shows your own payment link or bank details."],
     ],
   },
   {
@@ -134,15 +151,16 @@ export const modules: Module[] = [
     name: "Model Studio",
     status: "available",
     line: "Makes the thing you need.",
-    summary: "Plans, reports, email series, tables and one-page websites, saved as documents you can open, copy, download and ask to change.",
+    summary: "Plans, reports, email series, tables and one-page websites. Open them, change them by asking or by hand, and put a website online when you're happy with it.",
     ask: "Build me a website for my dog grooming business.",
     why: "Finished work shouldn't be buried in a conversation. Anything worth keeping gets its own page, and each change keeps the document up to date.",
     capabilities: [
       ["Documents", "Business plans, proposals, marketing plans and guides."],
-      ["Websites", "A complete one-page site as a file, with a preview. You put it online with any host."],
-      ["Tables", "Lists and comparisons you can copy into a spreadsheet."],
+      ["Websites", "A complete one-page site, online at a ModelCorp address once you approve it. Messages from its contact form become customers and tasks."],
+      ["Your files", "Attach PDFs, photos, Word, Excel and CSV files, and work from what's in them."],
+      ["Earlier versions", "Every change is kept, so you can go back."],
       ["Honest gaps", "Where a fact is missing you'll see a [placeholder], not an invention."],
-      ["Publishing for you", "Planned. Today you download the file."],
+      ["Pictures and your own domain", "Planned."],
     ],
   },
   {
@@ -182,7 +200,7 @@ export type Agent = { name: string; does: string; uses: string; never: string };
 
 /** The specialists in lib/platform/tools.ts, in plain words. */
 export const agents: Agent[] = [
-  { name: "ModelCorp", does: "Talks with you, makes the plan, briefs the others and does the approved work.", uses: "Your chat, your documents and the apps you connect", never: "Sends or changes anything without your yes" },
+  { name: "ModelCorp", does: "Talks with you, makes the plan, briefs the others and does the approved work.", uses: "Your chat, files, records and the apps you connect", never: "Sends or changes anything without your yes" },
   { name: "Researcher", does: "Finds facts on the web, with a link and a date for each.", uses: "Its brief and the web", never: "Guesses when it can't find something" },
   { name: "Analyst", does: "Works through numbers and options, and shows the calculation.", uses: "Its brief and the web", never: "Hides an assumption" },
   { name: "Strategist", does: "Recommends one course, says why, and lists the first steps.", uses: "Its brief and the web", never: "Hands you a menu and walks away" },

@@ -26,7 +26,7 @@ async function person(email, plan = "", ask = "") {
   const p = await ctx.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => problems.push(`${email} ${p.url()}: ${e.message}`));
-  p.on("console", (m) => m.type() === "error" && !/status of 4\d\d|Blocked script execution/.test(m.text()) && problems.push(`${email} ${p.url()}: ${m.text()}`));
+  p.on("console", (m) => m.type() === "error" && !/status of 4\d\d|Blocked script execution|Refused to execute the redirect/.test(m.text()) && problems.push(`${email} ${p.url()}: ${m.text()}`));
   if (ask) {
     await p.goto(BASE);
     await p.fill("#ask-hero", ask);
@@ -156,7 +156,7 @@ try {
   ai.reply = () => ({ text: "word ".repeat(400) });
   await say(p, "Write a lot");
   await p.waitForSelector("text=word word word");
-  const busy = await p.evaluate(async (id) => (await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: id, ask: { text: "second" } }) })).status, chat);
+  const busy = await p.evaluate(async (id) => (await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: id, timezone: "Not/AZone", ask: { text: "second" } }) })).status, chat);
   ok("one reply at a time in a chat", busy === 409, String(busy));
   await p.click(".composer >> text=Stop");
   const t0 = Date.now();
@@ -192,7 +192,7 @@ try {
   ok("the customer's chosen model answers", last().model === "claude-sonnet-5-6", last().model);
   await settled(p);
   await p.reload();
-  ok("the choice is remembered", (await p.inputValue(".picker select")) === "claude-sonnet-5-6");
+  ok("the choice is remembered", await until(async () => (await p.inputValue(".picker select")) === "claude-sonnet-5-6"));
   const sneaky = await p.evaluate(async (chatId) => { const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId, model: "claude-fable-5-2", ask: { text: "hi" } }) }); return [r.status, (await r.json()).error]; }, chat);
   ok("the server refuses a model the plan doesn't include", sneaky[0] === 402 && sneaky[1].includes("Pro and Business"), JSON.stringify(sneaky));
   await p.selectOption(".picker select", "auto");
@@ -454,8 +454,14 @@ try {
   await anon.goto(`${BASE}/i/${token}`);
   await shot(anon, "public-quote");
   ok("the customer sees the quote", ((b) => ["Quote 0001", "Oak shelf", "$573.73", "1 Mill Lane"].every((t) => b.includes(t)))(await anon.innerText("body")));
+  sql(`update invoices set due_on = current_date - 3 where id='${q}'`);
   await anon.click("text=Accept this quote");
-  await anon.waitForSelector(".paper-state");
+  await anon.waitForSelector("text=This quote has run out");
+  ok("a quote that ran out can't be accepted, even from an open page", sql("select status from invoices") === "sent");
+  sql(`update invoices set due_on = current_date + 9 where id='${q}'`);
+  await anon.reload();
+  await anon.click("text=Accept this quote");
+  await anon.waitForSelector(".bill-state");
   ok("and can accept it, which tells the owner", sql("select status from invoices") === "accepted" && sql("select count(*) from tasks where source='quote'") === "1" && (await until(() => log.mail.some((m) => m.to[0] === "owner@example.com" && m.subject.includes("accepted")))));
 
   await p.goto(`${BASE}/app/money/${q}`);
@@ -475,13 +481,13 @@ try {
   ok("the invoice says how to pay", (await anon.innerText("body")).includes("pay.example/acme"));
   ok("the lead became a customer", sql("select stage from contacts where name='Bo Bell'") === "customer");
   await p.click("text=Mark paid");
-  await p.waitForSelector(".paper-state");
+  await p.waitForSelector(".bill-state");
   ok("paid: the money is recorded once", sql("select concat(count(*), ' ', sum(amount_cents)) from entries") === "1 58455");
   await p.click("text=paid after all");
   await p.waitForSelector("text=Mark paid");
   ok("and taken back with it", sql("select count(*) from entries") === "0" && sql("select status from invoices where kind='invoice'") === "sent");
   await p.click("text=Mark paid");
-  await p.waitForSelector(".paper-state");
+  await p.waitForSelector(".bill-state");
   await p.goto(`${BASE}/app/money`);
   await p.fill("#amount", "1,120.40");
   await p.fill("#category", "Materials");
@@ -506,7 +512,7 @@ try {
   await turn("Draw my shop", tools({ name: "create_picture", input: { title: "Shop front", description: "A small kitchen shop at dawn", shape: "wide" } }));
   const pic = sql("select id from files where made");
   ok("it makes a picture, shows it and charges for it", (await p.locator(".made-picture img").count()) === 1 && sql("select cost_micros from usage where purpose='picture'") === "50000");
-  await turn("Make a site", tools({ name: "create_document", input: { title: "Acme site", kind: "website", content: `<!DOCTYPE html><html><body><h1>Acme Kitchens</h1><script>document.title="hacked"</script><img src="mcfile:${pic}" alt="Shop"><form method="post" action="mcform"><input name="name"><input name="email"><textarea name="message"></textarea><input name="room"><button>Send</button></form></body></html>` } }));
+  await turn("Make a site", tools({ name: "create_document", input: { title: "Acme site", kind: "website", content: `<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0;url=https://evil.example"></head><body><h1>Acme Kitchens</h1><script>document.title="hacked"</script><img src="mcfile:${pic}" alt="Shop"><form method="post" action="mcform"><input name="name"><input name="email"><textarea name="message"></textarea><input name="room"><button>Send</button></form></body></html>` } }));
   const site = sql("select id from documents where title='Acme site'");
   await turn("Tweak it", tools({ name: "update_document", input: { id: site, edits: [{ find: "<h1>Acme Kitchens</h1>", replace: "<h1>Acme Kitchens $& Co</h1>" }] } }));
   ok("small changes don't need a rewrite, and the old version is kept", sql(`select version from documents where id='${site}'`) === "2" && sql(`select content from documents where id='${site}'`).includes("Kitchens $& Co</h1>") && sql(`select count(*) from document_versions where document_id='${site}'`) === "1");
@@ -516,7 +522,7 @@ try {
   const live = await anon.goto(`${BASE}/s/acme-kitchens`);
   await sleep(300);
   await shot(anon, "live-site");
-  ok("approving puts it online, without its scripts", live.status() === 200 && (await anon.innerText("h1")) === "Acme Kitchens $& Co" && (await anon.title()) !== "hacked" && live.headers()["content-security-policy"].includes("sandbox"));
+  ok("approving puts it online, without its scripts", live.status() === 200 && (await anon.innerText("h1")) === "Acme Kitchens $& Co" && (await anon.title()) !== "hacked" && anon.url().endsWith("/s/acme-kitchens") && live.headers()["content-security-policy"].includes("sandbox"));
   ok("its picture is public, and no other file is", (await anon.evaluate(() => document.querySelector("img").naturalWidth)) === 1 && (await fetch(`${BASE}/s/acme-kitchens/${pic}`)).status === 200 && (await fetch(`${BASE}/s/acme-kitchens/${png}`)).status === 404);
   await anon.fill("[name=name]", "Dee <b>Fox</b>");
   await anon.fill("[name=email]", "dee@example.com");
@@ -558,9 +564,18 @@ try {
   ok("the new records are private in the database too", (await Promise.all(["contacts", "tasks", "invoices", "entries", "sites", "document_versions"].map(async (t) => (await (await direct(theirs, `/${t}`)).json()).length === 0 && (await direct(mine, `/${t}`)).status === 200))).every(Boolean));
   for (const path of [`/app/customers/${bo}`, `/app/money/${q}`]) ok(`a stranger can't open ${path.split("/")[2]}`, (await x.goto(BASE + path)).status() === 404);
 
+  sql(`insert into chats (account_id, title, updated_at) select '${acct}', 'Old chat ' || n, now() - interval '90 days' from generate_series(1, 45) n`);
+  sql(`update chats set title='100% oak_shelf', updated_at=now() - interval '99 days' where title='Old chat 7'`);
+  await p.goto(`${BASE}/app`);
+  await p.click("text=All chats");
+  await p.fill("#q", "oak_ 100%");
+  await p.click("button:has-text('Search')");
+  await until(() => p.url().includes("q="));
+  ok("old chats can be found by name", (await p.locator(".app-page .list li").count()) === 1 && (await p.innerText(".app-page .list")).includes("100% oak_shelf"));
+
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
+    const pages = ["/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
     await Promise.all(
       [1440, 390, 320].map(async (w) => {
         const v = await p.context().newPage();

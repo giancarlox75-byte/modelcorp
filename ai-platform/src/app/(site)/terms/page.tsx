@@ -17,6 +17,8 @@ export default function TermsPage() {
         <p>Results can be wrong, incomplete or out of date. Check them before you rely on them. Nothing here is legal, financial, tax or medical advice.</p>
         <h2>Your work is yours</h2>
         <p>You keep the rights to what you put in and what you make. You let us process it only as needed to run the service.</p>
+        <h2>Your websites and invoices</h2>
+        <p>You&rsquo;re responsible for what you publish and send, for the taxes and wording your invoices need, and for how you use your customers&rsquo; details. Don&rsquo;t publish anything that deceives people, copies someone else or asks for passwords or card numbers. We may take a website down if it does.</p>
         <h2>What&rsquo;s not allowed</h2>
         <p>Breaking the law, spam, fraud, harming people, attacking the service or getting around its limits, reselling it without permission. We may suspend accounts that do these things.</p>
         <h2>Paying</h2>

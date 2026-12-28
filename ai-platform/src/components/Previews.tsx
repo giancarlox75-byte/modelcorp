@@ -84,6 +84,17 @@ export const previews: Record<string, () => React.ReactNode> = {
       ]}
     />
   ),
+  office: () => (
+    <Rows
+      rows={[
+        ["9:02", "Ana Ortiz writes through the website. She's added as a lead."],
+        ["9:03", "Quote 0012 is drafted: two oak shelves, $480."],
+        ["9:10", "You approve it. She gets a private link."],
+        ["Tuesday", "She accepts. The invoice is ready to check."],
+        ["Friday", "Paid. $480 is added to this month."],
+      ]}
+    />
+  ),
   agents: () => <AgentsTable />,
   connect: Connect,
   research: () => (

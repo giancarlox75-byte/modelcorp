@@ -14,7 +14,7 @@ With no settings filled in, the site works and the forms say accounts aren't ope
 
 Do these in order. Each one switches on as soon as its settings are present.
 
-1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` in its SQL editor. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
+1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` and then `0002_business.sql` in its SQL editor. The second also makes the private storage space for files. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
 2. **AI.** Add an Anthropic API key, and set a monthly spending limit in the Anthropic console. Add OpenAI or Gemini as a backup if you like. The default Claude model requires the provider's standard 30-day data retention.
 3. **Billing.** In Stripe, create the Pro and Business products with a monthly and an annual price each, matching `src/config/plans.ts`. Point a webhook at `<site>/api/stripe` for `customer.subscription.created`, `.updated` and `.deleted`. In the customer portal settings, allow switching between the four prices and cancelling at the end of the period.
 4. **Google.** Create an OAuth web client with the redirect address `<site>/app/connections/callback`, and enable the Gmail and Calendar APIs. Reading Gmail is a restricted permission: until Google has verified the app, which includes a yearly outside security assessment, only test users you list (up to 100) can connect.
@@ -27,9 +27,11 @@ Do these in order. Each one switches on as soon as its settings are present.
    $$);
    ```
 
-6. **Yourself.** Put your address in `ADMIN_EMAILS`, sign in, and open `/app/admin` for revenue, usage, AI costs, errors, feedback and what's still switched off.
-7. **Try each connection** in `src/config/connectors.ts` with a real account. They were tested against stand-ins only. Remove any that fail. Some services must approve an app like this one first.
-8. **Have a lawyer read** the terms, privacy and cookie pages, then `npm run deploy`.
+6. **Emails to customers of ModelCorp.** Optional. Make a [Resend](https://resend.com) account, confirm your domain, and set `RESEND_API_KEY` and `EMAIL_FROM`. Owners then hear about website inquiries, accepted quotes and finished routines, and invited teammates get their link.
+7. **Pictures.** Optional. Set `OPENAI_API_KEY`, `IMAGE_MODEL` and `IMAGE_PRICE` to let the AI make pictures, then remove them from "Planned" under Model Studio in `src/config/platform.ts`.
+8. **Yourself.** Put your address in `ADMIN_EMAILS`, sign in, and open `/app/admin` for revenue, usage, AI costs, errors, feedback and what's still switched off.
+9. **Try each connection** in `src/config/connectors.ts` with a real account. They were tested against stand-ins only. Remove any that fail. Some services must approve an app like this one first.
+10. **Have a lawyer read** the terms, privacy and cookie pages, then `npm run deploy`.
 
 `NEXT_PUBLIC_` values are fixed when the site is built, so rebuild after changing them.
 
@@ -37,6 +39,8 @@ Do these in order. Each one switches on as soon as its settings are present.
 
 - **Costs are capped by credits.** One credit pays for one US cent of AI. A free account can cost up to about $1 a month, Pro up to $15 and Business up to $50, before hosting and payment fees. A reply already under way can go slightly over.
 - **Anyone can make a free account.** Turn on Supabase's CAPTCHA and rate limits before you advertise.
+- **Customers' websites** are served from your own address, under `/s/`. They can't run scripts or collect anything except messages to their owner. Someone could still publish a scam, so read reports and use *Take down a website* on the admin page.
+- **Invoices** are simple ones. Some countries require more, such as registered e-invoicing.
 - **Long replies on Cloudflare.** If a customer closes the page, Cloudflare allows the work about 30 more seconds. What was finished by then is kept. Routines run through the same limit, so watch them on the admin page.
 
 ## Where to change things
@@ -48,6 +52,8 @@ Do these in order. Each one switches on as soon as its settings are present.
 - `src/config/scenarios.ts`, `findings.ts`: the demo and its fictional company
 - `src/lib/platform/prompt.ts`: how the AI behaves
 - `src/lib/platform/models.ts`: AI models and what they cost
+- `src/lib/platform/business.ts`: rules for customers, tasks, quotes, invoices and money
+- `src/lib/platform/files.ts`, `sites.ts`: files and live websites
 - `src/lib/platform/tools.ts`: what the AI can do, and what needs approval
 - `src/app/globals.css`, `src/app/app/app.css`: the look of the site and the app
 

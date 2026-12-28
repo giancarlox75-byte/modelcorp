@@ -54,6 +54,11 @@ export function Side({ chats, admin, credits, plan }: { chats: { id: string; tit
               <Label>{c.title}</Label>
             </Link>
           ))}
+          {chats.length >= 40 && (
+            <Link href="/app/chats" aria-current={on("/app/chats")}>
+              <Label>All chats</Label>
+            </Link>
+          )}
         </nav>
         <Link href="/app/settings#plan" className="side-credits">
           <span>{plan} plan</span>

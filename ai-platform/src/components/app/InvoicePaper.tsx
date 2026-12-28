@@ -9,18 +9,18 @@ export function InvoicePaper({ i, from }: { i: Invoice; from: { name: string; bu
   const t = totals(i.items, Number(i.tax_percent));
   const m = (c: number) => cash(c, i.currency);
   return (
-    <article className="paper white">
+    <article className="bill white">
       <header>
         <div>
           <h1>{invoiceName(i)}</h1>
-          {states[i.status] && <p className="paper-state">{states[i.status]}</p>}
+          {states[i.status] && <p className="bill-state">{states[i.status]}</p>}
         </div>
         <address>
           <b>{from.name}</b>
           {from.business_details && `\n${from.business_details}`}
         </address>
       </header>
-      <div className="paper-meta">
+      <div className="bill-meta">
         <address>
           <span>For</span>
           <b>{i.customer_name}</b>
@@ -54,7 +54,12 @@ export function InvoicePaper({ i, from }: { i: Invoice; from: { name: string; bu
           <tbody>
             {i.items.map((x, n) => (
               <tr key={n}>
-                <td>{x.description}</td>
+                <td>
+                  {x.description}
+                  <span className="each">
+                    {x.quantity} × {m(x.unit_cents)}
+                  </span>
+                </td>
                 <td>{x.quantity}</td>
                 <td>{m(x.unit_cents)}</td>
                 <td>{m(lineCents(x))}</td>
@@ -63,7 +68,7 @@ export function InvoicePaper({ i, from }: { i: Invoice; from: { name: string; bu
           </tbody>
         </table>
       </div>
-      <dl className="paper-total">
+      <dl className="bill-total">
         {t.tax > 0 && (
           <>
             <div>

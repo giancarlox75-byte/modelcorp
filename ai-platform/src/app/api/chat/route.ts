@@ -6,10 +6,18 @@ import { Problem, startRun } from "@/lib/platform/run";
 
 export const maxDuration = 800;
 
+const realZone = (timeZone: string) => {
+  try {
+    return Boolean(new Intl.DateTimeFormat("en", { timeZone }));
+  } catch {
+    return false;
+  }
+};
+
 const body = z.object({
   chatId: z.uuid(),
   model: z.string().max(100).optional(),
-  timezone: z.string().max(60).refine((t) => Intl.DateTimeFormat("en", { timeZone: t })).optional().catch(undefined),
+  timezone: z.string().max(60).refine(realZone).optional().catch(undefined),
   ask: z.union([
     z.strictObject({ text: z.string().trim().max(30_000), files: z.array(z.uuid()).max(5).optional() }).refine((a) => a.text || a.files?.length),
     z.strictObject({ approvals: z.array(z.object({ id: z.string().max(200), approved: z.boolean() })).min(1).max(50) }),

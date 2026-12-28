@@ -32,7 +32,7 @@ export const plans: Plan[] = [
     price: { monthly: 0, annual: 0 },
     cta: "Start free",
     limits: { credits: 100, projects: 3, seats: 1, connections: 1, sites: 1, storageMb: 50 },
-    includes: ["The whole chat, with specialists", "Claude Opus, Sonnet and Haiku", "Web research with sources", "Documents and websites", "Approvals and activity log"],
+    includes: ["The whole chat, with specialists", "Claude Opus, Sonnet and Haiku", "Web research with sources", "Customers, tasks, quotes and invoices", "One live website", "Approvals and activity log"],
   },
   {
     id: "pro",
@@ -49,6 +49,7 @@ export const plans: Plan[] = [
       "Claude Fable, for the hardest problems",
       "As many projects as you like",
       "As many connected apps as you like",
+      "Ten live websites, without our name on them",
       "Room for long research and daily routines",
     ],
   },
@@ -63,7 +64,7 @@ export const plans: Plan[] = [
       "Everything in Pro",
       "50 times Starter's credits",
       "Five people in one workspace",
-      "Shared projects, documents and memory",
+      "Shared customers, projects, documents and memory",
       "Owner controls for apps, billing and people",
     ],
   },
@@ -80,6 +81,8 @@ export const limitRows: { label: string; hint?: string; value: (p: Plan) => stri
   { label: "Projects", value: (p) => (p.limits.projects === null ? "Unlimited" : String(p.limits.projects)) },
   { label: "People", value: (p) => String(p.limits.seats) },
   { label: "Connected apps", value: (p) => (p.limits.connections === null ? "Unlimited" : String(p.limits.connections)) },
+  { label: "Live websites", value: (p) => String(p.limits.sites) },
+  { label: "File space", value: (p) => (p.limits.storageMb < 1000 ? `${p.limits.storageMb} MB` : `${p.limits.storageMb / 1000} GB`) },
 ];
 
 /** Feature comparison for /pricing. Order of values: starter, pro, business. */
@@ -92,6 +95,9 @@ export const comparison: { group: string; rows: [string, boolean | string, boole
       ["Claude Fable, the most capable", false, true, true],
       ["Web research with sources", true, true, true],
       ["Documents, tables and one-page websites", true, true, true],
+      ["PDF, photo, Word, Excel and CSV files", true, true, true],
+      ["Customers, tasks, quotes, invoices and money", true, true, true],
+      ["Websites without a ModelCorp line at the bottom", false, true, true],
       ["Approved actions in your apps", true, true, true],
       ["Routines", true, true, true],
     ],

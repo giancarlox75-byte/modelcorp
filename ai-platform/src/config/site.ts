@@ -2,7 +2,7 @@ export const site = {
   name: "ModelCorp",
   title: "ModelCorp: say what you want done",
   description:
-    "One AI chat that researches, plans, writes and does the work you approve, in the apps you already use. Start free.",
+    "One AI chat that researches, plans and does the work you approve, with your customers, invoices, website and apps in the same place. Start free.",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, ""),
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
   gtmId: process.env.NEXT_PUBLIC_GTM_ID || "",

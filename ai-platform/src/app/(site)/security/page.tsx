@@ -14,12 +14,14 @@ export default function SecurityPage() {
           <li><b>Approval is enforced by the software.</b> The AI can&rsquo;t send or change anything in your apps by deciding to. The system holds the action until you approve it.</li>
           <li><b>What you see is what runs.</b> The approved action is kept on our side, so nothing can alter it after you say yes. Each approval works once.</li>
           <li><b>Read only means read only.</b> For Google, we ask Google for read access alone. For other apps, tools that can change things are removed.</li>
-          <li><b>Incoming text is not an instruction.</b> The AI is told to treat emails and web pages as information. If one tricks it anyway, the approval step is still there.</li>
+          <li><b>Incoming text is not an instruction.</b> The AI is told to treat emails, files, web pages and website messages as information. If one tricks it anyway, the approval step is still there.</li>
           <li><b>You can stop it.</b> Stop one reply, or pause the whole workspace.</li>
         </ul>
         <h2>How your data is kept</h2>
         <ul>
           <li><b>Separate accounts.</b> The database itself refuses to show one customer&rsquo;s records to another.</li>
+          <li><b>Private files.</b> Only your workspace can open them. A picture becomes public only when you use it on a live website.</li>
+          <li><b>Harmless websites.</b> Published pages can&rsquo;t run scripts, and their forms can only send to your own customer list.</li>
           <li><b>Encrypted keys.</b> The keys to your connected apps are encrypted before they&rsquo;re stored. We never see your passwords for them.</li>
           <li><b>No password here either.</b> You sign in with a link sent to your email.</li>
           <li><b>Card details stay with Stripe.</b> They never reach our servers.</li>

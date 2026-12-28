@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Closing, PageBody, PageHead } from "@/components/Page";
 
-export const metadata: Metadata = { title: "Documentation", description: "How to use ModelCorp: accounts, chats, projects, connections, approvals, routines and credits.", alternates: { canonical: "/docs" } };
+export const metadata: Metadata = { title: "Documentation", description: "How to use ModelCorp: accounts, chats, files, customers, invoices, websites, connections, approvals, routines and credits.", alternates: { canonical: "/docs" } };
 
 export default function DocsPage() {
   return (
@@ -18,6 +18,13 @@ export default function DocsPage() {
         </ol>
         <h2 id="chat">Chats and projects</h2>
         <p>A project keeps a goal together with its chats, documents and memory. ModelCorp remembers lasting facts, such as what you sell or when you deliver. You can read them and delete any of them in Settings.</p>
+        <h2 id="files">Files</h2>
+        <p>Press Attach, or drop files on the chat box. ModelCorp reads PDFs, photos, Word, Excel, CSV and text files, up to 10 MB each. They&rsquo;re kept in Documents, so you can use them again.</p>
+        <h2 id="business">Customers, tasks and money</h2>
+        <p>Say what happened: &ldquo;Ana wants two shelves, call her on Friday.&rdquo; ModelCorp adds the customer and the task. To bring in a list you already have, attach the spreadsheet and ask. You can also do all of it by hand in Today, Customers and Money.</p>
+        <p>Quotes and invoices start as drafts. Finishing one fixes its numbers and gives it a private link for your customer, who can print it, or accept a quote. Put your address and how to pay you in Settings once, and they&rsquo;re printed on each. When money arrives, mark the invoice paid and it&rsquo;s added up for you.</p>
+        <h2 id="websites">Websites</h2>
+        <p>Ask for a website, then approve putting it online or do it from its page in Documents. If it has a contact form, each message adds a customer and a task to reply. Changes stay private until you update the live site, and you can take it offline whenever you like. Live sites don&rsquo;t run scripts, so shops and booking systems need another service.</p>
         <h2 id="connections">Connections</h2>
         <p>Open Connections, choose an app and sign in at the app itself. For each one, pick what it allows:</p>
         <ul>
@@ -33,8 +40,8 @@ export default function DocsPage() {
         <p>AI work uses credits, and one credit covers one US cent of what the AI providers charge. Short questions use a few. Long research uses many. The app always shows what you have left. <Link href="/pricing">See plans</Link>.</p>
         <h2 id="limits">What it can&rsquo;t do</h2>
         <ul>
-          <li>Take payments, sign contracts, register a company, place ads or put a website online. It prepares those, and you finish them.</li>
-          <li>Open files you attach. Paste the text instead.</li>
+          <li>Take payments, sign contracts, register a company or place ads. It prepares those, and you finish them.</li>
+          <li>Read your bank account, run payroll or file taxes.</li>
           <li>Be right every time. Check anything that matters, and ask a professional about law, tax and health.</li>
         </ul>
       </PageBody>

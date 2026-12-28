@@ -22,7 +22,7 @@ export function Legend() {
 }
 
 export function Platform() {
-  const shown = ["intelligence", "business-intelligence", "execution", "agents", "connect"];
+  const shown = ["intelligence", "business-intelligence", "execution", "office", "agents", "connect"];
   const rest = modules.filter((m) => !shown.includes(m.slug));
   return (
     <section id="platform" className="platform white">
@@ -33,7 +33,7 @@ export function Platform() {
           <Legend />
         </div>
       </div>
-      {["intelligence", "business-intelligence", "execution"].map((slug) => (
+      {["intelligence", "business-intelligence", "execution", "office"].map((slug) => (
         <Feature key={slug} m={getModule(slug)!} />
       ))}
       <div className="wrap feature-wide">
