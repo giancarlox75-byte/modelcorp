@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const work = (due as { id: string; account_id: string; chat_id: string; title: string; request: string }[]).map(async (r) => {
     try {
       const account = (await must(db().from("accounts").select("*").eq("id", r.account_id).single())) as Account;
-      const { stream, done } = await startRun(account, r.chat_id, { text: r.request }, true);
+      const { stream, done } = await startRun(account, r.chat_id, { text: r.request }, { routine: true });
       await stream.cancel();
       await done;
     } catch (e) {

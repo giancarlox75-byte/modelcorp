@@ -34,15 +34,16 @@
 .turns { display: grid; gap: 30px; padding: 32px 0 20px; }
 .turn { min-width: 0; }
 .turn-assistant { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.said { width: fit-content; max-width: 88%; margin-left: auto; padding: 12px 18px; background: var(--raise); border-radius: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.said { width: fit-content; max-width: 88%; margin-left: auto; padding: 12px 18px; background: var(--raise); border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .working { min-height: 26px; color: var(--fg-2); padding: 0 0 12px; }
 .app-main > .working { padding-top: 40px; }
 
 .composer { position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 20px; background: var(--bg); }
 .newchat .composer { position: static; margin: 0; padding: 0; }
-.composer-box { display: flex; align-items: flex-end; gap: 10px; padding: 10px; border: 1px solid var(--line-2); border-radius: 6px; }
+.composer-box { padding: 10px; border: 1px solid var(--line-2); border-radius: 22px; }
+.composer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .composer-box:focus-within { border-color: var(--fg); }
-.composer-box textarea { flex: 1; min-width: 0; padding: 6px 8px; border: 0; resize: none; field-sizing: content; min-height: 44px; max-height: 38dvh; }
+.composer-box textarea { display: block; padding: 8px 12px; border: 0; resize: none; field-sizing: content; min-height: 44px; max-height: 38dvh; }
 .composer-box textarea:focus { outline: 0; }
 .composer-box textarea::placeholder { color: var(--fg-2); opacity: 1; }
 .composer-note { padding: 10px 0; }

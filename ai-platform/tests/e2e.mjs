@@ -109,6 +109,12 @@ async function hero() {
   ok("See it work goes to the demo", true);
   const e = await events(p);
   ok("hero events are recorded", e.includes("finding_open") && e.includes("hero_cta_click"));
+  await p.locator(".models-list button", { hasText: "Sonnet" }).click();
+  ok("choosing a model sets it in the ask box", (await p.locator(".hero .picker select").inputValue()) === "claude-sonnet-5-6" && (await p.locator("#ask-hero").evaluate((e) => e === document.activeElement)));
+  await p.waitForFunction(() => scrollY < 5);
+  ok("the background is drawn", (await p.locator(".engraving").getAttribute("data-on")) === "true");
+  await p.getByRole("button", { name: "Pause motion" }).click();
+  ok("the motion can be paused", await p.getByRole("button", { name: "Play motion" }).isVisible());
   await p.getByRole("button", { name: "Build me a website" }).click();
   ok("an example fills the box", (await p.locator("#ask-hero").inputValue()) === "Build me a website.");
   await p.locator("#ask-hero").press("Enter");

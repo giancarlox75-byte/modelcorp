@@ -7,6 +7,7 @@
 export type Events = {
   page_view: { path: string };
   /** The request itself is never recorded, only whether one was typed. */
+  model_pick: { model: string };
   ask_submit: { location: string; typed: boolean };
   hero_cta_click: { cta: "see_it_work" };
   cta_click: { cta: string; location: string };

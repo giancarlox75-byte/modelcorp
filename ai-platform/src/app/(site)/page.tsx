@@ -5,6 +5,7 @@ import { Demo } from "@/components/home/Demo";
 import { Difference } from "@/components/home/Difference";
 import { Final } from "@/components/home/Final";
 import { Hero } from "@/components/home/Hero";
+import { Models } from "@/components/home/Models";
 import { Platform } from "@/components/home/Platform";
 import { Problem } from "@/components/home/Problem";
 import { Setup } from "@/components/home/Setup";
@@ -28,6 +29,7 @@ export default function Home() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <Hero />
+      <Models />
       <Problem />
       <Demo />
       <Platform />

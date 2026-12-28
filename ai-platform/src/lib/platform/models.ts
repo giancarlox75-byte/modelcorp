@@ -2,6 +2,8 @@ import "server-only";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
+import { aiModels } from "@/config/models";
+import type { PlanId } from "@/config/plans";
 import type { LanguageModel, LanguageModelUsage, ToolSet } from "ai";
 
 export type Provider = "anthropic" | "openai" | "google";
@@ -9,15 +11,15 @@ export type Provider = "anthropic" | "openai" | "google";
 export type Job = "main" | "worker" | "quick";
 
 /** US dollars per million tokens. */
-type Price = { input: number; cached: number; output: number };
+type Price = { input: number; cached: number; output: number; /** Prompts above this many tokens cost `times` as much. */ long?: { above: number; times: number } };
 export type Choice = { provider: Provider; id: string; price: Price; model: LanguageModel };
 
 /** Anthropic list prices, December 2026. Check them when you change a model. */
 const claude: Record<string, Price> = {
+  "claude-fable-5-2": { input: 8, cached: 0.2, output: 40 },
   "claude-opus-5-6": { input: 4, cached: 0.2, output: 20 },
   "claude-sonnet-5-6": { input: 2, cached: 0.1, output: 10 },
-  // Haiku costs five times more on prompts above 100K tokens; quick jobs stay far below that.
-  "claude-haiku-5-5": { input: 0.1, cached: 0.01, output: 0.5 },
+  "claude-haiku-5-5": { input: 0.1, cached: 0.01, output: 0.5, long: { above: 100_000, times: 5 } },
 };
 export const SEARCH_COST = 0.01; // dollars per web search
 
@@ -29,10 +31,10 @@ const price = (v?: string): Price | null => {
   return [input, cached, output].every((n) => Number.isFinite(n) && n >= 0) && output > 0 ? { input, cached, output } : null;
 };
 
-function anthropic(job: Job): Choice | null {
+function anthropic(job: Job, pick?: string): Choice | null {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return null;
-  const id = { main: process.env.ANTHROPIC_MODEL || "claude-opus-5-6", worker: "claude-sonnet-5-6", quick: "claude-haiku-5-5" }[job];
+  const id = pick ?? { main: process.env.ANTHROPIC_MODEL || "claude-opus-5-6", worker: "claude-sonnet-5-6", quick: "claude-haiku-5-5" }[job];
   if (!claude[id]) throw new Error(`Add a price for ${id} in models.ts`);
   return { provider: "anthropic", id, price: claude[id], model: createAnthropic({ apiKey, baseURL: base("ANTHROPIC_BASE_URL") })(id) };
 }
@@ -48,11 +50,22 @@ function google(): Choice | null {
 }
 const make: Record<Provider, (job: Job) => Choice | null> = { anthropic, openai, google };
 
-/** Every usable model for a job, best first. Later entries take over when an earlier provider is down. */
-export function modelsFor(job: Job, prefer?: string): Choice[] {
+/** Every usable model for a job, best first. Later entries take over when an earlier one is down. `pick` is the customer's own choice. */
+export function modelsFor(job: Job, pick?: string): Choice[] {
   const order = (process.env.AI_PROVIDER_ORDER || "anthropic,openai,google").split(",").map((s) => s.trim()) as Provider[];
-  if (prefer && prefer in make) order.unshift(prefer as Provider);
-  return [...new Set(order)].map((p) => make[p]?.(job)).filter((c): c is Choice => Boolean(c));
+  if (pick && pick in make) order.unshift(pick as Provider);
+  const all = [...new Set(order)].map((p) => make[p]?.(job));
+  if (pick && aiModels.some((m) => m.id === pick)) all.unshift(anthropic(job, pick));
+  const ids = new Set<string>();
+  return all.filter((c): c is Choice => Boolean(c) && !ids.has(c!.id) && Boolean(ids.add(c!.id)));
+}
+
+/** What a customer can choose from right now. Other companies' models appear once their keys are set. */
+export function modelOptions(plan: string) {
+  return [
+    ...(anthropic("main") ? aiModels.map((m) => ({ id: m.id, name: m.name, locked: Boolean(m.plans && !m.plans.includes(plan as PlanId)) })) : []),
+    ...[openai(), google()].flatMap((c) => (c ? [{ id: c.provider as string, name: `${providerNames[c.provider]} ${c.id}`, locked: false }] : [])),
+  ];
 }
 
 export const providerNames: Record<Provider, string> = { anthropic: "Claude", openai: "OpenAI", google: "Gemini" };
@@ -74,6 +87,7 @@ export function costMicros(p: Price, u: LanguageModelUsage, searches = 0) {
   const total = u.inputTokens ?? 0;
   const read = u.inputTokenDetails?.cacheReadTokens ?? 0;
   const write = u.inputTokenDetails?.cacheWriteTokens ?? 0;
+  const times = p.long && total > p.long.above ? p.long.times : 1;
   // Dollars per million tokens is the same number as micros per token.
-  return Math.ceil((total - read - write) * p.input + read * p.cached + write * p.input * 1.25 + (u.outputTokens ?? 0) * p.output + searches * SEARCH_COST * 1e6);
+  return Math.ceil(((total - read - write) * p.input + read * p.cached + write * p.input * 1.25 + (u.outputTokens ?? 0) * p.output) * times + searches * SEARCH_COST * 1e6);
 }

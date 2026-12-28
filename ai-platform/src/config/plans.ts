@@ -32,7 +32,7 @@ export const plans: Plan[] = [
     price: { monthly: 0, annual: 0 },
     cta: "Start free",
     limits: { credits: 100, projects: 3, seats: 1, connections: 1 },
-    includes: ["The whole chat, with specialists", "Web research with sources", "Documents and websites", "Approvals and activity log"],
+    includes: ["The whole chat, with specialists", "Claude Opus, Sonnet and Haiku", "Web research with sources", "Documents and websites", "Approvals and activity log"],
   },
   {
     id: "pro",
@@ -46,6 +46,7 @@ export const plans: Plan[] = [
     includes: [
       "Everything in Starter",
       "15 times the credits",
+      "Claude Fable, for the hardest problems",
       "As many projects as you like",
       "As many connected apps as you like",
       "Room for long research and daily routines",
@@ -87,6 +88,8 @@ export const comparison: { group: string; rows: [string, boolean | string, boole
     group: "Doing the work",
     rows: [
       ["AI chat with plans and specialists", true, true, true],
+      ["Claude Opus, Sonnet and Haiku", true, true, true],
+      ["Claude Fable, the most capable", false, true, true],
       ["Web research with sources", true, true, true],
       ["Documents, tables and one-page websites", true, true, true],
       ["Approved actions in your apps", true, true, true],
@@ -119,6 +122,7 @@ export const pricingFaq: { q: string; a: string }[] = [
     q: "What happens when I run out?",
     a: "New work waits until your credits renew or you upgrade. There are no automatic extra charges. Unused credits don't carry over.",
   },
+  { q: "Can I choose the AI model?", a: "Yes, in any chat. Claude Opus, Sonnet and Haiku are on every plan, and Claude Fable is on Pro and Business. Stronger models use more credits. If you don't choose, ModelCorp does." },
   { q: "Do I need my own ChatGPT, Claude or Gemini account?", a: "No. The AI is part of your plan. A personal subscription to one of those services can't be used inside ModelCorp." },
   { q: "How do I change or cancel my plan?", a: "In Settings, by yourself, whenever you like. If you cancel, you keep your plan until the end of the period you paid for, then move to Starter. Your chats and documents stay." },
   { q: "How does annual billing work?", a: "You pay once a year, for ten months instead of twelve. The exact saving is shown on each plan before you choose. Credits still renew every month." },

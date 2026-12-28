@@ -42,6 +42,7 @@ Do these in order. Each one switches on as soon as its settings are present.
 ## Where to change things
 
 - `src/config/plans.ts`: prices, credits, limits, comparison table, pricing questions
+- `src/config/models.ts`: AI models customers can choose, which plans include them, and the planned ones
 - `src/config/connectors.ts`: apps customers can connect, and the planned list
 - `src/config/platform.ts`: parts of the platform and the status of each, specialists, audiences
 - `src/config/scenarios.ts`, `findings.ts`: the demo and its fictional company

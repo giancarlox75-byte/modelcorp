@@ -5,6 +5,8 @@ import { DefaultChatTransport, getToolName, isToolUIPart, lastAssistantMessageIs
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { pickedModel } from "@/config/models";
+import { ModelPicker, type ModelOption } from "../ModelPicker";
 import { newChat } from "@/lib/platform/actions";
 import type { ChatMessage } from "@/lib/platform/run";
 import { Md } from "./Md";
@@ -19,7 +21,7 @@ const starters: Record<string, string[]> = {
 type Part = ChatMessage["parts"][number];
 type Labels = Record<string, string>;
 
-export function NewChat({ projectId, project, use, blocked }: { projectId: string | null; project?: string; use: string; blocked?: string }) {
+export function NewChat({ models, projectId, project, use, blocked }: { models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
@@ -47,7 +49,7 @@ export function NewChat({ projectId, project, use, blocked }: { projectId: strin
   return (
     <div className="newchat">
       <h1>{project ?? "What do you want done?"}</h1>
-      <Composer {...{ text, setText, box }} onSend={send} busy={busy} blocked={blocked} error={error} label="Your request" />
+      <Composer {...{ text, setText, box, models }} onSend={send} busy={busy} blocked={blocked} error={error} label="Your request" />
       <ul className="starters">
         {(starters[use] ?? starters.business).map((s) => (
           <li key={s}>
@@ -67,7 +69,7 @@ export function NewChat({ projectId, project, use, blocked }: { projectId: strin
   );
 }
 
-function Composer({ text, setText, onSend, onStop, working, busy, blocked, error, label, box }: { text: string; setText: (s: string) => void; onSend: () => void; onStop?: () => void; working?: boolean; busy?: boolean; blocked?: string; error?: string; label: string; box?: React.RefObject<HTMLTextAreaElement | null> }) {
+function Composer({ models, text, setText, onSend, onStop, working, busy, blocked, error, label, box }: { models: ModelOption[]; text: string; setText: (s: string) => void; onSend: () => void; onStop?: () => void; working?: boolean; busy?: boolean; blocked?: string; error?: string; label: string; box?: React.RefObject<HTMLTextAreaElement | null> }) {
   const can = Boolean(text.trim()) && !working && !busy && !blocked;
   return (
     <form
@@ -98,21 +100,24 @@ function Composer({ text, setText, onSend, onStop, working, busy, blocked, error
             }
           }}
         />
-        {working ? (
-          <button type="button" className="btn btn-line btn-sm" onClick={onStop}>
-            Stop
-          </button>
-        ) : (
-          <button type="submit" className="btn btn-solid btn-sm" disabled={!can}>
-            {busy ? "Starting" : "Send"}
-          </button>
-        )}
+        <div className="composer-row">
+          <ModelPicker options={models} />
+          {working ? (
+            <button type="button" className="btn btn-line btn-sm" onClick={onStop}>
+              Stop
+            </button>
+          ) : (
+            <button type="submit" className="btn btn-solid btn-sm" disabled={!can}>
+              {busy ? "Starting" : "Send"}
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );
 }
 
-export function Chat({ id, initial, busy, labels: known, blocked }: { id: string; initial: ChatMessage[]; busy: boolean; labels: Labels; blocked?: string }) {
+export function Chat({ models, id, initial, busy, labels: known, blocked }: { models: ModelOption[]; id: string; initial: ChatMessage[]; busy: boolean; labels: Labels; blocked?: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const transport = useMemo(
@@ -121,11 +126,8 @@ export function Chat({ id, initial, busy, labels: known, blocked }: { id: string
         api: "/api/chat",
         prepareSendMessagesRequest: ({ messages }) => {
           const last = messages.at(-1)!;
-          const ask =
-            last.role === "user"
-              ? { text: last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") }
-              : { approvals: last.parts.flatMap((p) => (isToolUIPart(p) && p.state === "approval-responded" ? [{ id: p.approval.id, approved: p.approval.approved }] : [])) };
-          return { body: { chatId: id, ask } };
+          const ask = last.role === "user" ? { text: last.parts.map((p) => (p.type === "text" ? p.text : "")).join("") } : { approvals: last.parts.flatMap((p) => (isToolUIPart(p) && p.state === "approval-responded" ? [{ id: p.approval.id, approved: p.approval.approved }] : [])) };
+          return { body: { chatId: id, ask, model: pickedModel() } };
         },
       }),
     [id],
@@ -198,9 +200,10 @@ export function Chat({ id, initial, busy, labels: known, blocked }: { id: string
         ))}
       </ol>
       <p className="working" role="status">
-        {working ? stopping ? "Stopping" : "Working" : waiting ? `Waiting for your decision on ${waiting === 1 ? "one action" : `${waiting} actions`}` : ""}
+        {working ? (stopping ? "Stopping" : "Working") : waiting ? `Waiting for your decision on ${waiting === 1 ? "one action" : `${waiting} actions`}` : ""}
       </p>
       <Composer
+        models={models}
         text={text}
         setText={(t) => {
           setText(t);

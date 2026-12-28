@@ -17,7 +17,7 @@ export default function HelpPage() {
             items={[
               { q: "Can I use ModelCorp today?", a: accountsOpen ? "Yes. Create a free account and start a chat. The demo on the home page is a scripted simulation, but the app is the real thing." : "Not yet. The app is built, and accounts will open once its services are connected. Until then you can try the demo on the home page, which is a scripted simulation." },
               { q: "Do I need to talk to anyone to set it up?", a: "No. Sign-up, connections, billing, cancelling and deleting your data are all things you do yourself." },
-              { q: "Which AI does it use?", a: "Anthropic's Claude models do most of the work. ModelCorp can also run on models from OpenAI and Google, and moves to another when a provider is down." },
+              { q: "Which AI does it use?", a: "Anthropic's Claude models. Choose Opus, Sonnet or Haiku on any plan, and Fable on Pro and Business, or let ModelCorp choose. Models from OpenAI and Google are planned." },
               { q: "Which apps can I connect?", a: `${connectors.map((c) => c.name).join(", ")}, and any other service that supports MCP. The Updates page lists what's planned.` },
               { q: "Will it do things without asking?", a: "It will search, read, write drafts in the chat and save documents without asking. Sending email, or changing anything in a connected app, always waits for your approval." },
               { q: "How is this different from an AI assistant?", a: "It's built around finishing work: projects that remember, approvals before every action, routines, and one place for your apps. Some assistants do parts of this too, so try both." },

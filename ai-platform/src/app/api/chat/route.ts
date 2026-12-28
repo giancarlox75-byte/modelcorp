@@ -8,6 +8,7 @@ export const maxDuration = 800;
 
 const body = z.object({
   chatId: z.uuid(),
+  model: z.string().max(100).optional(),
   ask: z.union([
     z.strictObject({ text: z.string().trim().min(1).max(30_000) }),
     z.strictObject({ approvals: z.array(z.object({ id: z.string().max(200), approved: z.boolean() })).min(1).max(50) }),
@@ -21,7 +22,7 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "That message couldn't be read. It may be too long." }, { status: 400 });
   try {
-    const { stream, done } = await startRun(session.account, parsed.data.chatId, parsed.data.ask);
+    const { stream, done } = await startRun(session.account, parsed.data.chatId, parsed.data.ask, { pick: parsed.data.model });
     after(done);
     return createUIMessageStreamResponse({ stream });
   } catch (e) {

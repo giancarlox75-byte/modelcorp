@@ -20,9 +20,16 @@ export function Header() {
   const root = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
 
+  // The home page opens on white paper; the bar matches it until the page turns black.
+  const [paper, setPaper] = useState(true);
   useEffect(() => {
     setOpen(null);
     setMenu(false);
+    const hero = document.querySelector(".hero");
+    if (!hero) return;
+    const io = new IntersectionObserver(([e]) => setPaper(e.isIntersecting), { rootMargin: "-180px 0px 0px 0px" });
+    io.observe(hero);
+    return () => io.disconnect();
   }, [path]);
 
   useEffect(() => {
@@ -59,7 +66,7 @@ export function Header() {
   };
 
   return (
-    <header className="header" ref={root} data-menu-open={menu || undefined}>
+    <header className={`header${path === "/" && paper && !menu ? " white" : ""}`} ref={root} data-menu-open={menu || undefined}>
       <div className="header-row wrap">
         <Link href="/" className="wordmark" aria-label="ModelCorp home" onClick={close}>
           modelcorp

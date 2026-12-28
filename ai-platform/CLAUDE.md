@@ -24,6 +24,8 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 
 - Line: "Say what you want done. ModelCorp does it."
 - Black (#0a0a0a) and white only. Space Grotesk. No accent colour, gradients or glow.
+- The look: engraved ink lines on white paper (`src/components/Engraving.tsx`), like a banknote, flowing around one large ask box. Corners are soft: 14px buttons, 24px panels.
+- Name an AI model as usable only if it's in `aiModels` in `src/config/models.ts`. Others are "planned".
 - State is shown by pattern: solid = built or done, hatched = in progress, outline = planned or queued, dashed = vision.
 - Never invent customers, numbers, certifications, integrations or competitor claims. Samples are labelled as samples.
 - Name an app as connectable only if it's in `src/config/connectors.ts`. Others are "planned".

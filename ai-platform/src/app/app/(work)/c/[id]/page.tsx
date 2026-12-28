@@ -7,6 +7,7 @@ import { Confirm } from "@/components/app/Forms";
 import { deleteChat } from "@/lib/platform/actions";
 import { blockedReason } from "@/lib/platform/blocked";
 import { db, must, requireAccount } from "@/lib/platform/db";
+import { modelOptions } from "@/lib/platform/models";
 import { loadMessages } from "@/lib/platform/run";
 import { toolLabels } from "@/lib/platform/tools";
 
@@ -36,7 +37,7 @@ export default async function ChatPage({ params }: Props) {
           Delete chat
         </Confirm>
       </div>
-      <Chat id={chat.id} initial={await loadMessages(account.id, chat.id)} busy={Boolean(chat.busy_until && new Date(chat.busy_until) > new Date())} labels={toolLabels} blocked={await blockedReason(account)} />
+      <Chat models={modelOptions(account.plan)} id={chat.id} initial={await loadMessages(account.id, chat.id)} busy={Boolean(chat.busy_until && new Date(chat.busy_until) > new Date())} labels={toolLabels} blocked={await blockedReason(account)} />
     </>
   );
 }

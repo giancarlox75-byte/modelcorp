@@ -2,7 +2,7 @@ import "server-only";
 import { convertToModelMessages, generateId, generateText, isStepCount, isToolUIPart, streamText, toUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import { getPlan } from "@/config/plans";
 import { db, logActivity, logError, must, type Account } from "./db";
-import { modelsFor, options, searchTool, type Choice } from "./models";
+import { modelOptions, modelsFor, options, searchTool, type Choice } from "./models";
 import { instructions } from "./prompt";
 import { buildTools } from "./tools";
 import { credits, record } from "./usage";
@@ -79,12 +79,14 @@ const words = (v: unknown): string[] => (typeof v === "string" ? [v] : v && type
 const summary = (input: unknown) => words(input).join(", ").replace(/\s+/g, " ").slice(0, 300);
 
 /** Starts one reply. Returns the stream for the browser, plus a promise that settles once everything is saved. */
-export async function startRun(account: Account, chatId: string, ask: Ask, routine = false) {
+export async function startRun(account: Account, chatId: string, ask: Ask, { routine = false, pick }: { routine?: boolean; pick?: string } = {}) {
   if (account.paused) throw new Problem("ModelCorp is paused. Resume it in Settings.", 423);
   const plan = getPlan(account.plan)!;
   const c = await credits(account);
   if (c.leftMicros <= 0) throw new Problem(`You've used this month's ${plan.limits.credits.toLocaleString("en-US")} credits. They renew on ${new Date(c.renews).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or you can upgrade in Settings.`, 402);
-  const choices = modelsFor("main");
+  const own = pick ? modelOptions(account.plan).find((m) => m.id === pick) : undefined;
+  if (own?.locked) throw new Problem(`${own.name} is on Pro and Business. Choose another model, or upgrade in Settings.`, 402);
+  const choices = modelsFor("main", own?.id);
   if (!choices.length) throw new Problem("The AI isn't connected yet.", 503);
 
   const run = (await db().rpc("claim_chat", { chat: chatId, account: account.id })).data as string | null;

@@ -46,7 +46,7 @@ export const modules: Module[] = [
     capabilities: [
       ["A plan you can see", "Bigger jobs are broken into steps, and you watch each one finish."],
       ["Memory", "It remembers your business and your goals. You can read and delete anything it remembers."],
-      ["More than one AI company", "Claude leads. OpenAI and Gemini models can take over when a provider is down."],
+      ["Your choice of model", "Pick from four Claude models in any chat, or let ModelCorp choose. Models from OpenAI and Google are planned."],
       ["Web search", "Current facts, with links to where they came from."],
       ["Plain answers", "What it found, what it estimated and what it couldn't find are kept apart."],
     ],

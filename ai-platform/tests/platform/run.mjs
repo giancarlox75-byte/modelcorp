@@ -182,6 +182,19 @@ try {
   ai.status = null;
   await settled(p);
 
+  ok("Claude Fable is offered but kept for paid plans", (await p.locator(".picker option[value=claude-fable-5-2]").isDisabled()) && (await p.locator(".picker option").count()) === 6);
+  await p.selectOption(".picker select", "claude-sonnet-5-6");
+  ai.reply = () => ({ text: "Sonnet here." });
+  await say(p, "Use my model");
+  await p.waitForSelector("text=Sonnet here.");
+  ok("the customer's chosen model answers", last().model === "claude-sonnet-5-6", last().model);
+  await settled(p);
+  await p.reload();
+  ok("the choice is remembered", (await p.inputValue(".picker select")) === "claude-sonnet-5-6");
+  const sneaky = await p.evaluate(async (chatId) => { const r = await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId, model: "claude-fable-5-2", ask: { text: "hi" } }) }); return [r.status, (await r.json()).error]; }, chat);
+  ok("the server refuses a model the plan doesn't include", sneaky[0] === 402 && sneaky[1].includes("Pro and Business"), JSON.stringify(sneaky));
+  await p.selectOption(".picker select", "auto");
+
   const acct = sql("select account_id from members where email='owner@example.com'");
   ai.reply = (b) => (JSON.stringify(b.messages.at(-1)).includes("tool_result") ? { text: "Combined." } : JSON.stringify(b.system).includes("You research") ? { text: "Specialist says so." } : { tools: [{ name: "ask_specialist", input: { role: "researcher", brief: "Find the three largest competitors nearby." } }] });
   await say(p, "Use a specialist");
@@ -241,7 +254,8 @@ try {
   for (const path of [`/app/c/${chat}`, `/app/documents/${sql("select id from documents limit 1")}`, `/app/projects/${sql("select id from projects limit 1")}`]) {
     sql("update accounts set onboarded_at = now()");
     const res = await x.goto(BASE + path);
-    ok(`a stranger can't open ${path.split("/")[2]}`, (await x.innerText("body")).includes("This page is missing") , `${res.status()} ${(await x.innerText("body")).slice(0, 200)}`);
+    const told = await x.waitForSelector("text=This page is missing", { timeout: 5000 }).then(() => true, () => false);
+    ok(`a stranger can't open ${path.split("/")[2]}`, res.status() === 404 && told, `${res.status()} ${(await x.innerText("body")).slice(0, 200)}`);
   }
   const theft = await x.evaluate(async (id) => (await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: id, ask: { text: "hi" } }) })).status, chat);
   ok("a stranger can't write in another chat", theft === 409 && !sql(`select string_agg(parts::text,'') from messages where chat_id='${chat}'`).includes('"text":"hi"'), String(theft));
