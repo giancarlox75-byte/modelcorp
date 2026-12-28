@@ -22,17 +22,18 @@ export function Legend() {
 }
 
 export function Platform() {
-  const rest = modules.filter((m) => m.status !== "first" && m.status !== "available");
+  const shown = ["intelligence", "business-intelligence", "execution", "agents", "connect"];
+  const rest = modules.filter((m) => !shown.includes(m.slug));
   return (
     <section id="platform" className="platform white">
       <div className="wrap platform-head">
-        <h2>One system, from first signal to final result.</h2>
+        <h2>One chat, with everything behind it.</h2>
         <div>
-          <p>ModelCorp is being built in stages, starting with the parts that find a problem and fix it. Every part says how real it is.</p>
+          <p>You never have to choose a tool or an AI model. Ask, and ModelCorp brings in what the job needs. Every part says how real it is.</p>
           <Legend />
         </div>
       </div>
-      {["business-intelligence", "intelligence", "execution"].map((slug) => (
+      {["intelligence", "business-intelligence", "execution"].map((slug) => (
         <Feature key={slug} m={getModule(slug)!} />
       ))}
       <div className="wrap feature-wide">
@@ -41,7 +42,7 @@ export function Platform() {
       </div>
       <Feature m={getModule("connect")!} />
       <div className="wrap rest">
-        <h3>What comes after</h3>
+        <h3>Also part of the platform</h3>
         <ul>
           {rest.map((m) => (
             <li key={m.slug}>

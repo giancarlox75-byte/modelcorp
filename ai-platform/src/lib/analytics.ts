@@ -6,12 +6,14 @@
  */
 export type Events = {
   page_view: { path: string };
-  hero_cta_click: { cta: "get_started" | "see_it_work" };
+  /** The request itself is never recorded, only whether one was typed. */
+  ask_submit: { location: string; typed: boolean };
+  hero_cta_click: { cta: "see_it_work" };
   cta_click: { cta: string; location: string };
-  finding_open: { finding: string; location: "hero" | "demo" };
-  demo_start: { finding: string };
-  demo_approval: { finding: string; approved: boolean };
-  demo_complete: { finding: string };
+  finding_open: { finding: string };
+  demo_start: { demo: string };
+  demo_approval: { demo: string; approved: boolean };
+  demo_complete: { demo: string };
   pricing_view: { path: string };
   billing_select: { billing: "monthly" | "annual" };
   plan_select: { plan: string; billing: "monthly" | "annual" };

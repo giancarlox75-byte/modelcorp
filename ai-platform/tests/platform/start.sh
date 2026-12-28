@@ -24,6 +24,6 @@ export GOOGLE_CLIENT_ID=test GOOGLE_CLIENT_SECRET=test GOOGLE_AUTH_URL=$S/google
 export STRIPE_SECRET_KEY=sk_test_x STRIPE_WEBHOOK_SECRET=whsec_test STRIPE_API_URL=$S
 export STRIPE_PRICE_PRO_MONTHLY=price_pm STRIPE_PRICE_PRO_ANNUAL=price_pa STRIPE_PRICE_BUSINESS_MONTHLY=price_bm STRIPE_PRICE_BUSINESS_ANNUAL=price_ba
 
-[ "${SKIP_BUILD:-}" ] || npx next build > "${LOG_DIR:-/tmp}/app-build.log" 2>&1 || { tail -30 "${LOG_DIR:-/tmp}/app-build.log"; exit 1; }
+[ -n "${SKIP_BUILD:-}" ] || npx next build > "${LOG_DIR:-/tmp}/app-build.log" 2>&1 || { tail -30 "${LOG_DIR:-/tmp}/app-build.log"; exit 1; }
 node node_modules/next/dist/bin/next start -p 3101 > "${LOG_DIR:-/tmp}/app-server.log" 2>&1 &
 node tests/platform/run.mjs

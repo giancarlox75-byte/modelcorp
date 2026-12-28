@@ -7,14 +7,14 @@ import { modules } from "@/config/platform";
 
 export const metadata: Metadata = {
   title: "Platform",
-  description: "How ModelCorp finds problems and opportunities across your tools, does the work you approve and checks the result. Every part marked by how real it is.",
+  description: "One AI chat with research, specialists, documents, projects and your connected apps behind it. Every part marked by how real it is.",
   alternates: { canonical: "/platform" },
 };
 
 export default function PlatformPage() {
   return (
     <>
-      <PageHead title="Find it. Fix it. See if it worked." intro="ModelCorp is one system with a simple loop. It reads across the tools you connect, brings you what matters, does the work you approve, and returns with the result." />
+      <PageHead title="One chat, with everything behind it." intro="Say what you want. ModelCorp plans it, brings in research, specialists and your apps where they help, and hands you finished work. You approve anything it sends or changes." />
       <PageBody>
         <Legend />
         <ul className="modules split-gap">

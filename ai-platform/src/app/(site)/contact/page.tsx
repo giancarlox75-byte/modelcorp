@@ -8,8 +8,10 @@ export const metadata: Metadata = { title: "Contact", description: "How to reach
 export default function ContactPage() {
   return (
     <>
-      <PageHead title={"Talk to us."} intro={"Questions, ideas, or a business with a leak you can't find: we'd like to hear about it."} />
+      <PageHead title="Talk to us." intro="ModelCorp is made to be used without us. If something is broken, or you have an idea, we want to know." />
       <PageBody prose>
+        <h2>Already have an account?</h2>
+        <p>Send feedback from <Link href="/app/settings">Settings</Link>. It reaches us with the details we need to fix things.</p>
         {site.email ? (
           <>
             <h2>Email</h2>
@@ -19,12 +21,12 @@ export default function ContactPage() {
           </>
         ) : (
           <>
-            <h2>Our contact address is on its way</h2>
+            <h2>Our email address is on its way</h2>
             <p>We haven&rsquo;t opened a public inbox yet, and we&rsquo;d rather say so than give you a form that goes nowhere. It will appear on this page.</p>
           </>
         )}
-        <h2>You may not need to wait</h2>
-        <p>The <Link href="/help">Help Center</Link> answers the most common questions, and <Link href="/updates">Updates</Link> shows what we&rsquo;re working on.</p>
+        <h2>Things you can do yourself</h2>
+        <p>Change or cancel a plan, disconnect an app, export your data and delete your account are all in Settings. The <Link href="/help">Help Center</Link> answers the most common questions.</p>
       </PageBody>
     </>
   );

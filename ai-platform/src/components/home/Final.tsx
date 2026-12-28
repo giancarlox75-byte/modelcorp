@@ -1,4 +1,4 @@
-import { Cta } from "../ui";
+import { AskBox } from "../AskBox";
 import { Workforce } from "../Workforce";
 
 export function Final() {
@@ -6,13 +6,11 @@ export function Final() {
     <section className="final">
       <Workforce />
       <div className="wrap">
-        <h2>Find out what you&rsquo;ve been missing.</h2>
+        <h2>What should it do first?</h2>
         <div className="final-row">
-          <p>The next good decision for your business is probably sitting in something you already have. Let ModelCorp help you find it, act on it, and learn from it.</p>
+          <p>Ask for something you&rsquo;ve been putting off. It will be waiting in your first chat.</p>
           <div>
-            <Cta href="/signup" name="start_building" location="final">
-              Start building with ModelCorp
-            </Cta>
+            <AskBox location="final" />
             <p className="final-note">Get started free. Upgrade when you&rsquo;re ready.</p>
           </div>
         </div>

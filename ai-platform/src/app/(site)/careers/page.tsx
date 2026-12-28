@@ -10,9 +10,9 @@ export default function CareersPage() {
       <PageBody prose>
         <h2>What we&rsquo;ll look for</h2>
         <ul>
-          <li><b>People who finish things.</b> And then check whether they worked.</li>
-          <li><b>Plain speakers.</b> If it can&rsquo;t be explained to a contractor between two jobs, it isn&rsquo;t clear yet.</li>
-          <li><b>Curiosity about real businesses.</b> The interesting problems are in the invoices.</li>
+          <li><b>People who finish things.</b> And notice what was left out.</li>
+          <li><b>Plain speakers.</b> If it can&rsquo;t be explained to a baker at six in the morning, it isn&rsquo;t clear yet.</li>
+          <li><b>Respect for people&rsquo;s time.</b> The best feature is often one less step.</li>
         </ul>
       </PageBody>
     </>

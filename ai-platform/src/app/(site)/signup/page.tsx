@@ -18,7 +18,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         {paid && (
           <p className="chosen" style={{ color: "var(--fg)" }}>
             You chose {plan.name}, {billing === "annual" ? `${usd(plan.price.annual)} a year` : `${usd(plan.price.monthly)} a month`}.
-            <span>Paid plans aren&rsquo;t open yet. You&rsquo;ll start free, we&rsquo;ll remember your choice, and nothing is charged.</span>
+            <span>You&rsquo;ll start free. After setup we&rsquo;ll take you to {plan.name}, and nothing is charged until you confirm.</span>
           </p>
         )}
         <AuthForm mode="signup" plan={plan.id} billing={billing} />
@@ -33,16 +33,20 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
         <h2>What happens next</h2>
         <ol>
           <li>
-            <b>You&rsquo;re on the list for the first release.</b>
-            ModelCorp is in development. Your account is how you get in.
+            <b>Open the link in your email.</b>
+            That&rsquo;s your sign-in. There&rsquo;s no password.
           </li>
           <li>
-            <b>You connect one tool, read-only.</b>
-            You choose which one, and you can disconnect it.
+            <b>Say what you want to achieve.</b>
+            For yourself, a new idea, a business or a team.
           </li>
           <li>
-            <b>You read your first assessment.</b>
-            What&rsquo;s slipping, how sure we are, and what to do first.
+            <b>Connect an app, or skip it.</b>
+            You choose what it allows, and you can disconnect it.
+          </li>
+          <li>
+            <b>Ask for something.</b>
+            If you typed a request on our home page, it&rsquo;s waiting for you.
           </li>
         </ol>
       </aside>

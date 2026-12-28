@@ -66,7 +66,7 @@ export function Problem() {
         <h2 id="problem-title">Your work is scattered. Your intelligence shouldn&rsquo;t be.</h2>
         <p>
           One client says yes, and you spend the afternoon telling every other tool about it. You copy, you paste, you switch tabs, you chase. Even your AI tools wait in separate windows for you to
-          explain it all again. The things nobody noticed stay unnoticed.
+          explain it all again.
         </p>
       </div>
       <div className="problem-track" ref={track}>
@@ -74,7 +74,7 @@ export function Problem() {
           <div className="problem-sheet" ref={sheet} aria-hidden />
           <div className="problem-caption">
             <p>Nine tools. Nobody told the other eight.</p>
-            <p>One picture. Now it can tell you what&rsquo;s missing.</p>
+            <p>One chat. It knows what happened, and what comes next.</p>
           </div>
           <div className="problem-stage" ref={stage} aria-hidden>
             {tiles.map((t) => (

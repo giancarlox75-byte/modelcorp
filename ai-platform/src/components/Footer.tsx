@@ -7,9 +7,9 @@ export function Footer() {
     <footer className="footer">
       <div className="wrap footer-cols">
         <p className="footer-line">
-          Find it. Fix it.
+          Say it. Approve it.
           <br />
-          See if it worked.
+          Done.
         </p>
         {footerNav.map((g) => (
           <nav key={g.title} aria-label={g.title}>

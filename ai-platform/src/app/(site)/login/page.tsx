@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </p>
       </div>
       <aside className="auth-side white">
-        <h2>Find it. Fix it. See if it worked.</h2>
+        <h2>Say it. Approve it. Done.</h2>
       </aside>
     </div>
   );

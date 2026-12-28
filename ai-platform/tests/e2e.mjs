@@ -49,7 +49,7 @@ async function crawl() {
       const u = new URL(href, BASE + path);
       const p = u.pathname + u.search;
       if (u.hash) anchors.push([p, u.hash.slice(1), path]);
-      queue.push(p);
+      if (!/^\/app(\/|$|\?)/.test(p)) queue.push(p);
     }
   }
   for (const [p, id, from] of anchors) if (!ids[p]?.includes(id)) ok(`${from} links to ${p}#${id}`, false, "no such id");
@@ -100,6 +100,7 @@ async function header() {
 
 async function hero() {
   const p = await open("/");
+  await p.locator(".signal").scrollIntoViewIfNeeded();
   await p.locator(".sheet button").nth(3).click();
   ok("choosing a finding shows its evidence", (await p.locator(".thread").count()) > 0 && (await p.locator(".sheet button").nth(3).getAttribute("aria-pressed")) === "true");
   ok("choosing a finding stops the rotation", await p.getByRole("button", { name: "Play" }).isVisible());
@@ -108,6 +109,13 @@ async function hero() {
   ok("See it work goes to the demo", true);
   const e = await events(p);
   ok("hero events are recorded", e.includes("finding_open") && e.includes("hero_cta_click"));
+  await p.getByRole("button", { name: "Build me a website" }).click();
+  ok("an example fills the box", (await p.locator("#ask-hero").inputValue()) === "Build me a website.");
+  await p.locator("#ask-hero").press("Enter");
+  await p.waitForURL("**/signup");
+  ok("a request leads to sign-up and is kept", (await p.evaluate(() => localStorage.getItem("mc-ask"))) === "Build me a website.");
+  const sent = await p.evaluate(() => JSON.stringify(window.dataLayer));
+  ok("analytics never contain the request", sent.includes("ask_submit") && !sent.includes("website"), sent);
   await p.context().close();
 }
 
@@ -130,8 +138,8 @@ async function demo(i, approve) {
   ok(`demo ${i} labels fit`, !clipped.length, clipped.join());
   if (approve) {
     await yes.click();
-    await p.locator("#demo .when").waitFor({ timeout: 15000 });
-    ok(`demo ${i} ends with a result`, /30 days later/.test(await p.locator("#demo .decision").innerText()));
+    await p.locator("#demo .done").waitFor({ timeout: 15000 });
+    ok(`demo ${i} ends with what was done`, /Did[\s\S]*Saved[\s\S]*Next/.test(await p.locator("#demo .decision").innerText()));
   } else {
     await p.locator("#demo .decision .btn-line").click();
     ok(`demo ${i} can be declined`, /Stopped/.test(await p.locator("#demo .decision").innerText()));
@@ -146,10 +154,10 @@ async function demo(i, approve) {
 async function pricingAndControl() {
   const p = await open("/");
   await p.locator("#security").scrollIntoViewIfNeeded();
-  await p.locator(".perms li").nth(3).getByRole("radio", { name: "Ask me" }).check();
-  await p.getByRole("button", { name: "Pause all agents" }).click();
+  await p.locator(".perms li").nth(3).getByRole("radio", { name: "Ask first" }).check();
+  await p.getByRole("button", { name: "Pause everything" }).click();
   const log = await p.locator(".log").innerText();
-  ok("control panel logs changes", log.includes("Make payments") && log.includes("paused all agents"));
+  ok("control panel logs changes", log.includes("PayPal") && log.includes("paused everything"));
   await p.locator("#pricing .billing input").nth(1).check();
   ok("annual prices show", /\$290/.test(await p.locator("#pricing .plan").nth(1).innerText()));
   await p.getByRole("link", { name: "Choose Pro" }).click();
@@ -157,8 +165,8 @@ async function pricingAndControl() {
   ok("plan choice reaches sign-up", /You chose Pro, \$290 a year/.test(await p.locator("main").innerText()));
   const e = await events(p);
   ok("pricing events", ["pricing_view", "billing_select", "plan_select"].every((x) => e.includes(x)), e.join());
-  await p.goto(BASE + "/account");
-  ok("account page needs a sign-in", p.url().includes("/login"));
+  await p.goto(BASE + "/app");
+  ok("the app needs a sign-in", p.url().includes("/login"));
   await p.context().close();
 }
 
@@ -167,7 +175,7 @@ async function reducedMotion() {
   await p.locator("#demo .goals button").nth(1).click();
   ok("reduced motion goes straight to the decision", await p.locator("#demo .decision .btn-solid").isVisible());
   await p.locator("#demo .decision .btn-solid").click();
-  ok("reduced motion shows the result at once", await p.locator("#demo .when").isVisible());
+  ok("reduced motion shows the result at once", await p.locator("#demo .done").isVisible());
   ok("reduced motion joins the tiles", (await p.locator(".tile").first().getAttribute("data-joined")) === "true");
   await p.context().close();
 }

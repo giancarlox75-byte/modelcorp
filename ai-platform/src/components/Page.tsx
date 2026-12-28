@@ -21,7 +21,7 @@ export function PageBody({ children, prose }: { children: ReactNode; prose?: boo
   );
 }
 
-export function Closing({ title = "See what your business is missing.", location }: { title?: string; location: string }) {
+export function Closing({ title = "What should it do first?", location }: { title?: string; location: string }) {
   return (
     <section className="closing">
       <div className="wrap">

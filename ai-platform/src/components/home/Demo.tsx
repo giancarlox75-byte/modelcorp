@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { findings, sampleNote } from "@/config/findings";
+import { sampleNote } from "@/config/findings";
 import { APPROVAL_AT, scenarios, type Output } from "@/config/scenarios";
 import { track } from "@/lib/analytics";
 import { Score, usePlayhead, useReducedMotion } from "../Score";
@@ -12,7 +12,6 @@ type Phase = "idle" | "running" | "paused" | "ending";
 export function Demo() {
   const [id, setId] = useState(scenarios[0].id);
   const sc = scenarios.find((s) => s.id === id)!;
-  const finding = findings.find((f) => f.id === id)!;
   const box = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -35,7 +34,7 @@ export function Demo() {
   const stopped = approved === false;
 
   useEffect(() => {
-    if (done || stopped) track("demo_complete", { finding: id });
+    if (done || stopped) track("demo_complete", { demo: id });
   }, [done, stopped, id]);
 
   const ready = sc.outputs.filter((o) => step >= o.at);
@@ -47,11 +46,11 @@ export function Demo() {
     setPick(null);
     seek(run && reduced ? APPROVAL_AT : 0);
     setPhase(run ? "running" : "idle");
-    if (run) track("demo_start", { finding: next });
+    if (run) track("demo_start", { demo: next });
   };
 
   const decide = (yes: boolean) => {
-    track("demo_approval", { finding: id, approved: yes });
+    track("demo_approval", { demo: id, approved: yes });
     setApproved(yes);
     setPhase("ending");
     if (yes && reduced) seek(1);
@@ -62,24 +61,16 @@ export function Demo() {
     <section id="demo" className="demo">
       <div className="wrap">
         <div className="demo-head">
-          <h2>Pick a finding. Watch it become a result.</h2>
+          <h2>Ask for something. Watch it get done.</h2>
           <p>
-            This is a scripted simulation of how ModelCorp is designed to work. No agents are running, and nothing is sent anywhere. {sampleNote}
+            This is a scripted simulation, shortened to fit. No AI is running, and nothing is sent anywhere. {sampleNote}
           </p>
         </div>
 
-        <div className="goals" role="group" aria-label="Choose a finding">
-          {findings.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={f.id === id}
-              onClick={() => {
-                track("finding_open", { finding: f.id, location: "demo" });
-                reset(f.id, true);
-              }}
-            >
-              {f.title}
+        <div className="goals" role="group" aria-label="Choose a request">
+          {scenarios.map((s) => (
+            <button key={s.id} type="button" aria-pressed={s.id === id} onClick={() => reset(s.id, true)}>
+              {s.ask}
             </button>
           ))}
         </div>
@@ -87,15 +78,13 @@ export function Demo() {
         <div className="stage" ref={box} style={{ "--t": 0 } as CSSProperties}>
           <div className="stage-top">
             <div className="stage-find">
-              <h3>{finding.title}</h3>
-              <p>
-                {finding.happened} {finding.matters}
-              </p>
+              <h3>&ldquo;{sc.ask}&rdquo;</h3>
+              <p>{sc.reply}</p>
             </div>
             <div className="btns">
               {phase === "idle" && (
                 <button type="button" className="btn btn-solid" onClick={() => reset(id, true)}>
-                  {finding.action}
+                  Send request
                 </button>
               )}
               {(phase === "running" || phase === "paused") && !waiting && (
@@ -117,21 +106,14 @@ export function Demo() {
             <div className="decision" ref={panel} tabIndex={-1} aria-live="polite">
               {done ? (
                 <>
-                  <p className="when">30 days later</p>
-                  <h3>{sc.result.verdict}.</h3>
+                  <h3 className="done">{sc.done.title}</h3>
                   <dl>
-                    <div>
-                      <dt>Expected</dt>
-                      <dd>{sc.result.expected}</dd>
-                    </div>
-                    <div>
-                      <dt>Happened</dt>
-                      <dd>{sc.result.happened}</dd>
-                    </div>
-                    <div>
-                      <dt>Next</dt>
-                      <dd>{sc.result.next}</dd>
-                    </div>
+                    {sc.done.rows.map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
                   </dl>
                   <Cta href="/signup" name="get_started" location="demo_complete">
                     Get started
@@ -158,12 +140,12 @@ export function Demo() {
               ) : phase === "idle" ? (
                 <>
                   <h3>You decide what happens</h3>
-                  <p>Agents prepare the work. Before anything reaches a customer or touches money, it stops and asks you.</p>
+                  <p>ModelCorp prepares the work. Before it sends anything or changes one of your apps, it stops and asks you.</p>
                 </>
               ) : phase === "ending" ? (
                 <>
                   <h3>Approved.</h3>
-                  <p>The work goes out, and ModelCorp starts watching for the result.</p>
+                  <p>Exactly what you approved is on its way.</p>
                 </>
               ) : (
                 <>

@@ -71,13 +71,13 @@ export function Pricing({ children }: { children?: React.ReactNode }) {
 
       <div className="plan-terms">
         <p>
-          <b>What counts as a task?</b> {limitRows[0].hint}
+          <b>What&rsquo;s a credit?</b> {limitRows[0].hint}
         </p>
         <p>
-          <b>At your limit?</b> New tasks pause until the month resets or you upgrade. No automatic charges.
+          <b>At your limit?</b> New work waits until your credits renew or you upgrade. No automatic charges.
         </p>
         <p>
-          <b>Leaving?</b> Cancel any time and keep your plan until the period you paid for ends.
+          <b>Leaving?</b> Cancel in Settings, by yourself, and keep your plan until the period you paid for ends.
         </p>
       </div>
       <p className="plan-note">{PRICING_NOTE}</p>

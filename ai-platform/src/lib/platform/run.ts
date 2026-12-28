@@ -74,7 +74,9 @@ export function forModel(messages: ChatMessage[]): ChatMessage[] {
 }
 
 const explain = (e: unknown) => (e instanceof Problem ? e.message : "Something went wrong on our side. Your work so far is saved. Try again.");
-const summary = (input: unknown) => JSON.stringify(input ?? {}).slice(0, 300);
+/** The words in an action's details, for the activity log. */
+const words = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.values(v).flatMap(words) : v === undefined || v === null || typeof v === "boolean" ? [] : [String(v)]);
+const summary = (input: unknown) => words(input).join(", ").replace(/\s+/g, " ").slice(0, 300);
 
 /** Starts one reply. Returns the stream for the browser, plus a promise that settles once everything is saved. */
 export async function startRun(account: Account, chatId: string, ask: Ask, routine = false) {

@@ -2,6 +2,8 @@
  * The single source of truth for pricing. Every price, limit, saving and
  * feature line on the site is read from here.
  */
+import { accountsOpen } from "./site";
+
 export type Billing = "monthly" | "annual";
 export type PlanId = "starter" | "pro" | "business";
 
@@ -20,51 +22,48 @@ export type Plan = {
   includes: string[];
 };
 
-export const PRICING_NOTE =
-  "Proposed launch pricing in US dollars, before tax. Prices and limits may change before paid plans open; nobody can be charged today.";
+export const PRICING_NOTE = `Prices in US dollars, before tax.${accountsOpen ? "" : " Accounts aren't open yet, so nobody can be charged today, and prices may still change."}`;
 
 export const plans: Plan[] = [
   {
     id: "starter",
     name: "Starter",
-    audience: "For people exploring ModelCorp.",
+    audience: "For trying it on something real.",
     price: { monthly: 0, annual: 0 },
     cta: "Start free",
     limits: { credits: 100, projects: 3, seats: 1, connections: 1 },
-    includes: ["Your first Business Assessment", "Basic AI assistant and workspace", "Preview of selected agents"],
+    includes: ["The whole chat, with specialists", "Web research with sources", "Documents and websites", "Approvals and activity log"],
   },
   {
     id: "pro",
     name: "Pro",
-    audience: "For individuals, creators and entrepreneurs.",
+    audience: "For individuals and entrepreneurs.",
     price: { monthly: 29, annual: 290 },
     cta: "Choose Pro",
     badge: "Recommended",
     featured: true,
     limits: { credits: 1500, projects: null, seats: 1, connections: null },
     includes: [
-      "Findings, updated as your business changes",
-      "Specialized agents and approved actions",
-      "Results for every action you approve",
-      "Projects that keep their context",
-      "Connections, where supported",
-      "Website and content creation, later release",
+      "Everything in Starter",
+      "15 times the credits",
+      "As many projects as you like",
+      "As many connected apps as you like",
+      "Room for long research and daily routines",
     ],
   },
   {
     id: "business",
     name: "Business",
-    audience: "For growing businesses and teams.",
+    audience: "For businesses and teams.",
     price: { monthly: 99, annual: 990 },
     cta: "Choose Business",
     limits: { credits: 5000, projects: null, seats: 5, connections: null },
     includes: [
       "Everything in Pro",
-      "Margin and operations checks",
-      "Client and pipeline view",
-      "Team roles and approvals",
-      "Performance over time, explained",
-      "Competitor research, later release",
+      "50 times Starter's credits",
+      "Five people in one workspace",
+      "Shared projects, documents and memory",
+      "Owner controls for apps, billing and people",
     ],
   },
 ];
@@ -85,51 +84,42 @@ export const limitRows: { label: string; hint?: string; value: (p: Plan) => stri
 /** Feature comparison for /pricing. Order of values: starter, pro, business. */
 export const comparison: { group: string; rows: [string, boolean | string, boolean | string, boolean | string][] }[] = [
   {
-    group: "Finding",
+    group: "Doing the work",
     rows: [
-      ["Business Assessment", "Once", "Kept up to date", "Kept up to date"],
-      ["Findings with evidence", "From your assessment", true, true],
-      ["Margin and operations checks", false, false, true],
-      ["Competitor research, later release", false, false, true],
+      ["AI chat with plans and specialists", true, true, true],
+      ["Web research with sources", true, true, true],
+      ["Documents, tables and one-page websites", true, true, true],
+      ["Approved actions in your apps", true, true, true],
+      ["Routines", true, true, true],
     ],
   },
   {
-    group: "Doing",
-    rows: [
-      ["AI assistant", "Basic", true, true],
-      ["Specialized agents", "Preview", true, true],
-      ["Actions you approve", false, true, "With team roles"],
-      ["Connections, where supported", "One, read-only", true, true],
-      ["Website and content creation, later release", false, true, true],
-    ],
+    group: "Room to work",
+    rows: limitRows.map((r) => [r.label, ...plans.map(r.value)] as [string, string, string, string]),
   },
   {
-    group: "Learning",
+    group: "Control",
     rows: [
-      ["Results for each action", false, true, true],
-      ["Projects that keep their context", false, true, true],
-      ["Performance over time", false, false, true],
+      ["Read only or ask first, for each app", true, true, true],
+      ["Activity log, stop and pause", true, true, true],
+      ["Export and delete your data", true, true, true],
+      ["Shared workspace with owner controls", false, false, true],
     ],
   },
 ];
 
+const credits = (id: PlanId) => getPlan(id)!.limits.credits.toLocaleString("en-US");
 export const pricingFaq: { q: string; a: string }[] = [
   { q: "Do I need a card to start?", a: "No. Starter is free and never asks for payment details." },
   {
-    q: "What happens when I reach my monthly limit?",
-    a: "New agent tasks pause until your limit resets or you upgrade. There are no automatic overage charges. If we ever offer extra usage, you will have to switch it on and set a cap yourself.",
+    q: "What is a credit?",
+    a: `Credits pay for the AI's work. One credit covers one US cent of what the AI providers charge. A short question uses a few, and a long research job with several specialists uses many more. Your exact use is always shown in the app. Starter has ${credits("starter")} a month, Pro ${credits("pro")} and Business ${credits("business")}.`,
   },
   {
-    q: "How does annual billing work?",
-    a: "You pay once a year and pay for ten months instead of twelve. The exact saving is shown on each plan before you choose.",
+    q: "What happens when I run out?",
+    a: "New work waits until your credits renew or you upgrade. There are no automatic extra charges. Unused credits don't carry over.",
   },
-  {
-    q: "Can I cancel?",
-    a: "Yes, at any time. You keep your plan until the end of the period you paid for, then move to Starter. Your projects stay readable.",
-  },
-  { q: "How do upgrades work?", a: "An upgrade starts immediately, and you pay only the difference for the rest of the billing period." },
-  {
-    q: "Is everything in each plan available now?",
-    a: "Not yet. ModelCorp is in development, and every part of the platform is marked first release, later release or long-term vision. Paid plans open only once there is a product to pay for.",
-  },
+  { q: "Do I need my own ChatGPT, Claude or Gemini account?", a: "No. The AI is part of your plan. A personal subscription to one of those services can't be used inside ModelCorp." },
+  { q: "How do I change or cancel my plan?", a: "In Settings, by yourself, whenever you like. If you cancel, you keep your plan until the end of the period you paid for, then move to Starter. Your chats and documents stay." },
+  { q: "How does annual billing work?", a: "You pay once a year, for ten months instead of twelve. The exact saving is shown on each plan before you choose. Credits still renew every month." },
 ];

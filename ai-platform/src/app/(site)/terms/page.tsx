@@ -2,22 +2,28 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageBody, PageHead } from "@/components/Page";
 
-export const metadata: Metadata = { title: "Terms of Service", description: "Terms for using the ModelCorp website.", alternates: { canonical: "/terms" } };
+export const metadata: Metadata = { title: "Terms of Service", description: "The terms for using ModelCorp.", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (
     <>
-      <PageHead title={"Terms of Service"} intro={"These cover the website. Terms for the product itself will be published before it opens."} />
+      <PageHead title="Terms of Service" intro="The rules for using ModelCorp, in plain words." />
       <PageBody prose>
-        <h2>Using this site</h2>
-        <p>You may browse the site and create an account if registration is open. Please don&rsquo;t try to break it, copy it as your own or use someone else&rsquo;s email address.</p>
-        <h2>What the site describes</h2>
-        <p>ModelCorp is in development. Features marked first release, later release or long-term vision are plans and may change. The demonstrations use fictional companies and sample figures.</p>
-        <h2>Prices</h2>
-        <p>Prices shown are proposals. Nothing on this site can charge you, and choosing a plan is not a purchase.</p>
-        <h2>No advice</h2>
-        <p>Nothing here is financial, legal or tax advice.</p>
-        <h2>Changes</h2>
+        <h2>The service</h2>
+        <p>ModelCorp is software you operate yourself. We provide the platform. We don&rsquo;t do work on your behalf, give professional advice or manage your business.</p>
+        <h2>Your account</h2>
+        <p>Use your own email address and keep it secure. You&rsquo;re responsible for what happens in your workspace, including the people you invite and the actions you approve. Connect only apps and data you&rsquo;re allowed to use.</p>
+        <h2>AI makes mistakes</h2>
+        <p>Results can be wrong, incomplete or out of date. Check them before you rely on them. Nothing here is legal, financial, tax or medical advice.</p>
+        <h2>Your work is yours</h2>
+        <p>You keep the rights to what you put in and what you make. You let us process it only as needed to run the service.</p>
+        <h2>What&rsquo;s not allowed</h2>
+        <p>Breaking the law, spam, fraud, harming people, attacking the service or getting around its limits, reselling it without permission. We may suspend accounts that do these things.</p>
+        <h2>Paying</h2>
+        <p>Paid plans renew automatically, monthly or yearly, until you cancel. You can change or cancel your plan in Settings, and it lasts until the end of the period you paid for. Credits renew monthly, don&rsquo;t carry over and have no cash value. If we change a price, we&rsquo;ll tell you before it applies to you.</p>
+        <h2>Leaving</h2>
+        <p>You can delete your workspace at any time, which also cancels the subscription.</p>
+        <h2>Changes and questions</h2>
         <p>We&rsquo;ll update this page when the terms change. Questions belong on our <Link href="/contact">contact page</Link>.</p>
       </PageBody>
     </>

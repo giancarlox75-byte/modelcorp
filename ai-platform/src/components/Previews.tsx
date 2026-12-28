@@ -1,3 +1,4 @@
+import { connectors } from "@/config/connectors";
 import { AgentsTable } from "./Agents";
 
 /** Interface studies for each module. All names and figures are samples. */
@@ -15,21 +16,21 @@ const Rows = ({ rows, dashed }: { rows: [string, string][]; dashed?: boolean }) 
 
 const Intelligence = () => (
   <div className="pv pv-chat">
-    <p className="pv-you">Why did we make less on the Ortiz kitchen than we quoted?</p>
+    <p className="pv-you">Why did we earn less on the Ortiz table than we quoted?</p>
     <div className="pv-reply">
-      <p>Two things. Disposal cost $330 more than planned, and the tile went in twice.</p>
+      <p>Two things. Delivery cost $80 more than planned, and the top was made twice.</p>
       <dl>
         <div>
           <dt>Read</dt>
-          <dd>The estimate, 14 invoices, 6 emails with the tile supplier</dd>
+          <dd>The quote, 14 receipts, 6 emails with the timber yard</dd>
         </div>
         <div>
           <dt>Not sure</dt>
-          <dd>Who asked for the second tile order. It was agreed by phone.</dd>
+          <dd>Who asked for the second top. It was agreed by phone.</dd>
         </div>
         <div>
           <dt>Suggest</dt>
-          <dd>Give disposal its own line in every new estimate.</dd>
+          <dd>Give delivery its own line in every new quote.</dd>
         </div>
       </dl>
     </div>
@@ -41,27 +42,23 @@ const Connect = () => (
     <table>
       <thead>
         <tr>
-          <th scope="col">Tool</th>
-          <th scope="col">Can read</th>
-          <th scope="col">Can change</th>
+          <th scope="col">App</th>
+          <th scope="col">What it can do</th>
         </tr>
       </thead>
       <tbody>
-        {[
-          ["Accounting", "Customers, estimates, invoices", "Nothing"],
-          ["Email", "Threads with customers", "Sends what you approve"],
-          ["Calendar", "Free times", "Books what you approve"],
-          ["Job software", "Not connected", "Not connected"],
-        ].map((r) => (
-          <tr key={r[0]}>
-            {r.map((c, i) => (
-              <td key={i}>{c}</td>
-            ))}
+        {connectors.map((c) => (
+          <tr key={c.id}>
+            <td>{c.name}</td>
+            <td>{c.can.join(". ")}.</td>
           </tr>
         ))}
+        <tr>
+          <td>Your own</td>
+          <td>Any service that supports MCP. It asks before every action.</td>
+        </tr>
       </tbody>
     </table>
-    <p>No connections are available yet. Each one will be named here on the day it works.</p>
   </div>
 );
 
@@ -69,10 +66,10 @@ export const previews: Record<string, () => React.ReactNode> = {
   "business-intelligence": () => (
     <Rows
       rows={[
-        ["Verified", "11 estimates have had no follow-up since October."],
-        ["Why it matters", "Three match the jobs that earn you the most."],
-        ["Can't see", "Whether they have hired someone else."],
-        ["Next step", "Reopen the best three."],
+        ["Verified", "11 quotes have had no follow-up since October."],
+        ["Why it matters", "Three are for the pieces that earn you the most."],
+        ["Can't see", "Whether they have bought elsewhere."],
+        ["Next step", "Write to the best three. Shall I draft them?"],
       ]}
     />
   ),
@@ -80,10 +77,10 @@ export const previews: Record<string, () => React.ReactNode> = {
   execution: () => (
     <Rows
       rows={[
-        ["You approved", "Three notes to clients with open estimates."],
-        ["Expected", "One conversation reopened."],
-        ["Happened", "Two replied. One booked a March start."],
-        ["Do it again?", "Yes. On every estimate, at day four."],
+        ["Wants to", "Send an email from your address."],
+        ["To", "bell@example.com"],
+        ["Says", "I can deliver the week of March 9. Would you like me to hold it?"],
+        ["You", "Approve, or decline. Nothing happens until you do."],
       ]}
     />
   ),
@@ -92,30 +89,30 @@ export const previews: Record<string, () => React.ReactNode> = {
   research: () => (
     <Rows
       rows={[
-        ["Found", "A local firm now sells bathrooms at a fixed price."],
+        ["Found", "A local maker now sells tables at a fixed price."],
         ["Source", "Their public price page, read December 4."],
         ["Confidence", "High on the prices. Low on how many they sell."],
-        ["So what", "Two of your clients have already mentioned it."],
+        ["So what", "Say “delivered” on every quote. Don't match the price."],
       ]}
     />
   ),
   studio: () => (
     <Rows
-      dashed
       rows={[
-        ["The finding", "People choose you after seeing finished kitchens."],
-        ["The page", "Your three best, with what each one really cost."],
-        ["The check", "Did it bring better inquiries within a month?"],
+        ["You asked", "A one-page website for a new shelf."],
+        ["You get", "A finished page to preview and download."],
+        ["Missing", "[Your delivery time], marked where it belongs."],
+        ["Change it", "“Make the photographs bigger and lead with the price.”"],
       ]}
     />
   ),
   workspace: () => (
     <Rows
-      dashed
       rows={[
-        ["Decided", "No basements under a 25% margin."],
-        ["By", "You, after the fall review."],
-        ["Applies to", "Every new estimate, and every agent that reads one."],
+        ["Project", "Spring launch"],
+        ["Goal", "Forty shelves sold by the end of May."],
+        ["Remembers", "No discounts. Deliveries on Thursdays only."],
+        ["Holds", "6 chats, 4 documents, 1 routine."],
       ]}
     />
   ),
@@ -123,7 +120,7 @@ export const previews: Record<string, () => React.ReactNode> = {
     <Rows
       dashed
       rows={[
-        ["Roofing crew check", "From someone who ran one."],
+        ["Bakery costing", "From someone who ran one."],
         ["Grant calendar", "From a charity director."],
         ["Your trade", "From you, perhaps."],
       ]}

@@ -26,7 +26,7 @@ export default async function Activity({ searchParams }: { searchParams: Promise
               </span>
               <div>
                 <b>{a.chat_id ? <Link href={`/app/c/${a.chat_id}`}>{a.action}</Link> : a.action}</b>
-                {a.detail && a.detail !== "{}" && <p>{a.detail}</p>}
+                {a.detail && <p>{a.detail}</p>}
               </div>
               <time dateTime={a.created_at}>{moment(a.created_at)}</time>
             </li>

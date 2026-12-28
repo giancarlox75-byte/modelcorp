@@ -1,6 +1,6 @@
-# ModelCorp AI platform: marketing site
+# ModelCorp AI platform
 
-The public site for ModelCorp's AI business intelligence and execution platform. It is a separate app from the home-remodeling platform in the repository root: its own dependencies, its own Cloudflare Worker (`modelcorp-ai-platform`) and its own database.
+A self-service AI platform: one chat that researches, plans, writes and does approved work in the apps a customer connects. This folder holds the public site and the product (`/app`). It is separate from the home-remodeling platform in the repository root: its own dependencies, its own Cloudflare Worker (`modelcorp-ai-platform`) and its own database.
 
 ```bash
 npm install
@@ -8,39 +8,55 @@ cp .env.example .env.local
 npm run dev        # http://localhost:3100
 ```
 
-## What works, and what doesn't yet
+With no settings filled in, the site works and the forms say accounts aren't open yet.
 
-| Part | State | To finish it |
-|---|---|---|
-| Pages, navigation, demo, pricing, control panel | Working | The demo is scripted and labelled as a simulation |
-| Sign-up and sign-in (email link) | Built, not connected | Create a **new** Supabase project, set the two `SUPABASE` variables, and add `<site>/auth/callback` to its redirect URLs. Until then the forms are disabled and say so |
-| Payments | Not built | Choosing a plan saves an interest on the account. No checkout exists |
-| Business tools (accounting, email…) | Not built | The site says no connections are available |
-| Analytics | Events fire, nothing listens | Set `NEXT_PUBLIC_GTM_ID`. Visitors are asked first |
-| Contact address, social links | Hidden | Set the variables in `.env.example` |
-| Privacy, terms, cookies | Drafts | Have a lawyer review them |
+## Open for business
 
-Don't reuse the remodeling app's Supabase project: its signup trigger turns each new user into a homeowner or contractor.
+Do these in order. Each one switches on as soon as its settings are present.
 
-`NEXT_PUBLIC_` values are fixed when the site is built, so rebuild after changing them. Set `NEXT_PUBLIC_SITE_URL` before going live or search engines will be given localhost addresses.
+1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` in its SQL editor. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
+2. **AI.** Add an Anthropic API key, and set a monthly spending limit in the Anthropic console. Add OpenAI or Gemini as a backup if you like. The default Claude model requires the provider's standard 30-day data retention.
+3. **Billing.** In Stripe, create the Pro and Business products with a monthly and an annual price each, matching `src/config/plans.ts`. Point a webhook at `<site>/api/stripe` for `customer.subscription.created`, `.updated` and `.deleted`. In the customer portal settings, allow switching between the four prices and cancelling at the end of the period.
+4. **Google.** Create an OAuth web client with the redirect address `<site>/app/connections/callback`, and enable the Gmail and Calendar APIs. Reading Gmail is a restricted permission: until Google has verified the app, which includes a yearly outside security assessment, only test users you list (up to 100) can connect.
+5. **Routines.** Set `CRON_SECRET`, then have something call the scheduler every five minutes. In Supabase, enable `pg_cron` and `pg_net` and run:
+
+   ```sql
+   select cron.schedule('routines', '*/5 * * * *', $$
+     select net.http_post(url := 'https://YOUR-SITE/api/cron',
+       headers := '{"Authorization": "Bearer YOUR-CRON-SECRET"}'::jsonb)
+   $$);
+   ```
+
+6. **Yourself.** Put your address in `ADMIN_EMAILS`, sign in, and open `/app/admin` for revenue, usage, AI costs, errors, feedback and what's still switched off.
+7. **Try each connection** in `src/config/connectors.ts` with a real account. They were tested against stand-ins only. Remove any that fail. Some services must approve an app like this one first.
+8. **Have a lawyer read** the terms, privacy and cookie pages, then `npm run deploy`.
+
+`NEXT_PUBLIC_` values are fixed when the site is built, so rebuild after changing them.
+
+## What to know about running it
+
+- **Costs are capped by credits.** One credit pays for one US cent of AI. A free account can cost up to about $1 a month, Pro up to $15 and Business up to $50, before hosting and payment fees. A reply already under way can go slightly over.
+- **Anyone can make a free account.** Turn on Supabase's CAPTCHA and rate limits before you advertise.
+- **Long replies on Cloudflare.** If a customer closes the page, Cloudflare allows the work about 30 more seconds. What was finished by then is kept. Routines run through the same limit, so watch them on the admin page.
 
 ## Where to change things
 
-- `src/config/plans.ts`: prices, limits, comparison table, pricing questions
-- `src/config/platform.ts`: products, agents, audiences and the status of each
-- `src/config/findings.ts`, `scenarios.ts`: the sample business and the demo
-- `src/config/nav.ts`, `site.ts`: menus, footer, company details, testimonials
-- `src/app/globals.css`: colours, type and layout (tokens at the top)
-- `src/lib/analytics.ts`: the list of events
+- `src/config/plans.ts`: prices, credits, limits, comparison table, pricing questions
+- `src/config/connectors.ts`: apps customers can connect, and the planned list
+- `src/config/platform.ts`: parts of the platform and the status of each, specialists, audiences
+- `src/config/scenarios.ts`, `findings.ts`: the demo and its fictional company
+- `src/lib/platform/prompt.ts`: how the AI behaves
+- `src/lib/platform/models.ts`: AI models and what they cost
+- `src/lib/platform/tools.ts`: what the AI can do, and what needs approval
+- `src/app/globals.css`, `src/app/app/app.css`: the look of the site and the app
 
 ## Checks
 
 ```bash
 npm run typecheck
 npm run build && npm start   # then, in another terminal:
-npm run test:e2e
+npm run test:e2e             # the public site
+npm run test:platform        # the product, with a real database and stand-in services
 ```
 
-## Deploy
-
-`npm run deploy` builds for Cloudflare Workers and publishes with Wrangler.
+`test:platform` needs Postgres 16 and [PostgREST](https://github.com/PostgREST/postgrest/releases); see the top of `tests/platform/start.sh`. Point it only at a throwaway Postgres server: it recreates roles and a database called `mctest`.

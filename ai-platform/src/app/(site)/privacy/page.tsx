@@ -1,24 +1,38 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageBody, PageHead } from "@/components/Page";
-import { site } from "@/config/site";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "What this website collects, why, and what it doesn't.", alternates: { canonical: "/privacy" } };
+export const metadata: Metadata = { title: "Privacy Policy", description: "What ModelCorp collects, why, who handles it and how to delete it.", alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (
     <>
-      <PageHead title={"Privacy Policy"} intro={"This covers the ModelCorp website. A fuller policy will come before the product handles any business data."} />
+      <PageHead title="Privacy Policy" intro="What we keep, who else handles it, and how to take it with you or delete it." />
       <PageBody prose>
-        <h2>What we collect</h2>
-        <p>If accounts are open and you create one, we store your email address, your name if you give it, and the plan you showed interest in.</p>
-        <p>The site records which pages and buttons are used, so we can improve it. These events never include your name, email or anything you type. They are only sent to an analytics service if one is in use and you have agreed.</p>
-        <h2>What we don&rsquo;t collect</h2>
-        <p>Payment details, business records and connections to other accounts. The demo runs in your browser with made-up data.</p>
-        <h2>Who handles it</h2>
-        <p>Accounts are stored with Supabase. Analytics, when used, goes through Google Tag Manager. Our hosting provider processes ordinary technical data such as IP addresses to deliver the site.</p>
-        <h2>Your choices</h2>
-        <p>You can ask to see, correct or delete your information{site.email ? <> by writing to <a href={`mailto:${site.email}`}>{site.email}</a></> : <>. The address for requests will be on our <Link href="/contact">contact page</Link></>}. We don&rsquo;t sell personal information.</p>
+        <h2>What we keep</h2>
+        <ul>
+          <li><b>Your account.</b> Your email address, your name if you give it, your plan and your settings.</li>
+          <li><b>Your work.</b> Chats, projects, documents, the facts ModelCorp remembers, routines and your activity log. This includes anything it read from your apps to answer you.</li>
+          <li><b>Your connections.</b> Which apps you connected, what they allow, and encrypted keys to reach them.</li>
+          <li><b>Usage.</b> How much AI work you used and what it cost, and errors, so we can bill correctly and fix problems.</li>
+          <li><b>Feedback</b> you send us.</li>
+        </ul>
+        <p>What you type in the box on our home page stays in your browser until you sign in and send it.</p>
+        <h2>How we use it</h2>
+        <p>To do the work you ask for, run your account, bill you and keep the service working. We don&rsquo;t sell personal information. We don&rsquo;t use data from your Google account for advertising, or to train AI models.</p>
+        <h2>Who else handles it</h2>
+        <ul>
+          <li><b>AI providers.</b> Your messages, and what&rsquo;s needed to answer them, go to Anthropic, and may go to OpenAI or Google if we use them for your request. They process it under their business terms and may keep it for a limited time.</li>
+          <li><b>Supabase</b> stores accounts and work.</li>
+          <li><b>Stripe</b> handles payments. We never receive your card number.</li>
+          <li><b>Cloudflare</b> delivers the site, and processes technical data such as IP addresses.</li>
+          <li><b>Apps you connect</b> receive the requests ModelCorp makes for you.</li>
+          <li><b>Google Tag Manager</b>, only if analytics is in use and you agreed. It never receives your name, email or anything you type.</li>
+        </ul>
+        <h2>If you share a workspace</h2>
+        <p>Everyone in a workspace can see its chats, projects and documents.</p>
+        <h2>How long, and your choices</h2>
+        <p>We keep your work until you delete it. In Settings you can export it, disconnect apps, or delete the workspace and everything in it. Copies in backups disappear as the backups expire. For anything else, use our <Link href="/contact">contact page</Link>.</p>
       </PageBody>
     </>
   );

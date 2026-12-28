@@ -7,13 +7,13 @@ export const metadata: Metadata = { title: "Blog", description: "Writing from Mo
 export default function BlogPage() {
   return (
     <>
-      <PageHead title={"Nothing here yet."} intro={"We'll write when we've learned something worth your time, starting with what we find in real businesses."} />
+      <PageHead title={"Nothing here yet."} intro={"We'll write when we've learned something worth your time, starting with how people really use ModelCorp."} />
       <PageBody prose>
         <h2>In the meantime</h2>
         <ul>
           <li><Link href="/docs">How ModelCorp works</Link></li>
-          <li><Link href="/updates">What we&rsquo;re building, in order</Link></li>
-          <li><Link href="/security">How we think about security</Link></li>
+          <li><Link href="/updates">What works today, and what&rsquo;s planned</Link></li>
+          <li><Link href="/security">How we handle your data</Link></li>
         </ul>
       </PageBody>
     </>

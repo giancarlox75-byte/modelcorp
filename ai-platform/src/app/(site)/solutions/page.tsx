@@ -1,18 +1,17 @@
 import type { Metadata } from "next";
 import { Closing, PageBody, PageHead } from "@/components/Page";
-import { Status } from "@/components/ui";
 import { audiences } from "@/config/platform";
 
 export const metadata: Metadata = {
   title: "Solutions",
-  description: "What ModelCorp is designed to find for contractors and remodelers, online stores, agencies and new businesses.",
+  description: "How individuals, entrepreneurs, established businesses and teams use ModelCorp.",
   alternates: { canonical: "/solutions" },
 };
 
 export default function SolutionsPage() {
   return (
     <>
-      <PageHead title="Every business leaks somewhere different." intro="We're starting with contractors and remodelers, because one good job recovered matters so much to them. The others come after we've earned it." />
+      <PageHead title="One platform. Your kind of work." intro="The same chat for everyone. When you sign up, you say who it's for, and it adjusts to that." />
       <PageBody>
         {audiences.map((a) => (
           <section key={a.slug} id={a.slug} className="audience">
@@ -22,15 +21,12 @@ export default function SolutionsPage() {
                 <p>
                   <b style={{ color: "var(--fg)" }}>{a.name}.</b> {a.body}
                 </p>
-                <p style={{ color: "var(--fg)" }}>
-                  <Status s={a.first ? "first" : "later"} />
-                </p>
               </div>
               <div>
-                <h3 style={{ marginBottom: 16 }}>What it would look for</h3>
+                <h3 style={{ marginBottom: 16 }}>Things to ask</h3>
                 <ul>
-                  {a.finds.map((f) => (
-                    <li key={f}>{f}</li>
+                  {a.asks.map((f) => (
+                    <li key={f}>&ldquo;{f}&rdquo;</li>
                   ))}
                 </ul>
               </div>

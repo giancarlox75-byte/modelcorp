@@ -3,27 +3,27 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 
-type Level = "off" | "ask" | "on";
+type Level = "off" | "read" | "ask";
 const levels: [Level, string][] = [
-  ["off", "Never"],
-  ["ask", "Ask me"],
-  ["on", "Allowed"],
+  ["off", "Off"],
+  ["read", "Read only"],
+  ["ask", "Ask first"],
 ];
-const start: { what: string; who: string; level: Level }[] = [
-  { what: "Read project files", who: "All agents", level: "on" },
-  { what: "Send email", who: "Marketing, Sales", level: "ask" },
-  { what: "Edit customer records", who: "Administration", level: "ask" },
-  { what: "Make payments", who: "Finance", level: "off" },
+const start: { app: string; what: string; level: Level }[] = [
+  { app: "Gmail and Calendar", what: "Messages and appointments", level: "ask" },
+  { app: "Notion", what: "Pages and databases", level: "ask" },
+  { app: "Stripe", what: "Customers and invoices", level: "read" },
+  { app: "PayPal", what: "Transactions and invoices", level: "off" },
 ];
 
 export function Control() {
-  const [perms, setPerms] = useState(start);
+  const [apps, setApps] = useState(start);
   const [paused, setPaused] = useState(false);
   const n = useRef(0);
   const [log, setLog] = useState([
-    { id: -1, text: "Marketing asked to send 3 emails. Waiting for you." },
-    { id: -2, text: "Research read “Cost sheet” and “Interviews”." },
-    { id: -3, text: "Finance was refused access to payments." },
+    { id: -1, text: "Send an email. Waiting for you." },
+    { id: -2, text: "Search Gmail. Done." },
+    { id: -3, text: "Add a calendar event. Declined by you." },
   ]);
   const note = (text: string) => setLog((l) => [{ id: ++n.current, text }, ...l].slice(0, 5));
 
@@ -32,43 +32,43 @@ export function Control() {
       <div className="wrap control-grid">
         <div className="control-text">
           <h2>Powerful intelligence. Responsible control.</h2>
-          <p>One day you may trust ModelCorp with your email, your clients and your accounts. These are the rules we are designing it around.</p>
+          <p>You&rsquo;re letting it into your email and your accounts. These rules are built into the product, not left to the AI to remember.</p>
           <ul>
-            <li>You grant each permission, and can take it back.</li>
-            <li>Sensitive actions wait for your approval.</li>
-            <li>You can see what every agent is doing, and what it did.</li>
-            <li>Every task keeps a history, and every action is logged.</li>
-            <li>You can pause or stop work at any moment.</li>
-            <li>Connections to your accounts are designed to be secure, and say in plain words what an agent can reach.</li>
+            <li>You choose what each app allows, and can disconnect it at any time.</li>
+            <li>Sending, and changing anything in your apps, waits for your approval.</li>
+            <li>What you approve is exactly what runs, and each approval works once.</li>
+            <li>Every action and every decision is in your activity log.</li>
+            <li>You can stop a reply, or pause everything.</li>
+            <li>You can export your data, or delete it all, yourself.</li>
           </ul>
           <Link href="/security" className="textlink">
-            Read our security principles
+            Read how it works
           </Link>
         </div>
 
         <div className="panel">
           <div className="panel-top">
-            <h3>Permissions</h3>
+            <h3>Connected apps</h3>
             <button
               type="button"
               className={`btn btn-sm ${paused ? "btn-solid" : "btn-line"}`}
               onClick={() => {
                 setPaused(!paused);
-                note(paused ? "You resumed all agents." : "You paused all agents.");
+                note(paused ? "You resumed ModelCorp." : "You paused everything.");
               }}
             >
-              {paused ? "Resume agents" : "Pause all agents"}
+              {paused ? "Resume" : "Pause everything"}
             </button>
           </div>
           <ul className="perms" data-paused={paused || undefined}>
-            {perms.map((p, i) => (
-              <li key={p.what}>
+            {apps.map((p, i) => (
+              <li key={p.app}>
                 <div>
-                  <b>{p.what}</b>
-                  <span>{p.who}</span>
+                  <b>{p.app}</b>
+                  <span>{p.what}</span>
                 </div>
                 <fieldset>
-                  <legend className="sr">{p.what}</legend>
+                  <legend className="sr">{p.app}</legend>
                   {levels.map(([l, label]) => (
                     <label key={l}>
                       <input
@@ -76,8 +76,8 @@ export function Control() {
                         name={`perm-${i}`}
                         checked={p.level === l}
                         onChange={() => {
-                          setPerms(perms.map((x, k) => (k === i ? { ...x, level: l } : x)));
-                          note(`You set “${p.what}” to “${label}”.`);
+                          setApps(apps.map((x, k) => (k === i ? { ...x, level: l } : x)));
+                          note(`You set ${p.app} to “${label}”.`);
                         }}
                       />
                       <span>{label}</span>
@@ -93,7 +93,7 @@ export function Control() {
               <li key={l.id}>{l.text}</li>
             ))}
           </ol>
-          <p className="panel-note">A working sketch of the design, with sample activity. Try it: nothing is connected.</p>
+          <p className="panel-note">A sketch of the real controls, with sample activity. Try it: nothing is connected.</p>
         </div>
       </div>
     </section>

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Assessment } from "@/components/home/Assessment";
 import { Control } from "@/components/home/Control";
 import { Demo } from "@/components/home/Demo";
 import { Difference } from "@/components/home/Difference";
@@ -8,6 +7,8 @@ import { Final } from "@/components/home/Final";
 import { Hero } from "@/components/home/Hero";
 import { Platform } from "@/components/home/Platform";
 import { Problem } from "@/components/home/Problem";
+import { Setup } from "@/components/home/Setup";
+import { Signal } from "@/components/home/Signal";
 import { Trust } from "@/components/home/Trust";
 import { Pricing } from "@/components/Pricing";
 import { site } from "@/config/site";
@@ -28,9 +29,10 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <Hero />
       <Problem />
-      <Assessment />
       <Demo />
       <Platform />
+      <Signal />
+      <Setup />
       <Difference />
       <Control />
       <section id="pricing" className="pricing white">

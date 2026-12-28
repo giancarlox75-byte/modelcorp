@@ -19,12 +19,18 @@ await until(() => fetch(BASE + "/login").then((r) => r.ok, () => false), 30000);
 
 const browser = await chromium.launch();
 const problems = [];
-async function person(email, plan = "") {
+async function person(email, plan = "", ask = "") {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const p = await ctx.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => problems.push(`${email} ${p.url()}: ${e.message}`));
   p.on("console", (m) => m.type() === "error" && !/status of 4\d\d|Blocked script execution/.test(m.text()) && problems.push(`${email} ${p.url()}: ${m.text()}`));
+  if (ask) {
+    await p.goto(BASE);
+    await p.fill("#ask-hero", ask);
+    await p.press("#ask-hero", "Enter");
+    await p.waitForURL(/signup/);
+  }
   await p.goto(`${BASE}/signup${plan}`);
   await p.fill("#email", email);
   await p.click(".auth-form button[type=submit]");
@@ -43,7 +49,7 @@ async function say(p, text) {
 
 try {
   console.log("Setting up");
-  const p = await person("owner@example.com", "?plan=pro");
+  const p = await person("owner@example.com", "?plan=pro", "Find what I'm missing");
   ok("a new person lands in setup", p.url() === `${BASE}/app/welcome`, p.url());
   await p.goto(`${BASE}/app`);
   ok("the app waits for setup", p.url().includes("/welcome"));
@@ -70,6 +76,7 @@ try {
   await p.click("text=Spring quotes");
   await p.click("text=New chat in this project");
   await p.waitForSelector(".newchat");
+  ok("the request typed before signing up is waiting", (await p.inputValue(".composer textarea")) === "Find what I'm missing");
   await shot(p, "new-chat");
   ai.reply = (b) => {
     const t = lastText(b);
@@ -329,7 +336,8 @@ try {
   await shot(p, "document");
   await p.goto(`${BASE}/app/activity`);
   await shot(p, "activity");
-  ok("activity lists what happened", (await p.innerText(".acts")).includes("Declined by you"));
+  const acts = await p.innerText(".acts");
+  ok("activity lists what happened, in words", acts.includes("Declined by you") && acts.includes("Your quote") && !acts.includes("{"), acts.slice(0, 500));
   await p.goto(`${BASE}/app/settings`);
   await p.fill("#message", "Love it, but add Shopify.");
   await p.click("form:has(#message) button");

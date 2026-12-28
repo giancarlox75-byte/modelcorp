@@ -61,7 +61,7 @@ export default async function Admin() {
           ["Monthly revenue", usd(Math.round(mrr)), "Subscriptions at list price, before discounts and fees"],
           ["Paying customers", String(paying.reduce((t, p) => t + p.count, 0)), `${s.cancelling} cancelling, ${s.past_due} with a failed payment`],
           ["Accounts", String(s.accounts), `${s.new_7d} new this week, ${s.onboarded} finished setup`],
-          ["AI cost, 30 days", dollars(s.cost_30d), `${s.active_7d} accounts active this week`],
+          ["AI cost, 30 days", dollars(s.cost_30d), `Accounts active this week: ${s.active_7d}`],
         ].map(([l, v, n]) => (
           <div key={l}>
             <dt>{l}</dt>

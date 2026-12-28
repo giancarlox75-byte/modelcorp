@@ -25,6 +25,14 @@ export function NewChat({ projectId, project, use, blocked }: { projectId: strin
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  // Typed on the home page before signing up.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("mc-ask");
+      localStorage.removeItem("mc-ask");
+      if (saved) setText(saved);
+    } catch {}
+  }, []);
   const send = async () => {
     setBusy(true);
     try {
@@ -234,7 +242,7 @@ function Turn({ message, labels, live, open, onDecide }: { message: ChatMessage;
         const name = getToolName(p);
         if (name === "code_execution" || name.endsWith("code_execution")) return null;
         if (name === "set_plan") return p === plan ? <PlanList key={p.toolCallId} input={p.input} live={live} /> : null;
-        return <Step key={p.toolCallId} part={p} name={name} label={labels[name] ?? name.replace(/_/g, " ")} live={live} open={open} onDecide={onDecide} />;
+        return <Step key={p.toolCallId} part={p} name={name} label={labels[name] ?? name.replace(/^([a-z0-9_]+?)\d_/, (_, app: string) => `${app[0].toUpperCase()}${app.slice(1)}: `).replace(/_/g, " ")} live={live} open={open} onDecide={onDecide} />;
       })}
       {sources.length > 0 && !live && (
         <details className="sources">

@@ -30,11 +30,9 @@ export default async function ModulePage({ params }: Props) {
       <PageBody>
         {m.slug === "agents" ? (
           <>
-            <h2>Ten jobs, each with its limits.</h2>
-            <p style={{ margin: "20px 0 28px" }}>
-              Business Analyst, Sales and Financial Analyst come in the first release. The others follow when they earn their place.
-            </p>
-            <AgentsTable all />
+            <h2>Five specialists. One chat in charge.</h2>
+            <p style={{ margin: "20px 0 28px" }}>{m.why}</p>
+            <AgentsTable />
           </>
         ) : (
           <div className="split">
@@ -47,8 +45,8 @@ export default async function ModulePage({ params }: Props) {
         )}
         <div className="split split-gap">
           <div>
-            <h2>What it&rsquo;s designed to do</h2>
-            {m.status !== "available" && <p>None of this is available yet. We&rsquo;ll change this page when it is.</p>}
+            <h2>{m.status === "available" ? "What it does" : "What it could do"}</h2>
+            {m.status !== "available" && <p>None of this exists yet. We&rsquo;ll change this page when it does.</p>}
           </div>
           <dl className="rows">
             {m.capabilities.map(([a, b]) => (

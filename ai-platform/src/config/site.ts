@@ -1,8 +1,8 @@
 export const site = {
   name: "ModelCorp",
-  title: "ModelCorp: AI that finds what your business is missing",
+  title: "ModelCorp: say what you want done",
   description:
-    "Connect the tools you already use. ModelCorp shows you what is slipping, does the work you approve, and tells you if it helped.",
+    "One AI chat that researches, plans, writes and does the work you approve, in the apps you already use. Start free.",
   url: (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3100").replace(/\/$/, ""),
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "",
   gtmId: process.env.NEXT_PUBLIC_GTM_ID || "",
