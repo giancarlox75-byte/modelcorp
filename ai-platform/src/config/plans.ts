@@ -15,7 +15,8 @@ export type Plan = {
   /** Change to "Most popular" once there are subscribers to back it up. */
   badge?: string;
   featured?: boolean;
-  limits: { tasks: number; projects: number | null; seats: number; storageGb: number };
+  /** Credits renew monthly. One credit pays for one US cent of AI work (see lib/platform/usage.ts). */
+  limits: { credits: number; projects: number | null; seats: number; connections: number | null };
   includes: string[];
 };
 
@@ -29,7 +30,7 @@ export const plans: Plan[] = [
     audience: "For people exploring ModelCorp.",
     price: { monthly: 0, annual: 0 },
     cta: "Start free",
-    limits: { tasks: 50, projects: 3, seats: 1, storageGb: 1 },
+    limits: { credits: 100, projects: 3, seats: 1, connections: 1 },
     includes: ["Your first Business Assessment", "Basic AI assistant and workspace", "Preview of selected agents"],
   },
   {
@@ -40,7 +41,7 @@ export const plans: Plan[] = [
     cta: "Choose Pro",
     badge: "Recommended",
     featured: true,
-    limits: { tasks: 1000, projects: null, seats: 1, storageGb: 50 },
+    limits: { credits: 1500, projects: null, seats: 1, connections: null },
     includes: [
       "Findings, updated as your business changes",
       "Specialized agents and approved actions",
@@ -56,7 +57,7 @@ export const plans: Plan[] = [
     audience: "For growing businesses and teams.",
     price: { monthly: 99, annual: 990 },
     cta: "Choose Business",
-    limits: { tasks: 5000, projects: null, seats: 5, storageGb: 250 },
+    limits: { credits: 5000, projects: null, seats: 5, connections: null },
     includes: [
       "Everything in Pro",
       "Margin and operations checks",
@@ -75,10 +76,10 @@ export const annualSaving = (p: Plan) => p.price.monthly * 12 - p.price.annual;
 export const perMonth = (p: Plan, b: Billing) => (b === "monthly" ? p.price.monthly : Math.round((p.price.annual / 12) * 100) / 100);
 
 export const limitRows: { label: string; hint?: string; value: (p: Plan) => string }[] = [
-  { label: "Agent tasks a month", hint: "One task is one piece of work handed to an agent.", value: (p) => p.limits.tasks.toLocaleString("en-US") },
+  { label: "Credits a month", hint: "Credits pay for AI work. Bigger jobs use more.", value: (p) => p.limits.credits.toLocaleString("en-US") },
   { label: "Projects", value: (p) => (p.limits.projects === null ? "Unlimited" : String(p.limits.projects)) },
   { label: "People", value: (p) => String(p.limits.seats) },
-  { label: "File storage", value: (p) => `${p.limits.storageGb} GB` },
+  { label: "Connected apps", value: (p) => (p.limits.connections === null ? "Unlimited" : String(p.limits.connections)) },
 ];
 
 /** Feature comparison for /pricing. Order of values: starter, pro, business. */

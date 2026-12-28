@@ -1,0 +1,137 @@
+import { notFound } from "next/navigation";
+import { getPlan, plans, usd, type PlanId } from "@/config/plans";
+import { db, isAdmin, must, requireAccount } from "@/lib/platform/db";
+import { setup } from "@/lib/platform/env";
+import { dollars, moment } from "@/lib/platform/format";
+
+export const metadata = { title: "Admin" };
+
+type Summary = {
+  accounts: number; onboarded: number; new_7d: number; active_7d: number; cancelling: number; past_due: number; cost_30d: number;
+  plans: { plan: PlanId; billing_period: string | null; count: number }[];
+  models: { model: string; calls: number; cost: number }[];
+  days: { day: string; requests: number; cost: number }[];
+  outcomes: { outcome: string; count: number }[];
+  connections: { name: string; status: string; count: number }[];
+  errors: { id: number; source: string; message: string; created_at: string }[];
+  feedback: { id: number; message: string; page: string; created_at: string }[];
+};
+
+function Bars({ title, days, value, format }: { title: string; days: Summary["days"]; value: (d: Summary["days"][number]) => number; format: (n: number) => string }) {
+  const max = Math.max(...days.map(value), 0);
+  return (
+    <figure className="bars">
+      <figcaption>
+        <b>{title}</b>
+        <span>{max ? `Highest day: ${format(max)}` : "Nothing in the last 14 days"}</span>
+      </figcaption>
+      <ol>
+        {days.map((d) => (
+          <li key={d.day} tabIndex={0} aria-label={`${d.day}: ${format(value(d))}`}>
+            <i style={{ height: max ? `${(value(d) / max) * 100}%` : 0 }} />
+            <span className="tip" aria-hidden>
+              {d.day.slice(5)}: {format(value(d))}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p>
+        <span>{days[0]?.day.slice(5)}</span>
+        <span>{days.at(-1)?.day.slice(5)}</span>
+      </p>
+    </figure>
+  );
+}
+
+export default async function Admin() {
+  const { user } = await requireAccount();
+  if (!isAdmin(user.email)) notFound();
+  const start = Date.now();
+  const s = (await must(db().rpc("admin_summary"))) as Summary;
+  const speed = Date.now() - start;
+  const paying = s.plans.filter((p) => p.plan !== "starter");
+  const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
+  const on = setup();
+  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines]];
+  return (
+    <div className="app-page admin">
+      <h1>Admin</h1>
+      <dl className="stats">
+        {[
+          ["Monthly revenue", usd(Math.round(mrr)), "Subscriptions at list price, before discounts and fees"],
+          ["Paying customers", String(paying.reduce((t, p) => t + p.count, 0)), `${s.cancelling} cancelling, ${s.past_due} with a failed payment`],
+          ["Accounts", String(s.accounts), `${s.new_7d} new this week, ${s.onboarded} finished setup`],
+          ["AI cost, 30 days", dollars(s.cost_30d), `${s.active_7d} accounts active this week`],
+        ].map(([l, v, n]) => (
+          <div key={l}>
+            <dt>{l}</dt>
+            <dd>{v}</dd>
+            <dd>{n}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="charts">
+        <Bars title="Requests a day" days={s.days} value={(d) => d.requests} format={(n) => n.toLocaleString("en-US")} />
+        <Bars title="AI cost a day" days={s.days} value={(d) => d.cost} format={dollars} />
+      </div>
+      <section>
+        <h2>System</h2>
+        <ul className="plain">
+          {parts.map(([l, ok]) => (
+            <li key={l}>
+              <span>{l}</span>
+              <span className="status">
+                <i className={`mark mark-${ok ? "available" : "planned"}`} aria-hidden />
+                {ok ? "Set up" : "Not set up"}
+              </span>
+            </li>
+          ))}
+          <li>
+            <span>Database answered this page in</span>
+            <span>{speed} ms</span>
+          </li>
+        </ul>
+      </section>
+      <Table title="Subscriptions" head={["Plan", "Billing", "Accounts"]} rows={plans.flatMap((p) => s.plans.filter((x) => x.plan === p.id).map((x) => [p.name, x.billing_period ?? "Free", x.count]))} />
+      <Table title="AI models, 30 days" head={["Model", "Calls", "Cost"]} rows={s.models.map((m) => [m.model, m.calls.toLocaleString("en-US"), dollars(m.cost)])} />
+      <Table title="Actions, 30 days" head={["Outcome", "Actions"]} rows={s.outcomes.map((o) => [o.outcome, o.count])} />
+      <Table title="Connections" head={["App", "State", "Accounts"]} rows={s.connections.map((c) => [c.name, c.status, c.count])} />
+      <Table title="Latest errors" head={["When", "Where", "What"]} rows={s.errors.map((e) => [moment(e.created_at), e.source, e.message])} />
+      <Table title="Latest feedback" head={["When", "Message"]} rows={s.feedback.map((f) => [moment(f.created_at), f.message])} />
+    </div>
+  );
+}
+
+function Table({ title, head, rows }: { title: string; head: string[]; rows: (string | number)[][] }) {
+  return (
+    <section>
+      <h2>{title}</h2>
+      {rows.length ? (
+        <div className="md-table" tabIndex={0} role="region" aria-label={title}>
+          <table>
+            <thead>
+              <tr>
+                {head.map((h) => (
+                  <th key={h} scope="col">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  {r.map((c, j) => (
+                    <td key={j}>{c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">None.</p>
+      )}
+    </section>
+  );
+}

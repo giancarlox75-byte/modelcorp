@@ -9,5 +9,5 @@ export async function GET(request: NextRequest) {
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return to("/login?error=link");
   const isNew = Date.now() - Date.parse(data.user.created_at) < 60 * 60 * 1000;
-  return to(isNew ? "/account?welcome=1" : "/account");
+  return to(isNew ? "/app/welcome" : "/app");
 }

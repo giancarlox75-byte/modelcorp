@@ -1,0 +1,32 @@
+import { createUIMessageStreamResponse } from "ai";
+import { after } from "next/server";
+import { z } from "zod";
+import { getSession, lockedOut, logError } from "@/lib/platform/db";
+import { Problem, startRun } from "@/lib/platform/run";
+
+export const maxDuration = 800;
+
+const body = z.object({
+  chatId: z.uuid(),
+  ask: z.union([
+    z.strictObject({ text: z.string().trim().min(1).max(30_000) }),
+    z.strictObject({ approvals: z.array(z.object({ id: z.string().max(200), approved: z.boolean() })).min(1).max(50) }),
+  ]),
+});
+
+export async function POST(req: Request) {
+  const session = await getSession();
+  if (!session) return Response.json({ error: "Sign in again to continue." }, { status: 401 });
+  if (lockedOut(session)) return Response.json({ error: "This workspace's plan no longer includes teammates. Ask its owner." }, { status: 403 });
+  const parsed = body.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return Response.json({ error: "That message couldn't be read. It may be too long." }, { status: 400 });
+  try {
+    const { stream, done } = await startRun(session.account, parsed.data.chatId, parsed.data.ask);
+    after(done);
+    return createUIMessageStreamResponse({ stream });
+  } catch (e) {
+    if (e instanceof Problem) return Response.json({ error: e.message }, { status: e.status });
+    await logError("chat", e, session.account.id);
+    return Response.json({ error: "Something went wrong on our side. Try again." }, { status: 500 });
+  }
+}

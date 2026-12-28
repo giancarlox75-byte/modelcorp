@@ -1,0 +1,186 @@
+// Stand-ins for the outside services, so the whole app can be tested without accounts or cost.
+// The database is real: Postgres with PostgREST in front, as on Supabase.
+import { createHash, createHmac } from "node:crypto";
+import http from "node:http";
+import { execFileSync } from "node:child_process";
+
+export const PORT = 54400;
+export const JWT_SECRET = "test-secret-that-is-at-least-32-characters";
+const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
+export const jwt = (claims) => {
+  const body = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ exp: Math.floor(Date.now() / 1000) + 36000, ...claims })}`;
+  return `${body}.${createHmac("sha256", JWT_SECRET).update(body).digest("base64url")}`;
+};
+export const sql = (q) => execFileSync("psql", ["-qtAX", "-v", "ON_ERROR_STOP=1", "-c", q], { encoding: "utf8" }).trim();
+const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
+
+export const log = { ai: [], google: [], stripe: [], mcp: [] };
+/** Set by tests: decides what the "model" does. */
+export const ai = { reply: null, status: null, delay: 0 };
+export const stripeState = { subs: [], failCancel: false };
+
+const read = (q) => new Promise((r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => r(b)); });
+const json = (r, o, s = 200, h = {}) => { r.writeHead(s, { "content-type": "application/json", ...h }); r.end(JSON.stringify(o)); };
+const users = () => JSON.parse(sql("select coalesce(json_object_agg(id, email), '{}') from auth.users"));
+const meta = {};
+const userObj = (id, email) => ({ id, aud: "authenticated", role: "authenticated", email, created_at: new Date().toISOString(), app_metadata: {}, user_metadata: meta[email] ?? {} });
+
+function auth(q, r, path, body) {
+  if (path === "/otp") {
+    const { email, data } = JSON.parse(body);
+    meta[email] = { ...meta[email], ...data };
+    sql(`insert into auth.users (email) select ${lit(email)} where not exists (select 1 from auth.users where email = ${lit(email)})`);
+    return json(r, {});
+  }
+  if (path.startsWith("/token")) {
+    const { auth_code: email } = JSON.parse(body);
+    const id = sql(`select id from auth.users where email = ${lit(email)}`);
+    if (!id) return json(r, { msg: "bad" }, 400);
+    return json(r, { access_token: jwt({ sub: id, role: "authenticated", email }), refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, user: userObj(id, email) });
+  }
+  if (path === "/user") {
+    const { sub } = JSON.parse(Buffer.from(q.headers.authorization.split(".")[1], "base64url"));
+    const email = users()[sub];
+    return email ? json(r, userObj(sub, email)) : json(r, { msg: "no user" }, 403);
+  }
+  if (path.startsWith("/admin/users/")) {
+    sql(`delete from auth.users where id = ${lit(path.slice(13).split("?")[0])}`);
+    return json(r, {});
+  }
+  json(r, {});
+}
+
+/** Speaks Anthropic's streaming format. `ai.reply(body)` returns text and tool calls. */
+async function anthropic(q, r, body) {
+  const b = JSON.parse(body);
+  log.ai.push({ at: "anthropic", ...b });
+  if (ai.status) return json(r, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } }, ai.status);
+  const quick = b.model.includes("haiku");
+  const out = quick ? { text: "Named by AI" } : await ai.reply(b);
+  const usage = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 500, cache_creation_input_tokens: 0 };
+  const content = [...(out.text ? [{ type: "text", text: out.text }] : []), ...(out.tools ?? []).map((t, i) => ({ type: "tool_use", id: `toolu_${log.ai.length}_${i}`, name: t.name, input: t.input }))];
+  const stop_reason = out.tools?.length ? "tool_use" : "end_turn";
+  if (!b.stream) return json(r, { id: "msg", type: "message", role: "assistant", model: b.model, content, stop_reason, stop_sequence: null, usage });
+  r.writeHead(200, { "content-type": "text/event-stream" });
+  const ev = (type, o) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...o })}\n\n`);
+  ev("message_start", { message: { id: "msg", type: "message", role: "assistant", model: b.model, content: [], stop_reason: null, stop_sequence: null, usage: { ...usage, output_tokens: 1 } } });
+  for (const [index, c] of content.entries()) {
+    if (c.type === "text") {
+      ev("content_block_start", { index, content_block: { type: "text", text: "" } });
+      for (const w of c.text.match(/\S+\s*/g) ?? []) {
+        if (ai.delay) await new Promise((x) => setTimeout(x, ai.delay));
+        if (r.destroyed) return;
+        ev("content_block_delta", { index, delta: { type: "text_delta", text: w } });
+      }
+    } else {
+      ev("content_block_start", { index, content_block: { type: "tool_use", id: c.id, name: c.name, input: {} } });
+      ev("content_block_delta", { index, delta: { type: "input_json_delta", partial_json: JSON.stringify(c.input) } });
+    }
+    ev("content_block_stop", { index });
+  }
+  ev("message_delta", { delta: { stop_reason, stop_sequence: null }, usage: { output_tokens: 200 } });
+  ev("message_stop", {});
+  r.end();
+}
+
+/** OpenAI's Responses streaming format, only text. Used as the backup provider. */
+function openai(r, body) {
+  const b = JSON.parse(body);
+  log.ai.push({ at: "openai", ...b });
+  r.writeHead(200, { "content-type": "text/event-stream" });
+  const ev = (type, o) => r.write(`data: ${JSON.stringify({ type, ...o })}\n\n`);
+  const response = { id: "resp", created_at: 1, model: b.model, object: "response", output: [], usage: null };
+  ev("response.created", { response });
+  ev("response.output_item.added", { output_index: 0, item: { type: "message", id: "m1", role: "assistant", status: "in_progress", content: [] } });
+  ev("response.output_text.delta", { item_id: "m1", output_index: 0, content_index: 0, delta: "Answered by the backup." });
+  ev("response.output_item.done", { output_index: 0, item: { type: "message", id: "m1", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Answered by the backup.", annotations: [] }] } });
+  ev("response.completed", { response: { ...response, status: "completed", usage: { input_tokens: 100, output_tokens: 10, total_tokens: 110, input_tokens_details: { cached_tokens: 0 }, output_tokens_details: { reasoning_tokens: 0 } } } });
+  r.end("data: [DONE]\n\n");
+}
+
+function google(q, r, path, body) {
+  log.google.push({ method: q.method, path, body });
+  if (path.startsWith("/auth")) {
+    const u = new URL("http://x" + path).searchParams;
+    r.writeHead(302, { location: `${u.get("redirect_uri")}?code=g-code&state=${encodeURIComponent(u.get("state"))}` });
+    return r.end();
+  }
+  if (path === "/token") {
+    const p = new URLSearchParams(body);
+    if (p.get("grant_type") === "refresh_token") return json(r, { access_token: "g-access" });
+    return json(r, { access_token: "g-access", refresh_token: "g-refresh", scope: ["gmail.readonly", "calendar.readonly", "gmail.compose", "calendar.events"].map((s) => `https://www.googleapis.com/auth/${s}`).join(" ") });
+  }
+  if (q.headers.authorization !== "Bearer g-access") return json(r, {}, 401);
+  if (path.includes("/messages/send")) return json(r, { id: "sent1" });
+  if (path.includes("/messages?")) return json(r, { messages: [{ id: "m1" }] });
+  if (path.includes("/messages/m1")) return json(r, { id: "m1", snippet: "Is the quote still good?", payload: { headers: [{ name: "From", value: "Ana <ana@example.com>" }, { name: "Subject", value: "Quote" }], mimeType: "text/plain", body: { data: b64("Is the quote still good?") } } });
+  json(r, {}, 404);
+}
+
+function mcp(q, r, path, body) {
+  const base = `http://localhost:${PORT}`;
+  if (path.startsWith("/.well-known/oauth-protected-resource")) return json(r, { resource: `${base}/mcp`, authorization_servers: [base] });
+  if (path.startsWith("/.well-known/")) return json(r, { issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/mcp-token`, registration_endpoint: `${base}/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"] });
+  if (path === "/register") return json(r, { ...JSON.parse(body), client_id: "client1" }, 201);
+  if (path.startsWith("/authorize")) {
+    const u = new URL("http://x" + path).searchParams;
+    log.challenge = u.get("code_challenge");
+    r.writeHead(302, { location: `${u.get("redirect_uri")}?code=mcp-code&state=${encodeURIComponent(u.get("state"))}` });
+    return r.end();
+  }
+  if (path === "/mcp-token") {
+    const p = new URLSearchParams(body);
+    if (p.get("code") && createHash("sha256").update(p.get("code_verifier")).digest("base64url") !== log.challenge) return json(r, { error: "invalid_grant" }, 400);
+    return json(r, { access_token: "mcp-access", refresh_token: "mcp-refresh", token_type: "bearer", expires_in: 3600 });
+  }
+  if (q.headers.authorization !== "Bearer mcp-access") return json(r, {}, 401, { "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"` });
+  if (q.method !== "POST") return r.writeHead(405).end();
+  const m = JSON.parse(body);
+  log.mcp.push(m);
+  const done = (result) => json(r, { jsonrpc: "2.0", id: m.id, result });
+  if (m.method === "initialize") return done({ protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "shop", version: "1" } });
+  if (m.method === "tools/list") {
+    const inputSchema = { type: "object", properties: { id: { type: "string" } } };
+    return done({ tools: [{ name: "list_orders", description: "List orders", inputSchema, annotations: { readOnlyHint: true } }, { name: "refund_order", description: "Refund an order", inputSchema }] });
+  }
+  if (m.method === "tools/call") return done({ content: [{ type: "text", text: `ran ${m.params.name}` }] });
+  if (m.id === undefined) return r.writeHead(202).end();
+  json(r, { jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "Method not found" } });
+}
+
+function stripe(q, r, path, body) {
+  const p = new URLSearchParams(body);
+  log.stripe.push({ method: q.method, path, body: Object.fromEntries(p) });
+  if (path.startsWith("/v1/hosted")) return r.writeHead(302, { location: new URL("http://x" + path).searchParams.get("to") }).end();
+  if (path === "/v1/customers") return json(r, { id: "cus_1", object: "customer" });
+  if (path === "/v1/checkout/sessions") return json(r, { id: "cs_1", object: "checkout.session", url: `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("success_url"))}` });
+  if (path === "/v1/billing_portal/sessions") return json(r, { id: "bps_1", url: `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("return_url") + "?portal=1")}` });
+  if (path.startsWith("/v1/subscriptions?")) return json(r, { object: "list", data: stripeState.subs, has_more: false, url: "/v1/subscriptions" });
+  if (q.method === "DELETE") {
+    if (stripeState.failCancel) return json(r, { error: { message: "no", type: "api_error" } }, 400);
+    stripeState.subs = stripeState.subs.map((s) => ({ ...s, status: "canceled" }));
+    return json(r, stripeState.subs[0]);
+  }
+  json(r, { error: { message: "unknown" } }, 404);
+}
+
+export const server = http.createServer(async (q, r) => {
+  const body = q.url.startsWith("/rest/") ? "" : await read(q);
+  const cut = (p) => q.url.slice(p.length);
+  try {
+    if (q.url.startsWith("/rest/v1")) {
+      const up = http.request({ port: 54401, method: q.method, path: cut("/rest/v1"), headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r); });
+      up.on("error", () => r.destroy());
+      return void q.pipe(up);
+    }
+    if (q.url.startsWith("/auth/v1")) return auth(q, r, cut("/auth/v1").split("?redirect")[0], body);
+    if (q.url.startsWith("/anthropic/")) return await anthropic(q, r, body);
+    if (q.url.startsWith("/openai/")) return openai(r, body);
+    if (q.url.startsWith("/google")) return google(q, r, cut("/google"), body);
+    if (q.url.startsWith("/v1/")) return stripe(q, r, q.url, body);
+    return mcp(q, r, q.url, body);
+  } catch (e) {
+    console.error("stand-in failed", q.url, e);
+    if (!r.headersSent) json(r, { error: String(e) }, 500);
+  }
+});

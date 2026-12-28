@@ -1,0 +1,237 @@
+import Link from "next/link";
+import { Confirm, Form, Submit } from "@/components/app/Forms";
+import { getPlan, plans, usd } from "@/config/plans";
+import { signOut } from "@/lib/auth-actions";
+import { checkout, deleteAccount, invite, portal, remove, removePerson, saveGoals, sendFeedback, setPaused, toggleRoutine } from "@/lib/platform/actions";
+import { db, must, requireAccount } from "@/lib/platform/db";
+import { setup } from "@/lib/platform/env";
+import { day, moment } from "@/lib/platform/format";
+import { credits } from "@/lib/platform/usage";
+
+export const metadata = { title: "Settings" };
+
+export default async function Settings({ searchParams }: { searchParams: Promise<{ billing?: string }> }) {
+  const { account, user, role } = await requireAccount();
+  const owner = role === "owner";
+  const plan = getPlan(account.plan)!;
+  const [c, memories, routines, members, invites, { billing }] = await Promise.all([
+    credits(account),
+    must(db().from("memories").select("id, content").eq("account_id", account.id).is("project_id", null).order("created_at", { ascending: false })),
+    must(db().from("routines").select("id, chat_id, title, every, enabled, next_run_at").eq("account_id", account.id).order("created_at")),
+    must(db().from("members").select("email, role").eq("account_id", account.id).order("created_at")),
+    must(db().from("invites").select("email").eq("account_id", account.id)),
+    searchParams,
+  ]);
+  const canBill = setup().billing;
+  return (
+    <div className="app-page settings">
+      <h1>Settings</h1>
+      {billing === "done" && (
+        <p className="notice" role="status">
+          Thank you. {account.plan === "starter" ? "Your payment is being confirmed. Reload in a few seconds to see your new plan." : `You're on ${plan.name}.`}
+        </p>
+      )}
+
+      <section id="plan">
+        <h2>Plan and usage</h2>
+        <dl className="rows">
+          <div>
+            <dt>Plan</dt>
+            <dd>
+              {plan.name}
+              {account.period_end && (account.cancel_at_period_end ? `, ends ${day(account.period_end)}` : `, renews ${day(account.period_end)}`)}
+              {account.billing_status === "past_due" && ". Your last payment failed. Update your card to keep this plan."}
+            </dd>
+          </div>
+          <div>
+            <dt>Credits this month</dt>
+            <dd>
+              {c.used.toLocaleString("en-US")} of {c.limit.toLocaleString("en-US")} used. They renew {day(c.renews)}.
+            </dd>
+          </div>
+        </dl>
+        {!owner ? null : account.stripe_subscription_id ? (
+          <form action={portal}>
+            <Submit>Change plan, card or cancel</Submit>
+          </form>
+        ) : canBill ? (
+          <ul className="upgrades">
+            {plans
+              .filter((p) => p.price.monthly > 0)
+              .map((p) => (
+                <li key={p.id}>
+                  <b>{p.name}</b>
+                  <span>
+                    {p.limits.credits.toLocaleString("en-US")} credits a month, {p.limits.seats === 1 ? "1 person" : `${p.limits.seats} people`}
+                  </span>
+                  {(["monthly", "annual"] as const).map((b) => (
+                    <form key={b} action={checkout}>
+                      <input type="hidden" name="plan" value={p.id} />
+                      <input type="hidden" name="billing" value={b} />
+                      <Submit kind={p.featured && b === "monthly" ? "solid" : "line"} wait="Opening checkout">{`${usd(p.price[b])} a ${b === "monthly" ? "month" : "year"}`}</Submit>
+                    </form>
+                  ))}
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <p className="empty">Paid plans aren&rsquo;t open yet. Starter stays free.</p>
+        )}
+      </section>
+
+      <section>
+        <h2>Pause everything</h2>
+        <p>{account.paused ? "ModelCorp is paused. Nothing runs until you resume." : "Stops replies in progress and holds every routine until you resume."}</p>
+        <form action={setPaused}>
+          <input type="hidden" name="paused" value={String(!account.paused)} />
+          <Submit>{account.paused ? "Resume ModelCorp" : "Pause ModelCorp"}</Submit>
+        </form>
+      </section>
+
+      {owner && (
+        <section>
+          <h2>Workspace</h2>
+          <form action={saveGoals} className="stack">
+            <input type="hidden" name="from" value="settings" />
+            <div className="field">
+              <label htmlFor="name">Name</label>
+              <input id="name" name="name" defaultValue={account.name} maxLength={80} />
+            </div>
+            <div className="field">
+              <label htmlFor="goals">What you do and what you want to achieve</label>
+              <textarea id="goals" name="goals" rows={5} defaultValue={account.goals} maxLength={2000} />
+            </div>
+            <Submit>Save</Submit>
+          </form>
+        </section>
+      )}
+
+      <section>
+        <h2>Routines</h2>
+        {routines.length ? (
+          <ul className="plain">
+            {routines.map((r) => (
+              <li key={r.id}>
+                <span>
+                  <Link href={`/app/c/${r.chat_id}`} className="textlink">
+                    {r.title}
+                  </Link>
+                  <br />
+                  Every {r.every}. {r.enabled ? `Next: ${moment(r.next_run_at)}` : "Off"}
+                </span>
+                <form action={toggleRoutine}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <input type="hidden" name="enabled" value={String(!r.enabled)} />
+                  <Submit kind="text">{r.enabled ? "Turn off" : "Turn on"}</Submit>
+                </form>
+                <Confirm action={remove} fields={{ table: "routines", id: r.id }} sure="Remove this routine?">
+                  Remove
+                </Confirm>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">Ask for something regular in a chat, such as &ldquo;Review my inbox every week&rdquo;, and it appears here once you approve it.</p>
+        )}
+        {!setup().routines && routines.length > 0 && <p className="empty">Scheduled runs aren&rsquo;t switched on yet, so these won&rsquo;t start by themselves.</p>}
+      </section>
+
+      <section>
+        <h2>What ModelCorp remembers</h2>
+        {memories.length ? (
+          <ul className="plain">
+            {memories.map((m) => (
+              <li key={m.id}>
+                <span>{m.content}</span>
+                <Confirm action={remove} fields={{ table: "memories", id: m.id }} sure="Forget this?">
+                  Forget
+                </Confirm>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="empty">Nothing yet. ModelCorp saves lasting facts as you chat, and you can remove any of them here.</p>
+        )}
+      </section>
+
+      <section>
+        <h2>People</h2>
+        <ul className="plain">
+          {members.map((m) => (
+            <li key={m.email}>
+              <span>
+                {m.email} {m.role === "owner" && "(owner)"}
+              </span>
+              {owner && m.role !== "owner" && (
+                <Confirm action={removePerson} fields={{ email: m.email }} sure="Remove them from this workspace?">
+                  Remove
+                </Confirm>
+              )}
+            </li>
+          ))}
+          {invites.map((i) => (
+            <li key={i.email}>
+              <span>{i.email} (hasn&rsquo;t joined yet)</span>
+              {owner && (
+                <Confirm action={removePerson} fields={{ email: i.email }} sure="Cancel the invitation?">
+                  Cancel
+                </Confirm>
+              )}
+            </li>
+          ))}
+        </ul>
+        {owner &&
+          (plan.limits.seats > 1 ? (
+            <Form action={invite} className="inline">
+              <div className="field">
+                <label htmlFor="email">Add someone by email</label>
+                <input id="email" name="email" type="email" required maxLength={254} />
+              </div>
+              <Submit>Add</Submit>
+            </Form>
+          ) : (
+            <p className="empty">Teams are part of the Business plan. Everyone in a team sees all of its chats, projects and documents.</p>
+          ))}
+      </section>
+
+      <section>
+        <h2>Tell us what to fix</h2>
+        <Form action={sendFeedback} className="stack">
+          <div className="field">
+            <label htmlFor="message">Your message</label>
+            <textarea id="message" name="message" rows={4} required maxLength={4000} />
+          </div>
+          <Submit>Send</Submit>
+        </Form>
+      </section>
+
+      <section>
+        <h2>Your account</h2>
+        <p>Signed in as {user.email}.</p>
+        <div className="btns">
+          <form action={signOut}>
+            <Submit>Sign out</Submit>
+          </form>
+          {owner && (
+            <a href="/api/export" className="btn btn-line btn-sm" download>
+              Download everything
+            </a>
+          )}
+        </div>
+        {owner && (
+          <details className="custom">
+            <summary>Delete this workspace and account</summary>
+            <p>This cancels any subscription at once and deletes your chats, documents, memory and connections for good. Download everything first if you need a copy.</p>
+            <Form action={deleteAccount} className="inline">
+              <div className="field">
+                <label htmlFor="confirm">Type delete to confirm</label>
+                <input id="confirm" name="confirm" autoComplete="off" required />
+              </div>
+              <Submit>Delete for good</Submit>
+            </Form>
+          </details>
+        )}
+      </section>
+    </div>
+  );
+}

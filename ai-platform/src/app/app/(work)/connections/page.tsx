@@ -1,0 +1,21 @@
+import { Connect, connectResult } from "@/components/app/Connect";
+import { requireAccount } from "@/lib/platform/db";
+
+export const metadata = { title: "Connections" };
+
+export default async function Connections({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
+  const { account, role } = await requireAccount();
+  const note = connectResult[(await searchParams).result ?? ""];
+  return (
+    <div className="app-page">
+      <h1>Connections</h1>
+      <p className="lead">Connect the apps you already use, and ModelCorp can work with what&rsquo;s in them. You choose what each one allows, and you can disconnect at any time.</p>
+      {note && (
+        <p className="notice" role="status">
+          {note}
+        </p>
+      )}
+      <Connect accountId={account.id} owner={role === "owner"} />
+    </div>
+  );
+}

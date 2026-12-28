@@ -6,6 +6,9 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // This app lives inside another repository that has its own lockfile.
   outputFileTracingRoot: path.join(__dirname),
+  async redirects() {
+    return [{ source: "/account", destination: "/app", permanent: false }];
+  },
   async headers() {
     return [
       {

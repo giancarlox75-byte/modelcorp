@@ -2,9 +2,6 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/space-grotesk/wght.css";
 import "./globals.css";
 import { site } from "@/config/site";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
-import { Analytics } from "@/components/Analytics";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -23,10 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip">
           Skip to content
         </a>
-        <Header />
-        <main id="main">{children}</main>
-        <Footer />
-        <Analytics />
+        {children}
       </body>
     </html>
   );

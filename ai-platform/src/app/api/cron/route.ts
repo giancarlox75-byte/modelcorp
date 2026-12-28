@@ -1,0 +1,28 @@
+import { timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
+import { db, logActivity, logError, must, type Account } from "@/lib/platform/db";
+import { Problem, startRun } from "@/lib/platform/run";
+
+export const maxDuration = 800;
+
+/** Runs due routines. Call every few minutes with "Authorization: Bearer <CRON_SECRET>". */
+export async function POST(req: Request) {
+  const given = Buffer.from(req.headers.get("authorization") ?? "");
+  const wanted = Buffer.from(`Bearer ${process.env.CRON_SECRET}`);
+  if (!process.env.CRON_SECRET || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return new Response(null, { status: 401 });
+  const due = await must(db().rpc("claim_routines", { max_rows: 5 }));
+  const work = (due as { id: string; account_id: string; chat_id: string; title: string; request: string }[]).map(async (r) => {
+    try {
+      const account = (await must(db().from("accounts").select("*").eq("id", r.account_id).single())) as Account;
+      const { stream, done } = await startRun(account, r.chat_id, { text: r.request }, true);
+      await stream.cancel();
+      await done;
+    } catch (e) {
+      const why = e instanceof Problem ? e.message : "Something went wrong on our side.";
+      await logActivity({ account_id: r.account_id, chat_id: r.chat_id, action: `Routine: ${r.title}`, detail: `Skipped. ${why}`, outcome: "blocked" });
+      if (!(e instanceof Problem)) await logError("routine", e, r.account_id);
+    }
+  });
+  after(Promise.all(work));
+  return Response.json({ started: work.length });
+}

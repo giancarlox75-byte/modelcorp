@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-/** Keeps the session fresh on /account and sends signed-out visitors to sign in. */
+/** Keeps the session fresh in the app and sends signed-out visitors to sign in. */
 export async function middleware(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -23,4 +23,4 @@ export async function middleware(request: NextRequest) {
   return data.user ? response : toLogin;
 }
 
-export const config = { matcher: ["/account/:path*"] };
+export const config = { matcher: ["/app", "/app/:path*", "/account"] };
