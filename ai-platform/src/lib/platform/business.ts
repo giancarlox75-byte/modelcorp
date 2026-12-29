@@ -13,7 +13,7 @@ export type Task = { id: string; title: string; notes: string; due_on: string | 
 export type Invoice = {
   id: string; account_id: string; contact_id: string | null; kind: "quote" | "invoice"; number: number; status: "draft" | "sent" | "accepted" | "paid" | "void";
   customer_name: string; customer_email: string; customer_address: string; currency: string; items: Item[]; tax_percent: number; total_cents: number;
-  note: string; issued_on: string | null; due_on: string | null; token: string; created_at: string; checkout_id: string | null;
+  note: string; issued_on: string | null; due_on: string | null; token: string; created_at: string; checkout_id: string | null; remind: boolean; reminders: number; repeat_id: string | null;
 };
 export type Report = { in_cents: number; out_cents: number; months: { month: string; in_cents: number; out_cents: number }[]; categories: { kind: "in" | "out"; category: string; cents: number }[] };
 export type Summary = {

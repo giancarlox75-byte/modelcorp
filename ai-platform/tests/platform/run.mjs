@@ -1,51 +1,10 @@
-import { createRequire } from "node:module";
 import { createHmac } from "node:crypto";
 import { strToU8, zipSync } from "fflate";
 import { calculate } from "../../src/lib/platform/calc.ts";
 import * as clock from "../../src/lib/platform/clock.ts";
 import { request } from "node:http";
 import { ai, apps, jwt, log, meta, PNG, PORT, server, sql, stored, stripeState, web } from "./services.mjs";
-const { chromium } = createRequire(import.meta.url)("playwright");
-
-const BASE = "http://localhost:3101";
-const results = [];
-const ok = (name, pass, detail = "") => {
-  results.push(pass);
-  console.log(pass ? "  ok  " : " FAIL ", name, pass ? "" : detail);
-};
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(f, ms = 15000) {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) if (await f()) return true;
-  return false;
-}
-server.listen(PORT);
-await until(() => fetch(BASE + "/login").then((r) => r.ok, () => false), 30000);
-
-const browser = await chromium.launch();
-const problems = [];
-async function person(email, plan = "", ask = "") {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, timezoneId: "America/New_York" });
-  const p = await ctx.newPage();
-  p.setDefaultTimeout(15000);
-  p.on("pageerror", (e) => problems.push(`${email} ${p.url()}: ${e.message}`));
-  p.on("console", (m) => m.type() === "error" && !/status of 4\d\d|Blocked script execution|Refused to execute the redirect/.test(m.text()) && problems.push(`${email} ${p.url()}: ${m.text()}`));
-  // What the home page keeps when it can't answer.
-  if (ask) await p.addInitScript((a) => { try { sessionStorage.ran || (localStorage.setItem("mc-ask", a), (sessionStorage.ran = 1)); } catch {} }, ask);
-  await p.goto(`${BASE}/signup${plan}`);
-  await p.fill("#email", email);
-  await p.click(".auth-form button[type=submit]");
-  await p.waitForSelector(".notice");
-  await p.goto(`${BASE}/auth/callback?code=${encodeURIComponent(email)}`);
-  return p;
-}
-const shot = (p, name) => process.env.SHOTS && p.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
-const settled = (p) => until(async () => !["Working", "Stopping"].includes(await p.innerText(".chat .working").catch(() => "Working")));
-const lastText = (b) => { const m = b.messages.at(-1); return typeof m.content === "string" ? m.content : m.content.map((c) => c.text ?? c.type).join(" "); };
-const last = () => log.ai.filter((x) => x.at === "anthropic" && !x.model.includes("haiku")).at(-1);
-async function say(p, text) {
-  await p.fill(".composer textarea", text);
-  await p.click(".composer button[type=submit]");
-}
+import { BASE, browser, failed, finish, last, lastText, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
 
 try {
   console.log("Setting up");
@@ -472,7 +431,6 @@ try {
   ok("export has the data and no secrets", dump.messages.length > 5 && !JSON.stringify(dump).includes("v1."));
 
   console.log("Files");
-  const tools = (...t) => (b) => (JSON.stringify(b.messages.at(-1)).includes("tool_result") ? { text: `All set ${log.ai.length}.` } : { tools: t });
   const turn = async (text, reply, approve) => {
     ai.reply = reply;
     const n = await p.locator(".turn-assistant").count();
@@ -491,7 +449,6 @@ try {
     await p.waitForSelector(".composer button[aria-label=Send]");
     await settled(p);
   };
-  const result = () => JSON.stringify(last().messages.at(-1));
   await p.goto(`${BASE}/app`);
   const sheet = Buffer.from(zipSync({
     "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="People &amp; prices" sheetId="1"/></sheets></workbook>'),
@@ -1038,7 +995,7 @@ try {
     ok("visitors' chats are closed to the browser", ![200].includes((await direct(theirs, "/trials")).status));
 
     await v.fill("#email", "visitor@example.com");
-    await v.click(".gate button[type=submit]");
+    await v.click(".gate form:has(#email) button[type=submit]");
     await v.waitForSelector(".gate .notice");
     await v.goto(`${BASE}/auth/callback?code=visitor@example.com`);
     ok("the emailed link opens the same chat, with no setup in between", /\/app\/c\/.*new=1/.test(v.url()) && (await v.locator(".turn").count()) === 6 && (await v.innerText(".turns")).includes("$480"), v.url());
@@ -1106,11 +1063,6 @@ try {
   ok("a teammate keeps their own sign-in and workspace", sql("select role from members where email='mate@example.com'") === "owner");
   ok("no browser errors", problems.length === 0, problems.join("\n"));
 } catch (e) {
-  ok("the run finished", false, `${e.stack}\n${problems.join("\n")}`);
-  for (const c of browser.contexts()) for (const pg of c.pages()) if (process.env.SHOTS) await pg.screenshot({ path: `${process.env.SHOTS}/fail-${browser.contexts().indexOf(c)}.png` });
+  await failed(e);
 }
-await browser.close();
-server.close();
-server.closeAllConnections();
-console.log(`\n${results.filter(Boolean).length} passed, ${results.filter((x) => !x).length} failed`);
-process.exitCode = results.every(Boolean) ? 0 : 1;
+await finish();

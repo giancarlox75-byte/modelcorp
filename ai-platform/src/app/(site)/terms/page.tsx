@@ -18,13 +18,15 @@ export default function TermsPage() {
         <h2>Your work is yours</h2>
         <p>You keep the rights to what you put in and what you make. You let us process it only as needed to run the service.</p>
         <h2>Your websites and invoices</h2>
-        <p>You&rsquo;re responsible for what you publish and send, for the taxes and wording your invoices need, and for how you use your customers&rsquo; details. Don&rsquo;t publish anything that deceives people, copies someone else or asks for passwords or card numbers. We may take a website down if it does.</p>
+        <p>You&rsquo;re responsible for what you publish and send, for the taxes and wording your invoices need, and for how you use your customers&rsquo; details. Don&rsquo;t publish anything that deceives people, copies someone else or asks for passwords or card numbers. We may take a website or an app down if it does.</p>
+        <h2>Automatic emails and texts</h2>
+        <p>If you switch on repeat invoices, reminders, review requests or texts, they go out in your name. Use them only for your own customers and real invoices, and follow the rules on messages where you and they live. We may limit or stop them if people complain.</p>
         <h2>Card payments, bookings and domains</h2>
         <p>If your customers pay you by card, the sale is between you and them, in your own Stripe account and under Stripe&rsquo;s terms. Refunds, disputes and Stripe&rsquo;s fees are yours. We don&rsquo;t hold the money. You&rsquo;re responsible for keeping the appointments people book, and only connect a domain you own.</p>
         <h2>What&rsquo;s not allowed</h2>
         <p>Breaking the law, spam, fraud, harming people, attacking the service or getting around its limits, reselling it without permission. We may suspend accounts that do these things.</p>
         <h2>Paying</h2>
-        <p>Paid plans renew automatically, monthly or yearly, until you cancel. You can change or cancel your plan in Settings, and it lasts until the end of the period you paid for. Credits renew monthly, don&rsquo;t carry over and have no cash value. If we change a price, we&rsquo;ll tell you before it applies to you.</p>
+        <p>Paid plans renew automatically, monthly or yearly, until you cancel. You can change or cancel your plan in Settings, and it lasts until the end of the period you paid for. Credits renew monthly, don&rsquo;t carry over and have no cash value. The same goes for extra credits from inviting a friend. We can withhold them if invitations are misused, and change or end the offer for future invitations. If we change a price, we&rsquo;ll tell you before it applies to you.</p>
         <h2>Leaving</h2>
         <p>You can delete your workspace at any time, which also cancels the subscription.</p>
         <h2>Changes and questions</h2>

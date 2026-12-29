@@ -1,4 +1,6 @@
 import "server-only";
+import { everyOptions } from "@/config/growth";
+import { repeatInvoice } from "./automation";
 import { generateImage, generateText, isStepCount, tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { cash, invoiceName } from "@/config/money";
@@ -46,6 +48,7 @@ export const toolLabels: Record<string, string> = {
   find_invoices: "Look up quotes and invoices",
   save_invoice: "Prepare a quote or invoice",
   issue_invoice: "Finish a quote or invoice and open its link",
+  repeat_invoice: "Repeat an invoice",
   mark_paid: "Mark an invoice paid",
   save_money: "Record money in or out",
   money_report: "Add up the money",
@@ -88,8 +91,8 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
     }),
     create_document: tool({
       description:
-        "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it, no scripts and no outside files or fonts. It must work well on a phone. Use the customer's own pictures and pictures you made with <img src=\"mcfile:FILE_ID\" alt=\"...\">. For a contact form, use <form method=\"post\" action=\"mcform\"> with fields named name, email, phone and message: once the site is live, each inquiry becomes a customer and a task in ModelCorp. To let visitors book a time, link to the booking page in your saved context, if it has one. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
-      inputSchema: z.object({ title: z.string().min(1).max(120), kind: z.enum(["document", "website", "table"]), content: z.string().min(1).max(200_000) }),
+        "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it, no scripts and no outside files or fonts. It must work well on a phone. Use the customer's own pictures and pictures you made with <img src=\"mcfile:FILE_ID\" alt=\"...\">. For a contact form, use <form method=\"post\" action=\"mcform\"> with fields named name, email, phone and message: once the site is live, each inquiry becomes a customer and a task in ModelCorp. For a presentation, write Markdown with a line of --- between slides: a title slide first, then one idea per slide with a # heading and at most five short points or a small table (about 60 words), and what to say after a line \"Notes:\". For an app, such as a calculator, checklist, tracker or quiz, write one complete HTML file with its CSS and JavaScript inside it. It runs sealed off: no outside files, no fetch, no localStorage, no alert, confirm or prompt, no links. Instead it has await mc.load() (what was last saved, or null), await mc.save(data) (any JSON; in the workspace it is shared by the team, online it stays in each visitor's browser) and, for a contact form in an app that goes online, await mc.send({name, email, phone, message}). It must work with a thumb on a phone, label every field, and save after each change. To let visitors of a website book a time, link to the booking page in your saved context, if it has one. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
+      inputSchema: z.object({ title: z.string().min(1).max(120), kind: z.enum(["document", "website", "table", "presentation", "app"]), content: z.string().min(1).max(200_000) }),
       execute: async (d) => must(db().from("documents").insert({ ...d, account_id, chat_id: chatId, project_id: projectId }).select("id, title, kind").single()),
     }),
     update_document: tool({
@@ -158,7 +161,7 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
         return { picture: f.id, name: f.name };
       },
     });
-  const asks = new Set(["create_routine", "issue_invoice", "publish_website"]);
+  const asks = new Set(["create_routine", "issue_invoice", "repeat_invoice", "publish_website"]);
 
   const conns = await must(db().from("connections").select("id, account_id, kind, app, name, url, permission, secret").eq("account_id", account_id).eq("status", "connected").order("created_at"));
   const g = conns.find((c) => c.kind === "google" && c.secret);
@@ -258,6 +261,16 @@ function businessTools(account: Account, chatId: string): ToolSet {
         return show(await issueInvoice(account, d.id));
       },
     }),
+    repeat_invoice: tool({
+      description: "Make an invoice again on a schedule, for customers who pay regularly. It copies the invoice's customer and lines as they are now. With send_by_itself, each one is finished and emailed without asking again (Pro and Business only); otherwise it waits as a draft. Copy the customer and total exactly from the invoice. Needs approval.",
+      inputSchema: z.object({ id: z.uuid(), customer: z.string(), total: z.string(), every: z.enum(everyOptions), first_date: z.iso.date(), days_to_pay: z.number().int().min(0).max(120).default(14), send_by_itself: z.boolean() }),
+      execute: async (d) => {
+        const i = await getInvoice(account.id, d.id);
+        if (!i || i.customer_name !== d.customer || cash(i.total_cents, i.currency) !== d.total) return { error: "Those details don't match the invoice, so nothing was set up. Check it and ask again." };
+        const r = await repeatInvoice(account, d.id, { every: d.every, first_on: d.first_date, days_to_pay: d.days_to_pay, send: d.send_by_itself });
+        return { repeats: `every ${r.every}`, next: r.next_on, sent_by_itself: r.send };
+      },
+    }),
     mark_paid: tool({
       description: "Mark a sent invoice paid once the customer says so or a connected payment app shows it. This also records the money in.",
       inputSchema: z.object({ id: z.uuid(), on: z.iso.date().optional() }),
@@ -294,7 +307,7 @@ function businessTools(account: Account, chatId: string): ToolSet {
       execute: async ({ customer_id, ...d }) => ({ id: (await addBusy(account, { ...d, contact_id: customer_id })).id }),
     }),
     publish_website: tool({
-      description: "Put a website document online at an address on ModelCorp, or bring the live copy up to date. Don't publish while it still has [placeholders]. Needs approval.",
+      description: "Put a website or an app online at an address on ModelCorp, or bring the live copy up to date. Don't publish while it still has [placeholders]. Needs approval.",
       inputSchema: z.object({ document_id: z.uuid(), title: z.string().describe("The document's title"), address: z.string().max(48).describe("Short name for the web address, such as ana-kitchens") }),
       execute: async ({ document_id, title, address }) => {
         const d = await must(db().from("documents").select("title").eq("account_id", account.id).eq("id", document_id).maybeSingle());

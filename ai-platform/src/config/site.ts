@@ -13,5 +13,8 @@ export const site = {
   ].filter((s) => s.href),
 };
 
+/** The "Continue with Google" button. Switch it on once Google is set up in Supabase (see README). */
+export const googleOn = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === "true";
+
 /** True when a Supabase project is connected, so sign-up and sign-in really work. */
 export const accountsOpen = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);

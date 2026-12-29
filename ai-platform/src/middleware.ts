@@ -21,7 +21,7 @@ function guard(response: NextResponse, path: string) {
   if (/^\/(s|api)\//.test(path)) return response;
   const rules = ["object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'"];
   // Where private things are shown, nothing can be loaded from or sent to anywhere else. (Setup may count sign-ups, if the visitor agreed.)
-  if (/^\/(app|i|book|booking|login|signup|auth)(\/|$)/.test(path) && path !== "/app/welcome")
+  if (/^\/(app|i|book|booking|stop|login|signup|auth)(\/|$)/.test(path) && path !== "/app/welcome")
     rules.push("default-src 'self'", `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self' data:");
   response.headers.set("Content-Security-Policy", rules.join("; "));
   response.headers.set("Strict-Transport-Security", "max-age=31536000");

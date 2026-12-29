@@ -3,13 +3,13 @@ import { db, logError, must } from "./db";
 import { setup } from "./env";
 
 /** Sends one plain email from ModelCorp itself, through Resend. Does nothing if that isn't set up. */
-export async function sendEmail(to: string, subject: string, text: string) {
+export async function sendEmail(to: string, subject: string, text: string, { reply, stop }: { reply?: string; stop?: string } = {}) {
   if (!setup().email) return false;
   try {
     const res = await fetch(`${process.env.RESEND_API_URL || "https://api.resend.com"}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], subject: subject.replace(/\s+/g, " ").slice(0, 200), text }),
+      body: JSON.stringify({ from: process.env.EMAIL_FROM, to: [to], subject: subject.replace(/\s+/g, " ").slice(0, 200), text, ...(reply && { reply_to: reply }), ...(stop && { headers: { "List-Unsubscribe": `<${stop}>` } }) }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) throw new Error(`Resend answered ${res.status}`);

@@ -555,9 +555,9 @@ details[open] > summary svg {
 .start .newchat { flex: 1; min-height: 0; padding: 48px 0 36px; }
 .asks { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
 .chat .asks { margin: 0 0 14px; }
-.asks button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 15px; color: var(--fg-2); transition: border-color 0.2s, color 0.2s; }
-.asks button span { display: grid; }
-.asks button:hover { border-color: #8a8a8a; color: var(--fg); }
+.asks > li > button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 15px; color: var(--fg-2); transition: border-color 0.2s, color 0.2s; }
+.asks > li > button span { display: grid; }
+.asks > li > button:hover { border-color: #8a8a8a; color: var(--fg); }
 
 /* Signing up without leaving the chat. */
 .gate { margin-bottom: 20px; padding: 22px 24px; background: var(--raise); border: 1px solid var(--line-2); border-radius: 20px; }
@@ -925,7 +925,7 @@ details[open] > summary svg {
   .asks {
     gap: 8px;
   }
-  .asks li:nth-child(n + 4) {
+  .asks li:nth-child(n + 4):not(:last-child) {
     display: none;
   }
 }
@@ -2074,3 +2074,16 @@ fieldset {
 @media (max-width: 380px) {
   .wordmark { font-size: 20px; }
 }
+.tool[aria-pressed="true"] { background: var(--bad); color: var(--black); }
+.with-google { display: grid; gap: 14px; }
+.with-google .btn { gap: 12px; }
+.with-google p { text-align: center; font-size: 14px; color: var(--fg-2); }
+
+/* ─── The demo film, opened from the home page ───────────────────────── */
+.film { width: min(1040px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--line-2); border-radius: 24px; background: var(--black); color: var(--fg); }
+.film::backdrop { background: rgb(0 0 0 / 0.8); }
+.film > div { display: grid; gap: 14px; padding: 18px; }
+.film-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.film-head h2 { font-size: 20px; }
+.film video { display: block; width: 100%; height: auto; border-radius: 14px; background: #000; }
+.film p { font-size: 14px; color: var(--fg-2); }

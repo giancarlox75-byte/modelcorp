@@ -56,6 +56,12 @@ export type Account = {
   booking_notice_hours: number;
   booking_days: number;
   booking_intro: string;
+  trade: string | null;
+  auto_remind: boolean;
+  review_link: string;
+  review_since: string | null;
+  text_reminders: boolean;
+  invite_code: string | null;
 };
 export type Session = { user: { id: string; email: string; interest?: string }; account: Account; role: "owner" | "member" };
 

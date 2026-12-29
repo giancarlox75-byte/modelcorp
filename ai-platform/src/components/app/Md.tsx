@@ -1,3 +1,5 @@
+"use client";
+
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 

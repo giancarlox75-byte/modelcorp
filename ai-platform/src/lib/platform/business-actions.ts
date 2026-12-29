@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { currencies } from "@/config/money";
 import { cash, invoiceName } from "@/config/money";
+import { everyOptions } from "@/config/growth";
 import type { Result } from "./actions";
+import { canAutomate, repeatInvoice } from "./automation";
 import { contactInput, entryInput, invoiceFromQuote, invoiceInput, issueInvoice, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, voidInvoice } from "./business";
 import { setFinding } from "./checkup";
 import { db, lockedOut, logActivity, logError, must, requireAccount } from "./db";
@@ -217,4 +219,77 @@ export async function closeFinding(f: FormData) {
   const { account } = await member();
   await setFinding(account, uuid(f), z.enum(["done", "dismissed"]).parse(f.get("status")));
   refresh();
+}
+
+// ── By itself ─────────────────────────────────────────────────────────
+export async function addRepeat(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  try {
+    const d = z.object({ every: z.enum(everyOptions), first_on: z.iso.date(), days_to_pay: z.coerce.number().int().min(0).max(120) }).parse({ every: f.get("every"), first_on: f.get("first_on"), days_to_pay: f.get("days_to_pay") });
+    await repeatInvoice(account, uuid(f), { ...d, send: f.get("send") === "on" });
+  } catch (e) {
+    return why(e, "Choose how often, a first date and the days to pay, up to 120.");
+  }
+  refresh();
+  return { ok: "It will repeat. You can stop it on the Money page." };
+}
+
+export async function toggleRepeat(f: FormData) {
+  const { account } = await member();
+  await must(db().from("repeats").update({ enabled: f.get("enabled") === "true" }).eq("account_id", account.id).eq("id", uuid(f)).select("id"));
+  refresh();
+}
+
+export async function removeRepeat(f: FormData) {
+  const { account } = await member();
+  await must(db().from("repeats").delete().eq("account_id", account.id).eq("id", uuid(f)).select("id"));
+  refresh();
+}
+
+export async function toggleReminders(f: FormData) {
+  const { account } = await member();
+  await must(db().from("invoices").update({ remind: f.get("remind") === "true" }).eq("account_id", account.id).eq("id", uuid(f)).select("id"));
+  refresh();
+}
+
+/** Only places people know for reviews, so that nobody can send others to a page of their own in our name. */
+const reviewPlaces = /^(g\.page|maps\.app\.goo\.gl|(www\.|maps\.|search\.)?google\.[a-z.]{2,6}|(www\.|m\.)?facebook\.com|(www\.)?tripadvisor\.[a-z.]{2,6}|([a-z]{2}\.|www\.)?trustpilot\.com|(www\.)?houzz\.com|(www\.)?bbb\.org|(www\.)?angi\.com|(www\.)?thumbtack\.com)$/;
+
+export async function saveFollowUps(_: Result, f: FormData): Promise<Result> {
+  const { account, role } = await member();
+  if (role !== "owner") return { error: "Only the owner can change this." };
+  const auto_remind = f.get("auto_remind") === "on";
+  const text_reminders = f.get("text_reminders") === "on";
+  const ask = f.get("reviews") === "on";
+  const link = text(f, "review_link", 500);
+  if ((auto_remind || text_reminders || ask) && !canAutomate(account)) return { error: "Automatic follow-ups are part of Pro and Business." };
+  if (ask && !link) return { error: "Paste the link where people can write you a review." };
+  if (link) {
+    let u: URL | null = null;
+    try {
+      u = new URL(link);
+    } catch {}
+    if (u?.hostname.endsWith("yelp.com")) return { error: "Yelp doesn't allow businesses to ask for reviews, so we can't send that link." };
+    if (u?.protocol !== "https:" || !reviewPlaces.test(u.hostname) || u.username) return { error: "Use your own review link on Google, Facebook, Tripadvisor, Trustpilot, Houzz, Angi, Thumbtack or the BBB." };
+  }
+  await must(db().from("accounts").update({ auto_remind, text_reminders, review_link: link, review_since: ask ? (account.review_since ?? new Date().toISOString()) : null }).eq("id", account.id).select("id"));
+  await logActivity({ account_id: account.id, action: "Changed the automatic follow-ups", detail: [auto_remind && "invoice reminders", ask && "review requests", text_reminders && "text reminders"].filter(Boolean).join(", ") || "all off", outcome: "done" });
+  refresh();
+  return { ok: "Saved." };
+}
+
+// ── Small apps ────────────────────────────────────────────────────────
+export async function loadApp(id: string) {
+  const { account } = await member();
+  const row = await must(db().from("app_data").select("data").eq("account_id", account.id).eq("document_id", z.uuid().parse(id)).maybeSingle());
+  return { value: (row as { data: unknown } | null)?.data ?? null };
+}
+
+export async function saveApp(id: string, json: string): Promise<{ error?: string; value?: true }> {
+  const { account } = await member();
+  if (json.length > 250_000) return { error: "That's too much to save." };
+  const d = await must(db().from("documents").select("id").eq("account_id", account.id).eq("id", z.uuid().parse(id)).eq("kind", "app").maybeSingle());
+  if (!d) return { error: "This app was deleted." };
+  await must(db().from("app_data").upsert({ document_id: id, account_id: account.id, data: JSON.parse(json), updated_at: new Date().toISOString() }).select("document_id"));
+  return { value: true };
 }

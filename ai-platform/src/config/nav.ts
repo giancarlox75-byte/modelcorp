@@ -7,7 +7,7 @@ export const resources: NavLink[] = [
   { label: "Documentation", href: "/docs", note: "How ModelCorp works" },
   { label: "Help Center", href: "/help", note: "Common questions, answered" },
   { label: "Updates", href: "/updates", note: "What we're building, in what order" },
-  { label: "Blog", href: "/blog", note: "Longer thinking" },
+  { label: "Blog", href: "/blog", note: "Guides for small businesses" },
 ];
 
 export const mainNav: NavItem[] = [

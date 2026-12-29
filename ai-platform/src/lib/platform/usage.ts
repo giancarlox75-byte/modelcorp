@@ -20,13 +20,13 @@ export function monthStart(created: string, now = new Date()) {
 
 export async function credits(account: Account) {
   const { start, next } = monthStart(account.created_at);
-  const spent = Number(await must(db().rpc("spent_micros", { account: account.id, since: start.toISOString() })));
-  const limit = getPlan(account.plan)!.limits.credits;
+  const [spent, extra] = (await Promise.all([must(db().rpc("spent_micros", { account: account.id, since: start.toISOString() })), must(db().rpc("extra_credits", { account: account.id }))])).map(Number);
+  const limit = getPlan(account.plan)!.limits.credits + extra;
   return { limit, used: Math.min(limit, Math.ceil(spent / MICROS_PER_CREDIT)), leftMicros: Math.max(0, limit * MICROS_PER_CREDIT - spent), renews: next.toISOString() };
 }
 
 /** For work that has one price, such as a picture. */
-export async function recordFlat(account_id: string, chat_id: string, purpose: string, model: string, dollars: number) {
+export async function recordFlat(account_id: string, chat_id: string | null, purpose: string, model: string, dollars: number) {
   await must(db().from("usage").insert({ account_id, chat_id, purpose, model, cost_micros: Math.ceil(dollars * 1e6) }).select("id"));
 }
 

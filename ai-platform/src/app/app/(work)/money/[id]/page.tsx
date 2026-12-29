@@ -6,7 +6,10 @@ import { InvoiceForm } from "@/components/app/InvoiceForm";
 import { InvoicePaper } from "@/components/app/InvoicePaper";
 import { cash, invoiceName } from "@/config/money";
 import { findContacts, getInvoice, invoiceLink } from "@/lib/platform/business";
-import { changeInvoice, removeRecord } from "@/lib/platform/business-actions";
+import { everyOptions } from "@/config/growth";
+import { canAutomate } from "@/lib/platform/automation";
+import { setup } from "@/lib/platform/env";
+import { addRepeat, changeInvoice, removeRecord, toggleReminders } from "@/lib/platform/business-actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
 import { today } from "@/lib/platform/clock";
 import { takesCards } from "@/lib/platform/payments";
@@ -88,7 +91,50 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           , so they&rsquo;re printed here.
         </p>
       )}
+      {account.auto_remind && canAutomate(account) && i.kind === "invoice" && i.status === "sent" && i.customer_email && (
+        <form action={toggleReminders} className="btns no-print">
+          <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="remind" value={String(!i.remind)} />
+          <span className="empty">{i.remind ? `Reminders go out by themselves once it's late. ${i.reminders} of 3 sent.` : "No automatic reminders for this one."}</span>
+          <Submit kind="text">{i.remind ? "Don't remind them" : "Remind them"}</Submit>
+        </form>
+      )}
       <InvoicePaper i={i} from={account} />
+      {i.kind === "invoice" && i.status !== "void" && (
+        <details className="custom no-print" id="repeat">
+          <summary>Repeat this invoice</summary>
+          <Form action={addRepeat} className="stack">
+            <input type="hidden" name="id" value={id} />
+            <div className="pair">
+              <div className="field">
+                <label htmlFor="every">Every</label>
+                <select id="every" name="every" defaultValue="month">
+                  {everyOptions.map((e) => (
+                    <option key={e}>{e}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="first_on">Starting on</label>
+                <input id="first_on" name="first_on" type="date" required min={today(account)} defaultValue={today(account, 30)} />
+              </div>
+              <div className="field">
+                <label htmlFor="days_to_pay">Days to pay</label>
+                <input id="days_to_pay" name="days_to_pay" inputMode="numeric" required defaultValue="14" />
+              </div>
+            </div>
+            {canAutomate(account) && setup().email && i.customer_email ? (
+              <label className="tick">
+                <input type="checkbox" name="send" defaultChecked />
+                <span>Finish it and email it to {i.customer_email} by itself</span>
+              </label>
+            ) : (
+              <p className="empty">Each one waits for you as a draft.{!canAutomate(account) && " On Pro and Business, it can be sent by itself."}</p>
+            )}
+            <Submit kind="solid">Repeat it</Submit>
+          </Form>
+        </details>
+      )}
       {draft && (
         <section className="no-print">
           <h2>Change it</h2>

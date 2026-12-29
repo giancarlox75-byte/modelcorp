@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { aiModels, AUTO, nextModels, onPick, pickedModel, pickModel } from "@/config/models";
+import { aiModels, AUTO, nextModels, onPick, openModels, pickedModel, pickModel } from "@/config/models";
 import { track } from "@/lib/analytics";
 import { Status } from "../ui";
 
@@ -41,10 +41,14 @@ export function Models() {
             Choose for me
           </button>
           <p>ModelCorp uses Opus for the main work, Sonnet for its specialists and Haiku for small jobs.</p>
-          <div className="models-next">
-            <Status s="later" />
-            <p>{nextModels.map((m) => `${m.name} from ${m.maker}`).join(" and ")}, in the same chat.</p>
-          </div>
+          {([["available", openModels], ["later", nextModels]] as const).map(([s, list]) =>
+            list.length ? (
+              <div className="models-next" key={s}>
+                <Status s={s} />
+                <p>{list.map((m) => `${m.name} from ${m.maker}`).join(" and ")}, in the same chat.</p>
+              </div>
+            ) : null,
+          )}
         </div>
       </div>
     </section>

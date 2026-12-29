@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import "../../app/app.css";
 import { Form, Submit } from "@/components/app/Forms";
 import { cash } from "@/config/money";
+import { canAutomate } from "@/lib/platform/automation";
 import { findBookingPage, freeTimes, services } from "@/lib/platform/booking";
 import { bookTime } from "@/lib/platform/booking-actions";
 import { clock, local, longDay, placeName } from "@/lib/platform/clock";
@@ -133,6 +134,12 @@ export default async function Book({ params, searchParams }: Props) {
               <label htmlFor="phone">Phone, if you like</label>
               <input id="phone" name="phone" type="tel" maxLength={60} autoComplete="tel" />
             </div>
+            {a.text_reminders && setup().texts && canAutomate(a) && (
+              <label className="tick">
+                <input type="checkbox" name="text_ok" />
+                <span>Text me a reminder the day before. One text for this booking. Message and data rates may apply. Reply STOP to end them.</span>
+              </label>
+            )}
             <div className="field">
               <label htmlFor="note">Anything they should know</label>
               <textarea id="note" name="note" rows={3} maxLength={1000} />

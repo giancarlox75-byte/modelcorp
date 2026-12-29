@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { db } from "@/lib/platform/db";
-import { findSite, liveHeaders, livePage, siteBase, siteLink } from "@/lib/platform/sites";
+import { findSite, liveHeaders, livePage, showApp, siteBase, siteLink } from "@/lib/platform/sites";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -13,5 +13,6 @@ export async function GET(_: Request, { params }: Props) {
   if (key.includes(".") && !s.domain) return new Response(null, { status: 302, headers: { Location: siteLink(s.slug) } });
   after(async () => void (await db().rpc("count_view", { site: s.slug })));
   const base = siteBase(key);
+  if (s.app) return showApp(base, s);
   return new Response(livePage(base, s.html, s.plan === "starter"), { headers: { ...liveHeaders(base), ...(s.domain ? { Link: `<https://${s.domain}/>; rel="canonical"` } : {}) } });
 }

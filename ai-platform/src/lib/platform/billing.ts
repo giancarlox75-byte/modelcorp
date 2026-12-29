@@ -2,6 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import type { Billing, PlanId } from "@/config/plans";
 import { db, must } from "./db";
+import { rewardInvite } from "./invites";
 
 export const stripe = () =>
   new Stripe(process.env.STRIPE_SECRET_KEY!, {
@@ -31,7 +32,7 @@ export async function syncSubscription(customer: string) {
   const item = live?.items.data[0];
   const match = item && planFor(item.price.id);
   if (live && !match) throw new Error(`Subscription ${live.id} has a price that isn't in the settings`);
-  await must(
+  const [saved] = await must(
     db()
       .from("accounts")
       .update(
@@ -42,4 +43,5 @@ export async function syncSubscription(customer: string) {
       .eq("stripe_customer_id", customer)
       .select("id"),
   );
+  if (saved && live?.status === "active") await rewardInvite(saved.id);
 }

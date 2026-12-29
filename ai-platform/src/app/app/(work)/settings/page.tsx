@@ -1,13 +1,17 @@
 import { ProfileFields } from "@/components/app/ProfileFields";
 import Link from "next/link";
 import { Plans } from "@/components/app/Upgrade";
-import { Confirm, Form, Submit } from "@/components/app/Forms";
+import { Confirm, Copy, Form, Submit } from "@/components/app/Forms";
 import { getPlan, plans, usd } from "@/config/plans";
 import { signOut } from "@/lib/auth-actions";
 import { changeCards, checkout, deleteAccount, invite, portal, remove, removePerson, saveGoals, sendFeedback, setPaused, setUpCards, toggleRoutine } from "@/lib/platform/actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
+import { INVITE_CREDITS, INVITE_MONTHS } from "@/config/growth";
+import { trades } from "@/config/trades";
+import { canAutomate } from "@/lib/platform/automation";
+import { inviteLink, invitedBy } from "@/lib/platform/invites";
 import { currencies, payCountries } from "@/config/money";
-import { saveBusiness } from "@/lib/platform/business-actions";
+import { saveBusiness, saveFollowUps } from "@/lib/platform/business-actions";
 import { setup } from "@/lib/platform/env";
 import { day, moment } from "@/lib/platform/format";
 import { credits } from "@/lib/platform/usage";
@@ -19,14 +23,17 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { account, user, role } = await requireAccount();
   const owner = role === "owner";
   const plan = getPlan(account.plan)!;
-  const [c, memories, routines, members, invites, { billing, cards }] = await Promise.all([
+  const [c, memories, routines, members, invites, { billing, cards }, link, invited] = await Promise.all([
     credits(account),
     must(db().from("memories").select("id, content").eq("account_id", account.id).is("project_id", null).order("created_at", { ascending: false })),
     must(db().from("routines").select("id, chat_id, title, every, enabled, next_run_at").eq("account_id", account.id).order("created_at")),
     must(db().from("members").select("email, role").eq("account_id", account.id).order("created_at")),
     must(db().from("invites").select("email").eq("account_id", account.id)),
     searchParams,
+    owner ? inviteLink(account) : "",
+    invitedBy(account),
   ]);
+  const auto = canAutomate(account);
   const canBill = setup().billing;
   // Back from Stripe: ask it whether everything is in order.
   if (owner && cards && account.pay_account_id && !account.pay_ready && setup().cards) account.pay_ready = await syncPayee(account.pay_account_id).catch(() => false);
@@ -90,6 +97,20 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <label htmlFor="goals">What you do and what you want to achieve</label>
               <textarea id="goals" name="goals" rows={5} defaultValue={account.goals} maxLength={2000} />
             </div>
+          {account.use_case !== "individual" && (
+            <div className="field">
+              <label htmlFor="trade">Ready-made setup</label>
+              <select id="trade" name="trade" defaultValue={account.trade ?? ""}>
+                <option value="">None</option>
+                {trades.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <p className="empty">Adds things people can book, first tasks and ideas for your trade. You can change all of it.</p>
+            </div>
+          )}
             {account.use_case !== "individual" && <ProfileFields profile={account.profile} />}
             <Submit>Save</Submit>
           </form>
@@ -123,6 +144,40 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             {!setup().email && <p className="empty">Emails from ModelCorp aren&rsquo;t switched on yet.</p>}
             <Submit>Save</Submit>
           </form>
+        </section>
+      )}
+
+      {owner && (
+        <section id="followups">
+          <h2>Automatic follow-ups</h2>
+          {!auto ? (
+            <p className="empty">On Pro and Business, ModelCorp can remind customers about late invoices, ask them for a review and text them before a booking, all by itself.</p>
+          ) : !setup().email ? (
+            <p className="empty">These need emails from ModelCorp, which aren&rsquo;t switched on yet.</p>
+          ) : (
+            <Form action={saveFollowUps} className="stack">
+              <label className="tick">
+                <input type="checkbox" name="auto_remind" defaultChecked={account.auto_remind} />
+                <span>Remind customers about late invoices by email, 1, 7 and 14 days after the due date</span>
+              </label>
+              <label className="tick">
+                <input type="checkbox" name="reviews" defaultChecked={Boolean(account.review_since)} />
+                <span>Ask for a review by email, two days after an invoice is paid</span>
+              </label>
+              <div className="field">
+                <label htmlFor="review_link">Your review link, for example from your Google Business Profile</label>
+                <input id="review_link" name="review_link" type="url" maxLength={500} defaultValue={account.review_link} />
+              </div>
+              {setup().texts && (
+                <label className="tick">
+                  <input type="checkbox" name="text_reminders" defaultChecked={account.text_reminders} />
+                  <span>Offer a text reminder the day before a booking. Each text uses a few credits.</span>
+                </label>
+              )}
+              <p className="empty">Everyone who pays is asked for a review, whether they were happy or not: review sites don&rsquo;t allow choosing. Answers go to your own email address, and people can stop these emails themselves.</p>
+              <Submit>Save</Submit>
+            </Form>
+          )}
         </section>
       )}
 
@@ -270,6 +325,35 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <p className="empty">Teams are part of the Business plan. Everyone in a team sees all of its chats, projects and documents.</p>
           ))}
       </section>
+
+      <section>
+        <h2>On your phone</h2>
+        <p>Put ModelCorp on your home screen, and it opens like any other app. There&rsquo;s nothing to download from a store.</p>
+        <ul className="plain">
+          <li>
+            <span><b>iPhone:</b> open this site in Safari, tap Share, then &ldquo;Add to Home Screen&rdquo;.</span>
+          </li>
+          <li>
+            <span><b>Android:</b> open this site in Chrome, tap the three dots, then &ldquo;Add to Home screen&rdquo; or &ldquo;Install app&rdquo;.</span>
+          </li>
+        </ul>
+      </section>
+
+      {owner && (
+        <section id="invite">
+          <h2>Invite a friend</h2>
+          <p>
+            When someone you invite buys a plan, you both get {INVITE_CREDITS} extra credits a month for {INVITE_MONTHS} months.
+          </p>
+          <p className="empty">
+            {link}
+            {invited.joined > 0 && ` ${invited.joined} joined so far, and ${invited.paid} bought a plan.`}
+          </p>
+          <div className="btns">
+            <Copy text={link}>Copy your link</Copy>
+          </div>
+        </section>
+      )}
 
       <section>
         <h2>Tell us what to fix</h2>

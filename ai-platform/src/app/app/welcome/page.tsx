@@ -6,6 +6,7 @@ import { Submit } from "@/components/app/Forms";
 import { ProfileFields } from "@/components/app/ProfileFields";
 import { Registered } from "@/components/app/Registered";
 import { Wordmark } from "@/components/Wordmark";
+import { trades } from "@/config/trades";
 import { finishSetup, saveGoals, saveUse } from "@/lib/platform/actions";
 import { isAdmin, requireAccount } from "@/lib/platform/db";
 
@@ -57,6 +58,20 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
             <label htmlFor="goals">What you do, and what you want to be true in a few months</label>
             <textarea id="goals" name="goals" rows={6} defaultValue={account.goals} maxLength={2000} />
           </div>
+          {account.use_case !== "individual" && (
+            <div className="field">
+              <label htmlFor="trade">Ready-made setup (optional)</label>
+              <select id="trade" name="trade" defaultValue={account.trade ?? ""}>
+                <option value="">Start from nothing</option>
+                {trades.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <p className="empty">Adds things people can book, first tasks and ideas for your trade. You can change all of it.</p>
+            </div>
+          )}
           {account.use_case !== "individual" && (
             <details className="more">
               <summary>Tell it more about the business (optional)</summary>

@@ -8,7 +8,7 @@
     "start": "next start -p 3100",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node tests/e2e.mjs",
-    "test:platform": "bash tests/platform/start.sh",
+    "test:platform": "bash tests/platform/start.sh && PART=growth SKIP_BUILD=1 bash tests/platform/start.sh",
     "cf:build": "opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"

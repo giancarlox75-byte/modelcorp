@@ -1,21 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageBody, PageHead } from "@/components/Page";
+import { Closing, PageBody, PageHead } from "@/components/Page";
+import { posts } from "@/config/posts";
 
-export const metadata: Metadata = { title: "Blog", description: "Writing from ModelCorp.", alternates: { canonical: "/blog" } };
+export const metadata: Metadata = { title: "Blog", description: "Practical guides for running a small business: getting paid, quotes, websites, reviews and AI.", alternates: { canonical: "/blog" } };
 
 export default function BlogPage() {
   return (
     <>
-      <PageHead title={"Nothing here yet."} intro={"We'll write when we've learned something worth your time, starting with how people really use ModelCorp."} />
-      <PageBody prose>
-        <h2>In the meantime</h2>
-        <ul>
-          <li><Link href="/docs">How ModelCorp works</Link></li>
-          <li><Link href="/updates">What works today, and what&rsquo;s planned</Link></li>
-          <li><Link href="/security">How we handle your data</Link></li>
+      <PageHead title={"Practical help for small businesses."} intro={"Short guides you can use today, with or without ModelCorp."} />
+      <PageBody>
+        <ul className="modules">
+          {posts.map((p) => (
+            <li key={p.slug}>
+              <Link href={`/blog/${p.slug}`}>
+                <b>{p.title}</b>
+                <span>{p.intro}</span>
+              </Link>
+            </li>
+          ))}
         </ul>
       </PageBody>
+      <Closing location="blog" />
     </>
   );
 }

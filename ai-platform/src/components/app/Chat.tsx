@@ -14,6 +14,7 @@ import type { ChatMessage } from "@/lib/platform/run";
 import { Icon } from "./Icon";
 import { Md } from "./Md";
 import { PickFiles, upload, type Attached } from "./Upload";
+import { ReadAloud, Talk } from "./Voice";
 import { Working } from "./Working";
 
 const starters: Record<string, string[]> = {
@@ -26,7 +27,7 @@ const starters: Record<string, string[]> = {
 type Part = ChatMessage["parts"][number];
 type Labels = Record<string, string>;
 
-export function NewChat({ models, projectId, project, use, blocked, upgrade, ask }: { upgrade?: React.ReactNode; ask: string; models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
+export function NewChat({ models, projectId, project, use, ideas, blocked, upgrade, ask }: { ideas?: string[]; upgrade?: React.ReactNode; ask: string; models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
   const router = useRouter();
   const [text, setText] = useState(ask);
   const attach = useAttached();
@@ -59,7 +60,7 @@ export function NewChat({ models, projectId, project, use, blocked, upgrade, ask
       {upgrade}
       <Composer {...{ text, setText, box, models, attach }} onSend={send} busy={busy} blocked={blocked} error={error} label="Your request" />
       <ul className="starters">
-        {(starters[use] ?? starters.business).map((s) => (
+        {(ideas ?? starters[use] ?? starters.business).map((s) => (
           <li key={s}>
             <button
               type="button"
@@ -104,6 +105,7 @@ function useAttached() {
 }
 
 function Composer({ attach, models, text, setText, onSend, onStop, working, busy, blocked, error, label, box }: { attach: Attach; models: ModelOption[]; text: string; setText: (s: string) => void; onSend: () => void; onStop?: () => void; working?: boolean; busy?: boolean; blocked?: string; error?: string; label: string; box?: React.RefObject<HTMLTextAreaElement | null> }) {
+  const [deaf, setDeaf] = useState("");
   const can = Boolean(text.trim() || attach.files.length) && !working && !busy && !attach.busy && !blocked;
   return (
     <form
@@ -113,9 +115,9 @@ function Composer({ attach, models, text, setText, onSend, onStop, working, busy
         if (can) onSend();
       }}
     >
-      {(blocked || error || attach.error) && (
+      {(blocked || error || attach.error || deaf) && (
         <p className="composer-note" role="alert">
-          {blocked || error || attach.error}
+          {blocked || error || attach.error || deaf}
         </p>
       )}
       <div
@@ -164,6 +166,14 @@ function Composer({ attach, models, text, setText, onSend, onStop, working, busy
             <PickFiles busy={attach.busy} onPick={attach.add} icon>
               Add files
             </PickFiles>
+            <Talk
+              text={text}
+              setText={(t) => {
+                setDeaf("");
+                setText(t);
+              }}
+              onError={setDeaf}
+            />
             <ModelPicker options={models} />
           </div>
           {working ? (
@@ -340,6 +350,7 @@ function Turn({ message, labels, live, open, onDecide }: { message: ChatMessage;
         if (name === "set_plan") return p === plan ? <PlanList key={p.toolCallId} input={p.input} live={live} /> : null;
         return <Step key={p.toolCallId} part={p} name={name} label={labels[name] ?? name.replace(/^([a-z0-9_]+?)_[0-9a-f]{4}_/, (_, app: string) => `${app[0].toUpperCase()}${app.slice(1)}: `).replace(/_/g, " ")} live={live} open={open} onDecide={onDecide} />;
       })}
+      {open && !live && <ReadAloud text={message.parts.map((p) => (p.type === "text" ? p.text : "")).join("\n")} />}
       {sources.length > 0 && !live && (
         <details className="sources">
           <summary>{sources.length === 1 ? "1 source" : `${sources.length} sources`}</summary>

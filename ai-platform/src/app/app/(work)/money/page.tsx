@@ -2,9 +2,11 @@ import Link from "next/link";
 import { Confirm, Download, Form, Submit } from "@/components/app/Forms";
 import { cash, invoiceName } from "@/config/money";
 import { report, type Invoice } from "@/lib/platform/business";
-import { addEntry, removeRecord } from "@/lib/platform/business-actions";
+import { repeatsOf } from "@/lib/platform/automation";
+import { addEntry, removeRecord, removeRepeat, toggleRepeat } from "@/lib/platform/business-actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
 import { calendarDay } from "@/lib/platform/format";
+import { setup } from "@/lib/platform/env";
 import { today } from "@/lib/platform/clock";
 
 export const metadata = { title: "Money" };
@@ -17,11 +19,12 @@ export default async function Money() {
   const now = today(account);
   const first = new Date(`${now.slice(0, 7)}-01T00:00:00Z`);
   first.setUTCMonth(first.getUTCMonth() - 5);
-  const [r, month, invoices, entries] = await Promise.all([
+  const [r, month, invoices, entries, repeats] = await Promise.all([
     report(account, first.toISOString().slice(0, 10), now),
     report(account, `${now.slice(0, 7)}-01`, now),
     must(db().from("invoices").select("*").eq("account_id", account.id).order("created_at", { ascending: false }).limit(100)) as Promise<Invoice[]>,
     must(db().from("entries").select("*").eq("account_id", account.id).order("day", { ascending: false }).order("created_at", { ascending: false }).limit(1000)) as Promise<Entry[]>,
+    repeatsOf(account.id),
   ]);
   const m = (c: number) => cash(c, account.currency);
   const top = Math.max(1, ...r.months.flatMap((x) => [x.in_cents, x.out_cents]));
@@ -114,6 +117,35 @@ export default async function Money() {
         </ul>
       ) : (
         <p className="empty">None yet. Make one here, or ask in a chat: &ldquo;Write a quote for Ana: two oak shelves at $240 each.&rdquo;</p>
+      )}
+
+      {repeats.length > 0 && (
+        <>
+          <h2>Repeat invoices</h2>
+          <ul className="plain">
+            {repeats.map((x) => (
+              <li key={x.id}>
+                <span>
+                  <b>
+                    {x.customer_name}, {cash(x.total_cents, x.currency)}
+                  </b>
+                  <span className="task-notes">
+                    Every {x.every}. {x.enabled ? `Next: ${calendarDay(x.next_on)}, ${x.send ? "sent by itself" : "waits as a draft"}` : "Off"}
+                  </span>
+                </span>
+                <form action={toggleRepeat}>
+                  <input type="hidden" name="id" value={x.id} />
+                  <input type="hidden" name="enabled" value={String(!x.enabled)} />
+                  <Submit kind="text">{x.enabled ? "Turn off" : "Turn on"}</Submit>
+                </form>
+                <Confirm action={removeRepeat} fields={{ id: x.id }} sure="Stop repeating this? Invoices already made stay.">
+                  Remove
+                </Confirm>
+              </li>
+            ))}
+          </ul>
+          {!setup().routines && <p className="empty">The scheduler isn&rsquo;t switched on yet, so these won&rsquo;t start by themselves.</p>}
+        </>
       )}
 
       <h2>In and out</h2>

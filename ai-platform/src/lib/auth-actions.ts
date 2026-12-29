@@ -1,11 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { PLAN_COOKIE } from "@/config/growth";
 import { getPlan } from "@/config/plans";
 import { getSupabase } from "@/lib/supabase";
 
-export type AuthState = { sent?: string; error?: string } | undefined;
+export type AuthState = { done?: boolean; sent?: string; error?: string } | undefined;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -41,6 +42,27 @@ async function sendLink(form: FormData, create: boolean): Promise<AuthState> {
 
 export const signUp = async (_: AuthState, form: FormData) => sendLink(form, true);
 export const signIn = async (_: AuthState, form: FormData) => sendLink(form, false);
+
+/** The email also shows a code. It helps when the email opens on another device, or in another app on the phone. */
+export async function withCode(_: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await getSupabase();
+  const email = String(form.get("email") ?? "").trim();
+  const token = String(form.get("code") ?? "").replace(/\s/g, "");
+  if (!supabase || !/^\d{6,10}$/.test(token)) return { sent: email, error: "Type the numbers from the email." };
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) return { sent: email, error: "That code doesn't match, or it has expired. Check it, or ask for a new email." };
+  return { sent: email, done: true };
+}
+
+/** Google proves the email address, so there is no link to wait for. */
+export async function withGoogle(form: FormData) {
+  const supabase = await getSupabase();
+  if (!supabase) redirect("/login");
+  const plan = getPlan(String(form.get("plan") ?? ""));
+  if (plan) (await cookies()).set(PLAN_COOKIE, `${plan.id}.${form.get("billing") === "annual" ? "annual" : "monthly"}`, { httpOnly: true, sameSite: "lax", maxAge: 3600, path: "/" });
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${await origin()}/auth/callback`, queryParams: { prompt: "select_account" } } });
+  redirect(error || !data.url ? "/login?error=google" : data.url);
+}
 
 export async function signOut() {
   await (await getSupabase())?.auth.signOut();

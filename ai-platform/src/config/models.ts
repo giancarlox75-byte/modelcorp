@@ -22,11 +22,14 @@ export const aiModels: AiModel[] = [
   { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", maker: "Anthropic", line: "Small jobs, tiny cost.", good: "Short questions, rewrites, quick summaries", credits: "The fewest credits" },
 ];
 
-/** Built in, but switched off until their API keys are added. Move one to `aiModels` when it opens. */
-export const nextModels: Pick<AiModel, "name" | "maker" | "line">[] = [
-  { name: "GPT", maker: "OpenAI", line: "The models behind ChatGPT." },
-  { name: "Gemini", maker: "Google", line: "Google's own models." },
+/** Built in. NEXT_PUBLIC_MODELS says which are open, once their keys are set and you've tried them. */
+const more = [
+  { id: "openai", name: "GPT", maker: "OpenAI" },
+  { id: "google", name: "Gemini", maker: "Google" },
 ];
+const open = (process.env.NEXT_PUBLIC_MODELS ?? "").split(",").map((s) => s.trim());
+export const openModels = more.filter((m) => open.includes(m.id));
+export const nextModels = more.filter((m) => !open.includes(m.id));
 
 const KEY = "mc-model";
 export const pickedModel = () => {

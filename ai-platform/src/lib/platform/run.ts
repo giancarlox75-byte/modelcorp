@@ -89,7 +89,7 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
   if (account.paused) throw new Problem("ModelCorp is paused. Resume it in Settings.", 423);
   const plan = getPlan(account.plan)!;
   const c = await credits(account);
-  if (c.leftMicros <= 0) throw new Problem(`You've used this month's ${plan.limits.credits.toLocaleString("en-US")} credits. They renew on ${new Date(c.renews).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or you can upgrade in Settings.`, 402);
+  if (c.leftMicros <= 0) throw new Problem(`You've used this month's ${c.limit.toLocaleString("en-US")} credits. They renew on ${new Date(c.renews).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or you can upgrade in Settings.`, 402);
   const own = pick ? modelOptions(account.plan).find((m) => m.id === pick) : undefined;
   if (own?.locked) throw new Problem(`${own.name} is on Pro and Business. Choose another model, or upgrade in Settings.`, 402);
   const choices = modelsFor("main", own?.id);

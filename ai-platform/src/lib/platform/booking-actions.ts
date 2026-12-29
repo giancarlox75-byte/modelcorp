@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { cash, toCents } from "@/config/money";
 import type { Result } from "./actions";
+import { canAutomate, phoneNumber } from "./automation";
 import { addBusy, bookOnline, cancelBooking, findBookingPage, readHours, services, tellBooked, visitor } from "./booking";
 import { realZone } from "./clock";
 import { db, lockedOut, logActivity, must, requireAccount } from "./db";
@@ -96,7 +97,9 @@ export async function bookTime(_: Result, f: FormData): Promise<Result> {
   if (!setup().data) return { error: "Online booking isn't open." };
   const a = await findBookingPage(text(f, "slug", 48));
   if (!a) return { error: "Online booking has closed." };
-  const who = visitor.safeParse({ name: text(f, "name", 120), email: text(f, "email"), phone: text(f, "phone", 60), note: text(f, "note", 1000) });
+  const text_ok = f.get("text_ok") === "on" && a.text_reminders && setup().texts && canAutomate(a);
+  if (text_ok && !phoneNumber(text(f, "phone", 60))) return { error: `For a text reminder, write your phone number with its country code, such as +1 555 010 0199. We can text numbers that start with ${(process.env.TWILIO_COUNTRIES || "+1").replace(/,/g, " or ")}.` };
+  const who = visitor.safeParse({ text_ok, name: text(f, "name", 120), email: text(f, "email"), phone: text(f, "phone", 60), note: text(f, "note", 1000) });
   if (!who.success) return { error: "Check your name and email address." };
   let token: string;
   try {

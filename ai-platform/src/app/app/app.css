@@ -319,3 +319,32 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
 .step-app .logo-too { display: none; }
 .approve-app { margin-bottom: 12px; }
 .approve-app .logo { border: 1px solid var(--line); }
+
+/* Presentations: the text grows with the slide, on screen, full screen and on paper. */
+.slides { display: grid; gap: 28px; margin-top: 24px; }
+.slide { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: 14px; border-top: 8px solid var(--brand); }
+.slide .md { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 5cqw 7cqw; font-size: 2.5cqw; line-height: 1.4; max-width: none; }
+.slide .md > * + * { margin-top: 2cqw; }
+.slide .md h2 { font-size: 5cqw; line-height: 1.08; margin: 0; }
+.slide .md h3, .slide .md h4 { font-size: 3.2cqw; margin: 0; }
+.slide .md li { margin: 0.7cqw 0; }
+.slide .md table { font-size: 2.1cqw; }
+.slide .md td, .slide .md th { padding: 1cqw 1.4cqw; }
+.slide[data-kind="title"] .md h2 { font-size: 7.6cqw; }
+.slide[data-full] .md { font-size: 1.9cqw; padding-block: 3cqw; }
+.slide-no { position: absolute; right: 3cqw; bottom: 2cqw; font-size: max(11px, 1.4cqw); color: var(--fg-2); }
+.slide-notes { padding: 12px 4px 0; color: var(--fg-2); font-size: 15px; }
+.present { width: 100vw; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; background: #000; color: var(--fg); }
+.present[open] { display: grid; place-items: center; align-content: center; gap: 8px; }
+.present .slide { width: min(100vw, calc((100dvh - 56px) * 16 / 9)); border-radius: 0; }
+.present-bar { display: flex; gap: 24px; }
+.present-bar button:disabled { opacity: 0.4; }
+
+.read-aloud { margin-top: 10px; min-height: 32px; font-size: 14px; color: var(--fg-2); }
+.read-aloud:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
+
+@media print {
+  .slides { display: block; margin: 0; }
+  .slides li { break-after: page; break-inside: avoid; }
+  .slide { border-radius: 0; }
+}

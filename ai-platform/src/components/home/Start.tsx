@@ -9,6 +9,8 @@ import { track } from "@/lib/analytics";
 import { AuthForm } from "../AuthForm";
 import { hues, Icon, type IconName } from "../app/Icon";
 import { SideFrame, type SideLink } from "../app/Side";
+import { Film } from "./Film";
+import { Talk } from "../app/Voice";
 import { Working } from "../app/Working";
 import { Offers } from "./Offers";
 
@@ -203,6 +205,7 @@ export function Start() {
             <button type="button" className="tool" aria-label="Add files" onClick={() => offer("files")}>
               <Icon name="chat" />
             </button>
+            <Talk text={text} setText={setText} onError={setError} />
             <span className="free-left">
               {left} of {TRY_MESSAGES} free messages left
             </span>
@@ -323,6 +326,9 @@ export function Start() {
                       </button>
                     </li>
                   ))}
+                  <li>
+                    <Film />
+                  </li>
                 </ul>
               )}
             </div>

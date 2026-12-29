@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getPlan } from "@/config/plans";
 import { saveContacts } from "./business";
 import { addDays, clock, local, longDay, moment, placeName } from "./clock";
+import { sendText } from "./automation";
 import { db, logActivity, must, type Account } from "./db";
 import { notify, plain, sendEmail } from "./email";
 import { siteUrl } from "./env";
@@ -64,7 +65,7 @@ export async function freeTimes(a: Account, minutes: number, only?: string, firs
 
 export const findBookingPage = async (slug: string) => (await must(db().from("accounts").select("*").eq("booking_slug", slug).eq("booking_on", true).eq("booking_blocked", false).maybeSingle())) as Account | null;
 
-export const visitor = z.object({ name: z.string().trim().min(1).max(120), email: z.email().max(254).transform((e) => e.toLowerCase()), phone: z.string().trim().max(60), note: z.string().trim().max(1000) });
+export const visitor = z.object({ name: z.string().trim().min(1).max(120), email: z.email().max(254).transform((e) => e.toLowerCase()), phone: z.string().trim().max(60), note: z.string().trim().max(1000), text_ok: z.boolean() });
 
 /** A stranger books a time on the public page. */
 export async function bookOnline(a: Account, service_id: string, at: number, who: z.infer<typeof visitor>) {
@@ -80,10 +81,12 @@ export async function bookOnline(a: Account, service_id: string, at: number, who
   if ((theirs.count ?? 0) >= 3) throw new Error("There are already three bookings with that email address. Contact the business to make more.");
   if ((recent.count ?? 0) >= (getPlan(a.plan)!.price.monthly ? 100 : 20)) throw new Error("Online booking is very busy today. Please try again tomorrow.");
 
+  const { text_ok, ...person } = who;
   // Someone already on the list is never changed by a stranger.
   const known = await must(db().from("contacts").select("id").eq("account_id", a.id).eq("email", who.email).limit(1));
-  const [b] = (await must(db().rpc("book", { account: a.id, b: { ...who, service_id, contact_id: known[0]?.id ?? null, status: "booked", title: s.name, starts_at: new Date(at).toISOString(), ends_at: new Date(at + s.minutes * 6e4).toISOString() } }))) as Booking[];
+  const [b] = (await must(db().rpc("book", { account: a.id, b: { ...person, service_id, contact_id: known[0]?.id ?? null, status: "booked", title: s.name, starts_at: new Date(at).toISOString(), ends_at: new Date(at + s.minutes * 6e4).toISOString() } }))) as Booking[];
   if (!b) throw new Error("Someone has just taken that time. Choose another.");
+  if (text_ok && who.phone) await must(db().from("bookings").update({ text_ok }).eq("id", b.id).select("id"));
   if (!known[0]) {
     const { saved } = await saveContacts(a.id, [{ name: who.name, email: who.email, phone: who.phone, stage: "lead" }], "booking");
     await must(db().from("bookings").update({ contact_id: saved[0].id }).eq("id", b.id).select("id"));
@@ -122,8 +125,10 @@ export async function sendReminders() {
   const due = await must(db().from("bookings").select("id").eq("status", "booked").eq("reminded", false).neq("email", "").gt("starts_at", new Date(now + 36e5).toISOString()).lt("starts_at", new Date(now + 864e5).toISOString()).lt("created_at", new Date(now - 3 * 36e5).toISOString()).limit(50));
   if (!due.length) return 0;
   // Claiming them first means two schedulers can't both send.
-  const mine = (await must(db().from("bookings").update({ reminded: true }).in("id", due.map((b) => b.id)).eq("reminded", false).select("*, accounts(name, booking_timezone)"))) as (Booking & { accounts: Pick<Account, "name" | "booking_timezone"> })[];
+  const mine = (await must(db().from("bookings").update({ reminded: true }).in("id", due.map((b) => b.id)).eq("reminded", false).select("*, accounts(*)"))) as (Booking & { text_ok: boolean; accounts: Account })[];
   await Promise.all(mine.map((b) => sendEmail(b.email, `Reminder: ${plain(b.title)} with ${plain(b.accounts.name)}`, `${when(b, b.accounts.booking_timezone)} (${placeName(b.accounts.booking_timezone)} time)\n\nSee or cancel it: ${ownLink(b)}`)));
+  for (const b of mine)
+    if (b.text_ok && b.accounts.text_reminders) await sendText(b.accounts, b.phone, `Reminder from ${plain(b.accounts.name)}: ${plain(b.title)}, ${when(b, b.accounts.booking_timezone)}. Change or cancel: ${ownLink(b)} Reply STOP to get no more texts.`);
   return mine.length;
 }
 

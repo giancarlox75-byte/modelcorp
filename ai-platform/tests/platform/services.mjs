@@ -4,7 +4,7 @@ import { createHash, createHmac } from "node:crypto";
 import http from "node:http";
 import { execFileSync } from "node:child_process";
 
-export const PORT = 54400;
+export const PORT = Number(process.env.SERVICES_PORT || 54400);
 export const JWT_SECRET = "test-secret-that-is-at-least-32-characters";
 const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
 export const jwt = (claims) => {
@@ -17,7 +17,7 @@ const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 /** Supabase's file storage. */
 export const stored = new Map();
-export const log = { mail: [], ai: [], google: [], stripe: [], mcp: [], apps: [] };
+export const log = { mail: [], ai: [], google: [], stripe: [], mcp: [], apps: [], texts: [] };
 /** What the shop, accounts and Microsoft stand-ins do. */
 export const apps = { key: 1, refuse: false, down: 0, tamper: false };
 /** Set by tests: decides what the "model" does. */
@@ -44,6 +44,27 @@ function auth(q, r, path, body) {
     if (!id) return json(r, { msg: "bad" }, 400);
     return json(r, { access_token: jwt({ sub: id, role: "authenticated", email, amr: [{ method: meta[email]?.password ? "password" : "otp" }] }), refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, user: userObj(id, email) });
   }
+  // The code in the email. The real one is random; here it's always 123456.
+  if (path === "/verify") {
+    const { email, token } = JSON.parse(body);
+    if (token !== "123456") return json(r, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" }, 403);
+    return auth(q, r, "/token", JSON.stringify({ auth_code: email }));
+  }
+  // Signing in with Google: says yes at once, as the person in ai.google.
+  if (path.startsWith("/authorize")) {
+    const to = new URL(new URL("http://x" + q.url).searchParams.get("redirect_to"));
+    if (!ai.google) to.searchParams.set("error", "access_denied");
+    else {
+      sql(`insert into auth.users (email) select ${lit(ai.google)} where not exists (select 1 from auth.users where email = ${lit(ai.google)})`);
+      to.searchParams.set("code", ai.google);
+    }
+    return r.writeHead(302, { location: to.href }).end();
+  }
+  if (path === "/user" && q.method === "PUT") {
+    const { sub, email } = JSON.parse(Buffer.from(q.headers.authorization.split(".")[1], "base64url"));
+    meta[email] = { ...meta[email], ...JSON.parse(body).data };
+    return json(r, userObj(sub, email));
+  }
   if (path === "/user") {
     const { sub } = JSON.parse(Buffer.from(q.headers.authorization.split(".")[1], "base64url"));
     const email = users()[sub];
@@ -62,7 +83,7 @@ async function anthropic(q, r, body) {
   log.ai.push({ at: "anthropic", ...b });
   if (ai.status) return json(r, { type: "error", error: { type: "overloaded_error", message: "Overloaded" } }, ai.status);
   const quick = b.model.includes("haiku");
-  const out = quick ? { text: "Named by AI" } : await ai.reply(b);
+  const out = quick ? { text: ai.title ?? "Named by AI" } : await ai.reply(b);
   const usage = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 500, cache_creation_input_tokens: 0 };
   const content = [...(out.text ? [{ type: "text", text: out.text }] : []), ...(out.tools ?? []).map((t, i) => ({ type: "tool_use", id: `toolu_${log.ai.length}_${i}`, name: t.name, input: t.input }))];
   const stop_reason = out.tools?.length ? "tool_use" : "end_turn";
@@ -276,7 +297,7 @@ export const server = http.createServer(async (q, r) => {
   const cut = (p) => q.url.slice(p.length);
   try {
     if (q.url.startsWith("/rest/v1")) {
-      const up = http.request({ port: 54401, method: q.method, path: cut("/rest/v1"), headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r); });
+      const up = http.request({ port: Number(process.env.REST_PORT || 54401), method: q.method, path: cut("/rest/v1"), headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r); });
       up.on("error", () => r.destroy());
       return void q.pipe(up);
     }
@@ -285,6 +306,7 @@ export const server = http.createServer(async (q, r) => {
     if (q.url.startsWith("/cloudflare/")) return cloudflare(q, r, q.url, body);
     if (q.url.startsWith("/dns?")) return json(r, { Status: 0, Answer: (web.txt[new URL("http://x" + q.url).searchParams.get("name")] ?? []).map((data) => ({ type: 16, data: `"${data}"` })) });
     if (q.url.startsWith("/resend/")) return log.mail.push(JSON.parse(body)), json(r, { id: "mail" });
+    if (q.url.startsWith("/twilio/")) return log.texts.push(Object.fromEntries(new URLSearchParams(body))), json(r, { sid: "SM1" }, 201);
     if (q.url.startsWith("/openai/images")) return json(r, { created: 1, data: [{ b64_json: PNG.toString("base64") }] });
     if (q.url.startsWith("/openai/")) return openai(r, body);
     if (q.url.startsWith("/apps/") && !q.url.startsWith("/apps/mcp-")) return connected(q, r, cut("/apps"), body);

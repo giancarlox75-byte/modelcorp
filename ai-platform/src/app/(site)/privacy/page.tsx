@@ -19,6 +19,7 @@ export default function PrivacyPage() {
         </ul>
         <h2>Your customers&rsquo; information</h2>
         <p>When you store details of your own customers, or your ModelCorp website or booking page collects them, you decide how they&rsquo;re used and we handle them only for you. Tell your customers what you do with them. If you&rsquo;re one of those customers, ask the business to see or delete your details.</p>
+        <p>If a business switches it on, ModelCorp sends its invoices, reminders and review requests by email. Every such email has a link to stop them, and we keep that choice.</p>
         <h2 id="trying">Trying the chat without an account</h2>
         <p>When you use the chat on our home page, your messages go to our AI provider so it can answer. We keep the conversation for seven days, with a scrambled form of your network address that we only use to limit how much one connection can send. Then we delete both. If you open an account in the same browser before then, the conversation becomes your first chat. Please don&rsquo;t put private details in it.</p>
         <h2>How we use it</h2>
@@ -28,6 +29,9 @@ export default function PrivacyPage() {
           <li><b>AI providers.</b> Your messages, and what&rsquo;s needed to answer them, go to Anthropic, and may go to OpenAI or Google if we use them for your request. They process it under their business terms and may keep it for a limited time.</li>
           <li><b>Supabase</b> stores accounts, work and files.</li>
           <li><b>Resend</b> delivers the emails ModelCorp sends, such as news of an inquiry, if they&rsquo;re switched on.</li>
+          <li><b>Twilio</b> delivers text reminders, if the business uses them and the person asked for one. It receives the phone number and the text.</li>
+          <li><b>Google</b>, if you choose to sign in with it, tells us your name, email address and picture.</li>
+          <li><b>Your browser</b> turns speech into words if you press the microphone. Some browsers send the sound to their maker, such as Google or Apple, to do that. We only receive the words, once you send them.</li>
           <li><b>Stripe</b> handles payments, for your plan and, if you switch on card payments, between you and your customers. We never receive a card number. When your customer pays an invoice, Stripe gets its number, amount, and the customer&rsquo;s name and email address.</li>
           <li><b>Cloudflare</b> delivers the site and any domain you connect, and processes technical data such as IP addresses.</li>
           <li><b>Apps you connect</b> receive the requests ModelCorp makes for you.</li>

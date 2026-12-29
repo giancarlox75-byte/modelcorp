@@ -2,6 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Confirm, Copy, Download, Form, Print, Submit } from "@/components/app/Forms";
+import { AppFrame } from "@/components/app/AppFrame";
+import { Slides } from "@/components/app/Slides";
+import { withBridge } from "@/lib/platform/app-page";
 import { Md } from "@/components/app/Md";
 import { remove } from "@/lib/platform/actions";
 import { editDocument, publishSite, removeDomain, restoreVersion, setDomain, unpublish } from "@/lib/platform/business-actions";
@@ -19,7 +22,9 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
   const { id } = await params;
   const d = z.uuid().safeParse(id).success ? await must(db().from("documents").select("*").eq("account_id", account.id).eq("id", id).maybeSingle()) : null;
   if (!d) notFound();
-  const web = d.kind === "website";
+  const app = d.kind === "app";
+  const web = d.kind === "website" || app;
+  const what = app ? "app" : "website";
   const [site, versions, preview] = await Promise.all([
     web ? (must(db().from("sites").select("slug, html, views, blocked, updated_at, domain, domain_owned, domain_ready").eq("account_id", account.id).eq("document_id", id).maybeSingle()) as Promise<(Site & { html: string; domain: string | null; domain_owned: boolean; domain_ready: boolean }) | null>) : null,
     must(db().from("document_versions").select("version, created_at").eq("account_id", account.id).eq("document_id", id).order("version", { ascending: false })),
@@ -41,7 +46,11 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
           <Download name={`${file}.${web ? "html" : "md"}`} text={d.content} type={web ? "text/html" : "text/markdown"} />
         </div>
       </div>
-      {web ? (
+      {app ? (
+        <AppFrame id={id} title={d.title} html={withBridge(preview)} />
+      ) : d.kind === "presentation" ? (
+        <Slides>{d.content}</Slides>
+      ) : web ? (
         // No permissions at all: scripts in a generated page can't run or reach the app.
         <iframe sandbox="" srcDoc={preview} title={d.title} className="doc-frame" />
       ) : (
@@ -51,9 +60,9 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
       )}
       {web && (
         <section className="no-print">
-          <h2>{site ? "Your website is online" : "Put it online"}</h2>
+          <h2>{site ? `Your ${what} is online` : "Put it online"}</h2>
           {site?.blocked ? (
-            <p className="notice">This website was taken down because it breaks our terms.</p>
+            <p className="notice">This {what} was taken down because it breaks our terms.</p>
           ) : (
             <>
               {site && (
@@ -62,7 +71,7 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
                     {siteLink(site.slug)}
                   </a>
                   <br />
-                  Opened {site.views.toLocaleString("en-US")} {site.views === 1 ? "time" : "times"}. {site.html === d.content ? "It matches this version." : "You've changed the website since. Update it to put the changes online."}
+                  Opened {site.views.toLocaleString("en-US")} {site.views === 1 ? "time" : "times"}. {site.html === d.content ? "It matches this version." : "You've changed it since. Update it to put the changes online."}
                 </p>
               )}
               <Form action={publishSite} className="inline">
@@ -76,7 +85,7 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
                 </Submit>
               </Form>
               <p className="empty">
-                Messages from its contact form become customers and tasks here{setup().email ? ", and we email you" : ""}.{account.plan === "starter" && " On Starter, a small line at the bottom says it was made with ModelCorp."}
+                {app ? "Anyone with the link can use it. What visitors save stays in their own browser, and never mixes with what you saved here. If it has a contact form, messages" : "Messages from its contact form"} become customers and tasks here{setup().email ? ", and we email you" : ""}.{account.plan === "starter" && " On Starter, a small line at the bottom says it was made with ModelCorp."}
               </p>
               {site && setup().domains && (
                 <div className="domain">
@@ -88,7 +97,7 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
                       <a href={`https://${site.domain}`} target="_blank" rel="noopener" className="textlink">
                         {site.domain}
                       </a>{" "}
-                      shows this website.
+                      shows this {what}.
                     </p>
                   ) : site.domain ? (
                     <>
@@ -141,7 +150,7 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
                 </div>
               )}
               {site && (
-                <Confirm action={unpublish} fields={{ id }} sure="Take the website offline?">
+                <Confirm action={unpublish} fields={{ id }} sure={`Take the ${what} offline?`}>
                   Take offline
                 </Confirm>
               )}
@@ -187,7 +196,7 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
             Ask for changes in its chat
           </Link>
         )}
-        <Confirm action={remove} fields={{ table: "documents", id }} sure={site ? "Delete this and take the website offline?" : "Delete this for good?"}>
+        <Confirm action={remove} fields={{ table: "documents", id }} sure={site ? `Delete this and take the ${what} offline?` : "Delete this for good?"}>
           Delete
         </Confirm>
       </div>

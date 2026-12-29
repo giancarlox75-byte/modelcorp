@@ -20,6 +20,7 @@ import { mcpStart, mcpUrl, type McpConnection } from "./mcp";
 import { payOnboarding } from "./payments";
 import { checkUrl } from "./safe-fetch";
 import { seal } from "./secrets";
+import { setUpTrade } from "./trade";
 
 export type Result = { error?: string; ok?: string } | undefined;
 
@@ -50,6 +51,7 @@ const profile = (f: FormData) => (f.has("industry") ? { profile: Object.fromEntr
 export async function saveGoals(f: FormData) {
   const { account } = await owner();
   await must(db().from("accounts").update({ name: text(f, "name", 80) || "My workspace", goals: text(f, "goals", 2000), ...profile(f) }).eq("id", account.id).select("id"));
+  if (f.get("trade")) await setUpTrade(account, String(f.get("trade")));
   if (f.get("from") === "settings") return revalidatePath("/app/settings");
   redirect("/app/welcome?step=3");
 }

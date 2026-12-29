@@ -28,7 +28,7 @@ export default async function Documents() {
               <Link href={`/app/documents/${d.id}`}>
                 <b>{d.title}</b>
                 <span>
-                  {live.has(d.id) ? "Live website" : d.kind}, {day(d.updated_at)}
+                  {live.has(d.id) ? `Live ${d.kind}` : d.kind}, {day(d.updated_at)}
                 </span>
               </Link>
             </li>

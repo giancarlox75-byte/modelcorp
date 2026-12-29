@@ -17,6 +17,8 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - The browser may only read its own account's rows. All writes go through server code that takes the account from the session.
 - Finishing a quote or invoice and publishing a website also need approval, and the server checks that what the card said is true. Saving to the customer's own records doesn't need approval. The AI can't delete records.
 - Money is kept in whole cents. A finished quote or invoice never changes.
+- What goes to a customer's customers by itself (`src/lib/platform/automation.ts`): only what the owner switched on, only on paid plans, only by day, with a stop link and a daily limit. Everyone who paid is asked for a review; never add a way to ask only happy people, because review sites and the FTC forbid it.
+- Small apps run only inside a sandboxed frame without `allow-same-origin` (`src/lib/platform/app-page.ts`), and talk to us only through `mc.load`, `mc.save` and `mc.send`. Never give them more.
 - Published websites are served with a strict content policy: no scripts, no outside requests, and forms only to `/s/<address>/lead`. Don't loosen it: they share our address.
 - Card payments go straight to the customer's own Stripe account. ModelCorp takes no share and never holds money. Only what Stripe answers when asked counts as paid.
 - A customer's domain shows their website and nothing else (`src/middleware.ts`), and only after the DNS record proves it's theirs.
@@ -25,7 +27,7 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - Visitors get a few messages on the home page without an account (`src/lib/platform/try.ts`): no tools, counted on the server, with a daily spending cap. The chat then moves into the account they open.
 - A model without a known price is never used, because it couldn't be metered.
 - Don't add a `loading.tsx` under `src/app/app`: with Next 15 it makes form updates hang.
-- After changing the product, run `tests/platform/start.sh`.
+- After changing the product, run `tests/platform/start.sh`, and again with `PART=growth`. If the app looks different, film the demo again with `PART=film`.
 
 ## Rules for the site
 
@@ -34,7 +36,7 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - Black (#0a0a0a) and white with colour that means something. Space Grotesk. Each part of the app has its own colour (`hues` in `app/Icon.tsx`), used for its icon tile, its main button and the title. Green is on or done, amber is waiting, red is stopped or failed. Apps show their own logos (`components/Logo.tsx`). ModelCorp's own colour is blue (`--brand`). Never orange, which is Claude's. No gradients or glow.
 - The logo is in `components/Wordmark.tsx`, with files for use elsewhere in `brand/`. Blue m with a dot in the text colour; on blue, a black m with a white dot. Don't redraw or recolour it.
 - The look: black pages with soft off-white (#ececec) text, never large white areas. Only documents, invoices and approvals look like paper. The app frame is quiet: a sidebar with line icons, plain text answers, the person's own words in a small grey bubble, one message box at the bottom. Fine engraved lines sit behind small pictures only. Corners are soft: 14px buttons, 24px panels.
-- Name an AI model as usable only if it's in `aiModels` in `src/config/models.ts`. Others are "planned".
+- Name an AI model as usable only if it's in `aiModels` or `openModels` in `src/config/models.ts`. Others are "planned".
 - State is shown by pattern as well as colour: solid = built or done, hatched = in progress, outline = planned or queued, dashed = vision.
 - Never invent customers, numbers, certifications, integrations or competitor claims. Samples are labelled as samples.
 - Name an app as connectable only if it's in `offered` in `src/config/connectors.ts`. Others are "planned".
