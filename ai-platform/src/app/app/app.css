@@ -4,8 +4,8 @@
 .app-alone, .welcome { max-width: 760px; margin: 0 auto; padding: clamp(40px, 9vw, 110px) 24px 80px; }
 .app-alone h1, .welcome h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: 28px; }
 .app-alone p { color: var(--fg-2); margin-bottom: 28px; }
-.app textarea, .welcome textarea { width: 100%; padding: 14px 16px; background: transparent; border: 1px solid var(--line-2); border-radius: 14px; font: inherit; color: inherit; resize: vertical; }
-.app textarea:focus, .welcome textarea:focus { outline: 2px solid var(--fg); outline-offset: -1px; }
+.app textarea, .welcome textarea, .public-page textarea { width: 100%; padding: 14px 16px; background: transparent; border: 1px solid var(--line-2); border-radius: 14px; font: inherit; color: inherit; resize: vertical; }
+.app textarea:focus, .welcome textarea:focus, .public-page textarea:focus { outline: 2px solid var(--fg); outline-offset: -1px; }
 
 .side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; border-right: 1px solid var(--line); font-size: 15px; }
 .side-top { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 14px; }
