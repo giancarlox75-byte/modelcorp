@@ -275,7 +275,11 @@ strong {
   align-items: center;
   height: var(--header);
 }
+.mark-m { flex: none; width: auto; height: 0.86em; }
 .wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
   justify-self: start;
   font-size: 27px;
   font-weight: 500;
@@ -2065,3 +2069,8 @@ fieldset {
 .app .mark-available, .welcome .mark-available { color: var(--ok); }
 .app .mark-planned, .app .mark-first, .welcome .mark-planned { color: var(--wait); }
 .app .mark-vision, .welcome .mark-vision { color: var(--bad); }
+
+/* The smallest phones: the logo and the menu still fit side by side. */
+@media (max-width: 380px) {
+  .wordmark { font-size: 20px; }
+}

@@ -104,12 +104,13 @@
 .app-page.app-wide { max-width: 1080px; }
 
 .hub { display: block; width: 100%; height: 250px; margin-bottom: 14px; background: var(--raise); border: 1px solid var(--line); border-radius: 24px; }
-.hub path { fill: none; stroke: #3a3a3a; stroke-width: 1.5; }
+.hub > path { fill: none; stroke: #3a3a3a; stroke-width: 1.5; }
 .hub .hub-on { stroke: var(--ok); stroke-width: 2.5; stroke-dasharray: 6 6; animation: hub 1.2s linear infinite; }
 @keyframes hub { to { stroke-dashoffset: -12; } }
 @media (prefers-reduced-motion: reduce) { .hub .hub-on { animation: none; stroke-dasharray: none; } }
 .hub-app rect { fill: #fff; }
-.hub circle { fill: var(--ok); stroke: var(--raise); stroke-width: 3; }
+.hub-app circle { fill: var(--ok); stroke: var(--raise); stroke-width: 3; }
+.hub { --mark: var(--black); }
 .hub-us { fill: var(--brand); }
 .hub text { fill: var(--black); font-size: 24px; font-weight: 500; letter-spacing: -0.05em; }
 .conn-actions .btn { white-space: normal; }

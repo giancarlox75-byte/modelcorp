@@ -1,5 +1,6 @@
 "use client";
 
+import { Wordmark } from "@/components/Wordmark";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -22,7 +23,7 @@ export function SideFrame({ home, start, links, chats, children }: { home: strin
     <header className="side" data-open={open || undefined}>
       <div className="side-top">
         <Link href={home} className="wordmark" aria-label="ModelCorp home">
-          modelcorp
+          <Wordmark />
         </Link>
         <button type="button" className="textbtn side-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Close" : "Menu"}

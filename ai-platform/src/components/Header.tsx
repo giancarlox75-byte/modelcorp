@@ -1,5 +1,6 @@
 "use client";
 
+import { Wordmark } from "@/components/Wordmark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -62,7 +63,7 @@ export function Header() {
     <header className="header" ref={root} data-menu-open={menu || undefined}>
       <div className="header-row wrap">
         <Link href="/" className="wordmark" aria-label="ModelCorp home" onClick={close}>
-          modelcorp
+          <Wordmark />
         </Link>
 
         <nav className="nav" aria-label="Main">

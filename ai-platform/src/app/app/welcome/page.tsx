@@ -5,6 +5,7 @@ import { Connect, connectResult } from "@/components/app/Connect";
 import { Submit } from "@/components/app/Forms";
 import { ProfileFields } from "@/components/app/ProfileFields";
 import { Registered } from "@/components/app/Registered";
+import { Wordmark } from "@/components/Wordmark";
 import { finishSetup, saveGoals, saveUse } from "@/lib/platform/actions";
 import { isAdmin, requireAccount } from "@/lib/platform/db";
 
@@ -26,7 +27,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
     <main id="main" className="welcome">
       <Registered />
       <Analytics />
-      <span className="wordmark">modelcorp</span>
+      <span className="wordmark"><Wordmark /></span>
       <p className="welcome-step">
         Step {step} of 4{step > 1 && <Link href={`/app/welcome?step=${step - 1}`}>Back</Link>}
       </p>

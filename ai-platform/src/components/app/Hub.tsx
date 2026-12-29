@@ -1,3 +1,5 @@
+import { Mark } from "@/components/Wordmark";
+
 /** The picture at the top of Connections: ModelCorp in the middle, with a lit line to each connected app. A phone shows only the middle, so the first four sit close to it. */
 export function Hub({ apps }: { apps: { id: string; on: boolean }[] }) {
   const spots = [[350, 45], [610, 45], [350, 205], [610, 205], [230, 125], [730, 125], [100, 58], [860, 58], [100, 192], [860, 192]];
@@ -18,8 +20,9 @@ export function Hub({ apps }: { apps: { id: string; on: boolean }[] }) {
           </g>
         );
       })}
-      <rect className="hub-us" x="400" y="95" width="160" height="60" rx="18" />
-      <text x="480" y="132" textAnchor="middle">modelcorp</text>
+      <rect className="hub-us" x="382" y="95" width="196" height="60" rx="18" />
+      <Mark dot="#fff" x={398} y={111} width={38} height={28} />
+      <text x="446" y="132">modelcorp</text>
     </svg>
   );
 }
