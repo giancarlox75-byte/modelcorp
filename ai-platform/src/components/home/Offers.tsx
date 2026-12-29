@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
+import { Logo } from "../Logo";
+import { hues, type IconName } from "../app/Icon";
 import { offered } from "@/config/connectors";
 import { getPlan, usd } from "@/config/plans";
 
-type Offer = { title: string; line: string; pic: ReactNode; ask?: string; href?: string };
+type Offer = { title: string; hue: IconName; line: string; pic: ReactNode; ask?: string; href?: string };
 
 const offers: Offer[] = [
   {
     title: "Quotes and invoices",
+    hue: "money",
     line: "Say what the job is. Your customer accepts from their phone.",
     ask: "Write a quote for a customer: ",
     pic: (
@@ -22,6 +25,7 @@ const offers: Offer[] = [
   },
   {
     title: "Get paid by card",
+    hue: "checkup",
     line: "Straight into your own Stripe account. We take no cut.",
     href: "/platform/office",
     pic: (
@@ -33,6 +37,7 @@ const offers: Offer[] = [
   },
   {
     title: "Online booking",
+    hue: "bookings",
     line: "People pick a free time by themselves, day or night.",
     href: "/platform/office",
     pic: (
@@ -44,6 +49,7 @@ const offers: Offer[] = [
   },
   {
     title: "A website that's live",
+    hue: "projects",
     line: "Written, designed and online once you approve it.",
     ask: "Write a one-page website for my business: ",
     pic: (
@@ -56,6 +62,7 @@ const offers: Offer[] = [
   },
   {
     title: "Nobody forgotten",
+    hue: "customers",
     line: "Customers, tasks and follow-ups, kept up to date for you.",
     ask: "Help me follow up with customers who went quiet: ",
     pic: (
@@ -68,6 +75,7 @@ const offers: Offer[] = [
   },
   {
     title: "Answers with sources",
+    hue: "research",
     line: "Competitors, prices and ideas, looked up on the web.",
     href: "/platform/research",
     pic: (
@@ -80,12 +88,14 @@ const offers: Offer[] = [
   },
   {
     title: "Works in your apps",
+    hue: "connections",
     line: "Connect the ones you use and choose what each allows.",
     href: "/platform/connect",
-    pic: <div>{offered.slice(0, 6).map((c) => <s key={c.name}>{c.name}</s>)}</div>,
+    pic: <div>{offered.slice(0, 6).map((c) => <Logo key={c.id} id={c.id} small />)}</div>,
   },
   {
     title: "Nothing without your yes",
+    hue: "today",
     line: "It shows you every email and change before it happens.",
     href: "/platform/execution",
     pic: (
@@ -117,7 +127,7 @@ export function Offers({ onAsk }: { onAsk?: (text: string) => void }) {
       </div>
       <ul className="offers-row" ref={row} tabIndex={0} aria-label="What ModelCorp does">
         {offers.map((o) => (
-          <li key={o.title}>
+          <li key={o.title} style={{ "--hue": hues[o.hue] } as CSSProperties}>
             <div className="offer-pic" aria-hidden>
               {o.pic}
             </div>

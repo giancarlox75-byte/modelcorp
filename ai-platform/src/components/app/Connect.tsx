@@ -1,8 +1,11 @@
-import { connectors, isOpen } from "@/config/connectors";
+import { Logo } from "@/components/Logo";
+import { connectors, isOpen, later } from "@/config/connectors";
 import { disconnect, setPermission, connect } from "@/lib/platform/actions";
 import { db, must } from "@/lib/platform/db";
 import { canConnect } from "@/lib/platform/connectable";
 import { mcpUrl } from "@/lib/platform/mcp";
+import { AppGrid } from "./AppGrid";
+import { Hub } from "./Hub";
 import { Confirm, Form, Submit } from "./Forms";
 
 const Choice = ({ id, value = "ask" }: { id: string; value?: string }) => (
@@ -19,73 +22,130 @@ const Choice = ({ id, value = "ask" }: { id: string; value?: string }) => (
   </fieldset>
 );
 
-/** Connected apps, and the ones that can be added. Used in setup and on the Connections page. */
-export async function Connect({ accountId, owner, admin }: { accountId: string; owner: boolean; admin: boolean }) {
+const kinds: Record<string, string> = { connected: "available", pending: "planned", error: "vision" };
+
+/** Connected apps, and the ones that can be added. Used in setup and, with the picture, on the Connections page. */
+export async function Connect({ accountId, owner, admin, full }: { accountId: string; owner: boolean; admin: boolean; full?: boolean }) {
   const rows = await must(db().from("connections").select("id, kind, app, name, url, status, permission, last_error").eq("account_id", accountId).order("created_at"));
-  const open = connectors.filter((c) => canConnect(c, admin) && !rows.some((r) => r.status === "connected" && r.kind === c.kind && (c.kind === "oauth" ? r.app === c.id : r.url === (c.url ? mcpUrl(c) : null))));
+  const known = (r: (typeof rows)[number]) => connectors.find((c) => r.kind === c.kind && (c.kind === "oauth" ? r.app === c.id : r.url === (c.url ? mcpUrl(c) : null)));
+  const on = new Set(rows.filter((r) => r.status === "connected").map((r) => known(r)?.id));
+  const open = connectors.filter((c) => canConnect(c, admin) && !on.has(c.id));
+  const soon = [...connectors.filter((c) => !canConnect(c, admin) && !on.has(c.id)), ...later];
   return (
     <>
+      {full && <Hub apps={[...connectors.filter((c) => on.has(c.id)), ...open, ...soon].map((c) => ({ id: c.id, on: on.has(c.id) }))} />}
       {rows.length > 0 && (
-        <ul className="conns">
-          {rows.map((r) => (
-            <li key={r.id}>
-              <div>
-                <b>{r.name}</b>
-                <span className="status">
-                  <i className={`mark mark-${r.status === "connected" ? "available" : r.status === "pending" ? "planned" : "vision"}`} aria-hidden />
-                  {r.status === "connected" ? "Connected" : r.status === "pending" ? "Sign-in not finished" : r.last_error}
-                </span>
-              </div>
-              {owner && (
-                <div className="conn-actions">
-                  {r.status === "connected" &&
-                    (r.kind !== "mcp" && r.permission === "read" ? (
-                      <span className="small">Read only.{!connectors.find((c) => c.id === r.app)?.readOnly && " To allow changes, disconnect and connect again."}</span>
-                    ) : (
-                      <form action={setPermission}>
-                        <input type="hidden" name="id" value={r.id} />
-                        <Choice id={r.id} value={r.permission} />
-                        <Submit>Save</Submit>
-                      </form>
-                    ))}
-                  <Confirm action={disconnect} fields={{ id: r.id }} sure={`Disconnect ${r.name}? Its saved sign-in is deleted.`}>
-                    Disconnect
-                  </Confirm>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <>
+          {full && <h2>Your apps</h2>}
+          <ul className="conns">
+            {rows.map((r) => {
+              const c = known(r);
+              const fixed = r.kind !== "mcp" && r.permission === "read";
+              return (
+                <li key={r.id} data-on={r.status === "connected" || undefined}>
+                  <div className="conn-head">
+                    {c ? <Logo id={c.id} /> : <span className="logo logo-own" aria-hidden>{[...r.name][0]?.toUpperCase()}</span>}
+                    <div>
+                      <b>{r.name}</b>
+                      <span className="status">
+                        <i className={`mark mark-${kinds[r.status]}`} aria-hidden />
+                        {r.status === "connected" ? "Connected" : r.status === "pending" ? "Sign-in not finished" : r.last_error}
+                      </span>
+                    </div>
+                  </div>
+                  {r.status === "connected" && <p>{r.permission === "read" ? "Read only." : "Asks you before every change."}</p>}
+                  {owner && (
+                    <details>
+                      <summary>Manage</summary>
+                      <div className="conn-actions">
+                        {r.status === "connected" &&
+                          (fixed ? (
+                            !c?.readOnly && <span className="small">To allow changes, disconnect and connect again.</span>
+                          ) : (
+                            <form action={setPermission}>
+                              <input type="hidden" name="id" value={r.id} />
+                              <Choice id={r.id} value={r.permission} />
+                              <Submit>Save</Submit>
+                            </form>
+                          ))}
+                        <Confirm action={disconnect} fields={{ id: r.id }} sure={`Disconnect ${r.name}? Its saved sign-in is deleted.`}>
+                          Disconnect
+                        </Confirm>
+                      </div>
+                    </details>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
       {owner ? (
         <>
-          <ul className="conns">
-            {open.map((c) => (
-              <li key={c.id}>
-                <div>
-                  <b>{c.name}</b>
-                  <span>{c.about}</span>
-                  {!isOpen(c) && <span className="small">Only admins see this until you switch it on for customers.</span>}
-                  <ul>
-                    {c.can.map((x) => (
-                      <li key={x}>{x}</li>
-                    ))}
-                  </ul>
-                </div>
-                <Form action={connect} className="conn-actions">
-                  <input type="hidden" name="connector" value={c.id} />
-                  {c.id === "shopify" && (
-                    <div className="field">
-                      <label htmlFor="shop">Your store&rsquo;s address</label>
-                      <input id="shop" name="shop" required maxLength={200} placeholder="my-store.myshopify.com" autoCapitalize="none" spellCheck={false} />
+          {full && <h2>Add an app</h2>}
+          <AppGrid
+            items={[
+              ...open.map((c) => ({
+                id: c.id,
+                group: c.group,
+                words: `${c.name} ${c.group} ${c.about}`,
+                card: (
+                  <>
+                    <div className="conn-head">
+                      <Logo id={c.id} />
+                      <div>
+                        <b>{c.name}</b>
+                        <span>{c.group}</span>
+                      </div>
                     </div>
-                  )}
-                  {c.readOnly ? <span className="small">Read only.</span> : <Choice id={c.id} />}
-                  <Submit wait="Connecting">{`Connect ${c.name}`}</Submit>
-                </Form>
-              </li>
-            ))}
-          </ul>
+                    <p>{c.about}</p>
+                    {!isOpen(c) && <p className="conn-admin">Only admins see this until you switch it on for customers.</p>}
+                    <Form action={connect} className="conn-add">
+                      <input type="hidden" name="connector" value={c.id} />
+                      <details>
+                        <summary>What it can do</summary>
+                        <ul>
+                          {c.can.map((x) => (
+                            <li key={x}>{x}</li>
+                          ))}
+                        </ul>
+                        {c.readOnly ? <span className="small">Read only. It can&rsquo;t change anything.</span> : <Choice id={c.id} />}
+                      </details>
+                      {c.id === "shopify" && (
+                        <div className="field">
+                          <label htmlFor="shop">Your store&rsquo;s address</label>
+                          <input id="shop" name="shop" required maxLength={200} placeholder="my-store.myshopify.com" autoCapitalize="none" spellCheck={false} />
+                        </div>
+                      )}
+                      <Submit wait="Connecting">
+                        Connect <span className="sr">{c.name}</span>
+                      </Submit>
+                    </Form>
+                  </>
+                ),
+              })),
+              ...(full ? soon : []).map((c) => ({
+                id: c.id,
+                group: c.group,
+                words: `${c.name} ${c.group} ${c.about}`,
+                card: (
+                  <div className="conn-soon">
+                    <div className="conn-head">
+                      <Logo id={c.id} />
+                      <div>
+                        <b>{c.name}</b>
+                        <span>{c.group}</span>
+                      </div>
+                    </div>
+                    <p>{c.about}</p>
+                    <span className="status">
+                      <i className="mark mark-planned" aria-hidden /> Not available yet
+                    </span>
+                  </div>
+                ),
+              })),
+            ]}
+          />
           <details className="custom">
             <summary>Connect another app by its MCP address</summary>
             <p>Many services publish an address that AI tools can connect to, called an MCP server. Only add ones you trust: they receive what ModelCorp sends them. Everything they do waits for your approval, even reading.</p>

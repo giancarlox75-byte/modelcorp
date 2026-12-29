@@ -8,6 +8,14 @@
   --line: #2b2b2b;
   --line-2: #5e5e5e;
   --raise: #141414;
+  /* Colour with a meaning. --hue is the colour of the part you're in. */
+  --brand: #4d9fff;
+  --hue: var(--brand);
+  --ok: #46d97f;
+  --wait: #ffd84d;
+  --bad: #ff8095;
+  --money-in: #2ed3a8;
+  --money-out: #ff7eb6;
   --hatch: repeating-linear-gradient(135deg, currentColor 0 1px, transparent 1px 5px);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   --header: 72px;
@@ -485,7 +493,7 @@ details[open] > summary svg {
 .side-credits { display: grid; gap: 7px; padding: 14px 10px 0; border-top: 1px solid var(--line); color: var(--fg-2); font-size: 14px; }
 .side-credits span:first-child { color: var(--fg); }
 .meter { display: block; height: 6px; border: 1px solid var(--line-2); }
-.meter i { display: block; height: 100%; background: var(--fg); }
+.meter i { display: block; height: 100%; background: var(--hue); }
 
 .chat, .newchat { width: 100%; max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; }
 .newchat { min-height: 100dvh; justify-content: center; padding: 60px 0; }
@@ -534,8 +542,8 @@ details[open] > summary svg {
 .tool, .go { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; }
 .tool { color: var(--fg-2); }
 .tool:hover { color: var(--fg); background: #262626; }
-.go { background: var(--fg); color: var(--bg); }
-.go:hover { background: #fff; }
+.go { background: var(--hue); color: var(--black); }
+.go:hover { background: color-mix(in srgb, var(--hue) 80%, #fff); }
 .go:disabled, .tool:disabled { background: #2a2a2a; color: #8f8f8f; cursor: default; }
 
 /* The front page before the first message. */
@@ -543,7 +551,8 @@ details[open] > summary svg {
 .start .newchat { flex: 1; min-height: 0; padding: 48px 0 36px; }
 .asks { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
 .chat .asks { margin: 0 0 14px; }
-.asks button { min-height: 40px; padding: 0 14px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 15px; color: var(--fg-2); transition: border-color 0.2s, color 0.2s; }
+.asks button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 14px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 15px; color: var(--fg-2); transition: border-color 0.2s, color 0.2s; }
+.asks button span { display: grid; }
 .asks button:hover { border-color: #8a8a8a; color: var(--fg); }
 
 /* Signing up without leaving the chat. */
@@ -644,6 +653,7 @@ details[open] > summary svg {
 .offers-row > li:hover {
   border-color: var(--line-2);
 }
+.offer-pic .logo { padding: 7px; }
 .offers-row h3 {
   margin: 12px 4px 0;
   font-size: 1.05rem;
@@ -668,7 +678,7 @@ details[open] > summary svg {
   height: 122px;
   padding: 12px;
   border-radius: 14px;
-  background: repeating-linear-gradient(172deg, transparent 0 7px, #262626 7px 8px), var(--black);
+  background: repeating-linear-gradient(172deg, transparent 0 7px, color-mix(in srgb, var(--hue) 22%, transparent) 7px 8px), color-mix(in srgb, var(--hue) 13%, var(--black));
   font-size: 13px;
   line-height: 1.3;
 }
@@ -703,9 +713,9 @@ details[open] > summary svg {
 }
 .offer-pic s[data-on],
 .offer-pic em {
-  border-color: var(--fg);
-  background: var(--fg);
-  color: var(--bg);
+  border-color: var(--hue);
+  background: var(--hue);
+  color: var(--black);
 }
 .offer-pic em {
   padding: 9px;
@@ -2038,3 +2048,20 @@ fieldset {
 .notice {
   border-radius: 12px;
 }
+
+/* ─── Icon tiles and logos ───────────────────────────────────────────── */
+.tile { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; color: var(--black); }
+.tile .icon { width: 18px; height: 18px; }
+.logo { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; background: #fff; }
+.logo img { width: 28px; height: 28px; object-fit: contain; }
+.logo-sm { width: 36px; height: 36px; border-radius: 11px; }
+.logo-sm img { width: 20px; height: 20px; }
+.logo .logo-too { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; padding: 2px; border-radius: 6px; background: #fff; }
+.logo-sm .logo-too { width: 16px; height: 16px; }
+.logo-own { background: var(--hue); color: var(--black); font-size: 1.4rem; font-weight: 500; }
+.with-logo { display: flex; align-items: center; gap: 12px; }
+.app .btn-solid:not(:disabled), .welcome .btn-solid:not(:disabled) { background: var(--hue); border-color: var(--hue); color: var(--black); }
+.app .btn-solid:not(:disabled):hover, .welcome .btn-solid:not(:disabled):hover { background: color-mix(in srgb, var(--hue) 80%, #fff); }
+.app .mark-available, .welcome .mark-available { color: var(--ok); }
+.app .mark-planned, .app .mark-first, .welcome .mark-planned { color: var(--wait); }
+.app .mark-vision, .welcome .mark-vision { color: var(--bad); }

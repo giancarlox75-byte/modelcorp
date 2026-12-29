@@ -11,6 +11,7 @@ import { blockedReason } from "@/lib/platform/blocked";
 import { db, must, requireAccount } from "@/lib/platform/db";
 import { modelOptions } from "@/lib/platform/models";
 import { loadMessages } from "@/lib/platform/run";
+import { appLabels } from "@/lib/platform/apps";
 import { toolLabels } from "@/lib/platform/tools";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string }> };
@@ -47,7 +48,7 @@ export default async function ChatPage({ params, searchParams }: Props) {
           Delete chat
         </Confirm>
       </div>
-      <Chat models={modelOptions(account.plan)} id={chat.id} initial={await loadMessages(account.id, chat.id)} busy={Boolean(chat.busy_until && new Date(chat.busy_until) > new Date())} labels={toolLabels} blocked={await blockedReason(account)} upgrade={<>{welcome}<Upgrade account={account} role={role} /></>} />
+      <Chat models={modelOptions(account.plan)} id={chat.id} initial={await loadMessages(account.id, chat.id)} busy={Boolean(chat.busy_until && new Date(chat.busy_until) > new Date())} labels={{ ...toolLabels, ...appLabels }} blocked={await blockedReason(account)} upgrade={<>{welcome}<Upgrade account={account} role={role} /></>} />
     </>
   );
 }

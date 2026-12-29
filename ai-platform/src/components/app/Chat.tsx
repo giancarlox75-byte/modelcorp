@@ -5,6 +5,8 @@ import { DefaultChatTransport, getToolName, isToolUIPart, lastAssistantMessageIs
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Logo } from "@/components/Logo";
+import { appOfTool } from "@/config/connectors";
 import { pickedModel } from "@/config/models";
 import { ModelPicker, type ModelOption } from "../ModelPicker";
 import { newChat } from "@/lib/platform/actions";
@@ -373,7 +375,7 @@ function PlanList({ input, live }: { input: unknown; live: boolean }) {
 }
 
 function Step({ part, name, label, live, open, onDecide }: { part: Extract<Part, { toolCallId: string }>; name: string; label: string; live: boolean; open: boolean; onDecide: (id: string, approved: boolean) => void }) {
-  if (part.state === "approval-requested" && open) return <Approval label={label} input={part.input} onDecide={(ok) => onDecide(part.approval.id, ok)} />;
+  if (part.state === "approval-requested" && open) return <Approval app={appOfTool(name)} label={label} input={part.input} onDecide={(ok) => onDecide(part.approval.id, ok)} />;
   const out = part.state === "output-available" ? (part.output as { id?: string; title?: string; kind?: string; error?: string; role?: string; result?: string; picture?: string; name?: string; link?: string; total?: string; customer?: string; status?: string } | undefined) : undefined;
   if (out?.id && out.title && (name === "create_document" || name === "update_document"))
     return (
@@ -412,9 +414,13 @@ function Step({ part, name, label, live, open, onDecide }: { part: Extract<Part,
   // Undecided in an older turn: the server has already counted it as a no.
   const state = failed ? "Failed" : part.state === "output-denied" || part.state === "approval-requested" || (part.state === "approval-responded" && !part.approval.approved) ? "Declined" : part.state === "output-available" ? "Done" : live ? "Working" : "Stopped";
   const mark = state === "Done" ? "available" : state === "Working" ? "first" : state === "Stopped" ? "planned" : "vision";
+  const app = appOfTool(name);
   const row = (
     <>
-      <i className={`mark mark-${mark}`} aria-hidden />
+      <span className="step-app">
+        <i className={`mark mark-${mark}`} aria-hidden />
+        {app && <Logo id={app} />}
+      </span>
       <b>{label}</b>
       <span className="step-hint">{hint(part.input)}</span>
       <span>{state}</span>
@@ -430,10 +436,15 @@ function Step({ part, name, label, live, open, onDecide }: { part: Extract<Part,
   return <div className="step">{row}</div>;
 }
 
-function Approval({ label, input, onDecide }: { label: string; input: unknown; onDecide: (ok: boolean) => void }) {
+function Approval({ app, label, input, onDecide }: { app?: string; label: string; input: unknown; onDecide: (ok: boolean) => void }) {
   const fields = Object.entries((input ?? {}) as Record<string, unknown>).filter(([k, v]) => v !== undefined && v !== null && v !== "" && !/^(id|document_id)$/.test(k));
   return (
     <section className="approve white" aria-label={`Approve: ${label}`}>
+      {app && (
+        <div className="approve-app">
+          <Logo id={app} />
+        </div>
+      )}
       <h2>{label}?</h2>
       <dl>
         {fields.map(([k, v]) => (

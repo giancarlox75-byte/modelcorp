@@ -99,7 +99,7 @@ try {
   await shot(p, "chat");
   const seen = await p.innerText(".turns");
   ok("the reply shows its plan, steps and finished document", ["Search your inbox", "Search Gmail", "Open quotes", "$18,400"].every((x) => seen.includes(x)), seen);
-  ok("pictures from the AI are never loaded", (await p.locator(".turns img").count()) === 0);
+  ok("pictures from the AI are never loaded", await p.evaluate(() => [...document.querySelectorAll(".turns img")].every((i) => /^\/logos\/[a-z-]+\.svg$/.test(i.getAttribute("src")))));
   const first = log.ai.find((x) => x.at === "anthropic" && !x.model.includes("haiku"));
   const sys = JSON.stringify(first.system);
   ok("the AI knows the workspace, goal, project and connections", ["Acme Kitchens", "Win more of the quotes", "Win three more jobs", "Gmail"].every((x) => sys.includes(x)), sys.slice(-900));
@@ -304,7 +304,8 @@ try {
   ok("once approved, it runs", log.mcp.some((c) => c.method === "tools/call" && c.params.name === "list_orders") && Boolean(shop()));
   await settled(p);
   await p.goto(`${BASE}/app/connections`);
-  const row = p.locator(".conns > li", { hasText: "Shop" });
+  const row = p.locator(".conns > li", { has: p.locator("b:text-is('Shop')") });
+  await row.locator("summary").click();
   await row.locator("input[value=read]").check();
   await row.locator("text=Save").click();
   await until(() => sql("select permission from connections where kind='mcp'") === "read");
@@ -326,15 +327,25 @@ try {
     const answered = async (before) => { await until(async () => (await p.locator("text=Looked it up.").count()) > before); await settled(p); return JSON.stringify(last().messages.at(-1)); };
     const card = (name) => p.locator(".conns > li", { has: p.locator("form"), hasText: `Connect ${name}` });
     await p.goto(`${BASE}/app/connections`);
-    const list = await p.innerText(".app-page");
+    const list = (await p.innerText(".app-page")).replace(/\s+/g, " ");
     ok("an app that isn't open yet is offered to admins only, and says so", list.includes("Connect Slack") && list.includes("Only admins see this") && !list.includes("Connect Meta Ads"), list);
     await x.goto(`${BASE}/app/connections`);
-    const seen = await x.innerText(".app-page");
+    const seen = (await x.innerText(".app-page")).replace(/\s+/g, " ");
     ok("customers see the open ones and not the others", seen.includes("Connect Shopify") && !seen.includes("Connect Slack"), seen);
     await card("Shopify").locator("#shop").fill("evil.example/x");
     await card("Shopify").locator("button[type=submit]").click();
     await p.waitForSelector("text=Enter your store's address");
     ok("only a real store address is accepted", sql("select count(*) from connections where app='shopify'") === "0");
+    await p.fill("[aria-label='Search apps']", "quick");
+    ok("searching finds an app by name", (await p.locator(".conns > li:visible", { has: p.locator("form.conn-add") }).count()) === 1 && (await card("QuickBooks").isVisible()));
+    await p.click(".app-find button:text-is('Selling')");
+    ok("and each kind can be picked", (await card("Shopify").isVisible()) && !(await card("QuickBooks").isVisible()));
+    await p.click(".app-find button:text-is('All')");
+    await p.locator(".app-find").scrollIntoViewIfNeeded();
+    await p.evaluate(() => scrollTo(0, document.querySelector(".app-find").getBoundingClientRect().top + scrollY - 80));
+    await p.waitForTimeout(400);
+    await shot(p, "catalogue");
+    ok("every logo loads", await p.evaluate(async () => (await Promise.all([...document.querySelectorAll(".logo img")].map((i) => fetch(i.src).then((r) => r.ok && r.headers.get("content-type").includes("svg"))))).every(Boolean)));
     apps.tamper = true;
     await card("Shopify").locator("#shop").fill("https://admin.shopify.com/store/acme-shop");
     await card("Shopify").locator("button[type=submit]").click();
@@ -367,6 +378,7 @@ try {
     ok("a name can't change what is asked for", log.apps.at(-1).query.query === "select * from Customer where DisplayName like '%O\\'Brien\\' or Id > \\'0%' maxresults 50", log.apps.at(-1).query.query);
 
     await p.goto(`${BASE}/app/connections`);
+    await card("Microsoft 365").locator("summary").click();
     await card("Microsoft 365").locator("input[value=ask]").check();
     await card("Microsoft 365").locator("button[type=submit]").click();
     await p.waitForURL(/result=connected/);
@@ -375,6 +387,7 @@ try {
     ok("Outlook can be searched", r.includes("When will it arrive?") && log.apps.at(-1).query.$search === '"from:ana  delivery"', log.apps.at(-1).query.$search);
     const n = await act("outlook_send", { to: "ana@example.com", subject: "Delivery", body: "On Friday." });
     await p.waitForSelector(".approve");
+    await shot(p, "app-approval");
     ok("Outlook doesn't send before a yes", !log.apps.some((c) => c.at.endsWith("/sendMail")) && (await p.innerText(".approve")).includes("ana@example.com"));
     await settled(p);
     await p.click(".approve >> text=Approve");

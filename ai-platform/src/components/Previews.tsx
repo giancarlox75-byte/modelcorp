@@ -1,4 +1,5 @@
 import { offered } from "@/config/connectors";
+import { Logo } from "./Logo";
 import { AgentsTable } from "./Agents";
 
 /** Interface studies for each module. All names and figures are samples. */
@@ -49,7 +50,12 @@ const Connect = () => (
       <tbody>
         {offered.map((c) => (
           <tr key={c.id}>
-            <td>{c.name}</td>
+            <td>
+              <span className="with-logo">
+                <Logo id={c.id} small />
+                {c.name}
+              </span>
+            </td>
             <td>{c.can.join(". ")}.</td>
           </tr>
         ))}

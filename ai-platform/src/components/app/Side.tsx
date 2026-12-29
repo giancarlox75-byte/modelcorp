@@ -3,7 +3,7 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Icon, Tile, type IconName } from "./Icon";
 
 /** Shows that a page is on its way. A loading.tsx here makes Next 15 drop some form updates, so don't add one. */
 function Label({ children }: { children: string }) {
@@ -33,7 +33,7 @@ export function SideFrame({ home, start, links, chats, children }: { home: strin
         <nav aria-label="Workspace">
           {links.map(([label, href, icon]) => (
             <Link key={label} href={href} aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}>
-              <Icon name={icon} />
+              <Tile name={icon} />
               <Label>{label}</Label>
             </Link>
           ))}

@@ -7,14 +7,14 @@ import { getPlan, usd } from "@/config/plans";
 import { TRY_LENGTH, TRY_MESSAGES } from "@/config/try";
 import { track } from "@/lib/analytics";
 import { AuthForm } from "../AuthForm";
-import { Icon } from "../app/Icon";
+import { hues, Icon, type IconName } from "../app/Icon";
 import { SideFrame, type SideLink } from "../app/Side";
 import { Working } from "../app/Working";
 import { Offers } from "./Offers";
 
 const Md = lazy(() => import("../app/Md").then((m) => ({ default: m.Md })));
 
-const asks = ["Write a quote for a customer", "Plan my new business", "Write my website", "Find what my business is missing"];
+const asks: [string, IconName][] = [["Write a quote for a customer", "money"], ["Plan my new business", "today"], ["Write my website", "projects"], ["Find what my business is missing", "checkup"]];
 const next = ["Make it shorter", "Give me another version", "What should I do next?"];
 const KEY = "mc-talk";
 type Turn = { role: "user" | "assistant"; text: string };
@@ -313,9 +313,12 @@ export function Start() {
               {!ended(gate) && composer}
               {!gate && (
                 <ul className="asks" aria-label="Examples">
-                  {asks.map((a) => (
+                  {asks.map(([a, icon]) => (
                     <li key={a}>
                       <button type="button" onClick={() => start(`${a}: `)}>
+                        <span style={{ color: hues[icon] }}>
+                          <Icon name={icon} />
+                        </span>
                         {a}
                       </button>
                     </li>

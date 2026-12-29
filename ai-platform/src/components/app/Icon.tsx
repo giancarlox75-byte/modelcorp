@@ -22,3 +22,29 @@ export const Icon = ({ name }: { name: IconName }) => (
     <path d={paths[name]} />
   </svg>
 );
+
+/** Each part of the app has its own colour. ModelCorp's own is the blue of Connections. No orange: that's Claude's. All are light enough for black icons and text on top. */
+export const hues: Partial<Record<IconName, string>> = {
+  today: "#ffd84d",
+  checkup: "#46d97f",
+  customers: "#ff7eb6",
+  bookings: "#b9e34b",
+  money: "#2ed3a8",
+  projects: "#ad93ff",
+  documents: "#3fcbf5",
+  connections: "#4d9fff",
+  research: "#3fcbf5",
+  activity: "#ff8095",
+  settings: "#aeb6c2",
+  admin: "#8d9bff",
+};
+
+/** An icon on a tile of its colour. */
+export const Tile = ({ name }: { name: IconName }) => (
+  <span className="tile" style={{ background: hues[name] }}>
+    <Icon name={name} />
+  </span>
+);
+
+/** The same icon as a CSS picture. */
+export const picture = (name: IconName) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="#0a0a0a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[name]}"/></svg>`)}")`;
