@@ -1,9 +1,13 @@
 import "server-only";
 
-/** AES-GCM with a key from ENCRYPTION_KEY (32 random bytes, base64). The context ties a value to its row. */
+/** AES-GCM with a key from ENCRYPTION_KEY (32 random bytes in base64, or any random text of 32 characters or more). The context ties a value to its row. */
 const key = async () => {
-  const raw = Buffer.from(process.env.ENCRYPTION_KEY ?? "", "base64");
-  if (raw.length !== 32) throw new Error("ENCRYPTION_KEY must be 32 bytes in base64");
+  const text = (process.env.ENCRYPTION_KEY ?? "").trim();
+  let raw: Uint8Array<ArrayBuffer> = new Uint8Array(Buffer.from(text, "base64"));
+  if (raw.length !== 32) {
+    if (text.length < 32) throw new Error("ENCRYPTION_KEY must be at least 32 characters");
+    raw = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  }
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 };
 const aad = (context: string) => new TextEncoder().encode(context);

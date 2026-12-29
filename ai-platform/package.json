@@ -9,9 +9,9 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "node tests/e2e.mjs",
     "test:platform": "bash tests/platform/start.sh && PART=growth SKIP_BUILD=1 bash tests/platform/start.sh",
-    "cf:build": "opennextjs-cloudflare build",
+    "cf:build": "set -a && . ./live.env && set +a && opennextjs-cloudflare build",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "deploy": "npm run cf:build && opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.129",

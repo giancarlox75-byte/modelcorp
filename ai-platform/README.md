@@ -38,7 +38,9 @@ Do these in order. Each one switches on as soon as its settings are present.
 11. **Try each connection** in `src/config/connectors.ts` with a real account. They were tested against stand-ins only. Remove any that fail. Some services must approve an app like this one first.
 12. **Have a lawyer read** the terms, privacy and cookie pages, then `npm run deploy`.
 
-`NEXT_PUBLIC_` values are fixed when the site is built, so rebuild after changing them.
+`NEXT_PUBLIC_` values are fixed when the site is built. For the live site they are in `live.env`: change them there and push, and Cloudflare rebuilds. Everything else goes under *Variables and Secrets* in Cloudflare.
+
+Cloudflare builds from GitHub with root directory `ai-platform`, build command `npm run cf:build` and deploy command `npx wrangler deploy`.
 
 ### More apps
 
