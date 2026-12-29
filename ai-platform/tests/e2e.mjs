@@ -115,11 +115,13 @@ async function hero() {
   ok("and New chat puts you in the box", await m.locator("#ask").evaluate((e) => e === document.activeElement));
   await m.context().close();
   const p = await open("/");
-  await p.getByRole("button", { name: "Watch the demo" }).click();
+  await p.getByRole("button", { name: "Watch it work" }).click();
   await p.locator(".film video").evaluate((v) => (v.play().catch(() => {}), 0));
   ok("the demo opens and its film loads", await p.waitForFunction(() => document.querySelector(".film[open] video")?.readyState >= 2).then(() => true, () => false));
+  await p.getByRole("button", { name: "Win a job" }).click();
+  ok("another film can be chosen", await p.waitForFunction(() => document.querySelector(".film video").currentSrc.endsWith("quote.mp4")).then(() => true, () => false));
   await p.getByRole("button", { name: "Close", exact: true }).click();
-  ok("closing it stops the film", await p.locator(".film video").evaluate((v) => v.paused && !v.closest("dialog").open));
+  ok("closing it stops the film", await p.waitForFunction(() => { const v = document.querySelector(".film video"); return v.paused && !v.closest("dialog").open; }, null, { timeout: 3000 }).then(() => true, () => false));
   await p.locator(".offers button[aria-label=More]").click();
   ok("the offers move sideways", await p.waitForFunction(() => document.querySelector(".offers-row").scrollLeft > 200).then(() => true));
   await p.locator(".offers-row button").first().click();

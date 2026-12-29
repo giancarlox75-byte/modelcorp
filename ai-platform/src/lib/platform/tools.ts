@@ -54,7 +54,7 @@ export const toolLabels: Record<string, string> = {
   money_report: "Add up the money",
   find_bookings: "Check the bookings",
   keep_time: "Keep time free",
-  publish_website: "Put a website online",
+  publish_website: "Put a website or app online",
   create_routine: "Set up a routine",
   gmail_search: "Search Gmail",
   gmail_read: "Read an email",

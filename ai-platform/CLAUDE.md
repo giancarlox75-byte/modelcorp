@@ -27,7 +27,7 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - Visitors get a few messages on the home page without an account (`src/lib/platform/try.ts`): no tools, counted on the server, with a daily spending cap. The chat then moves into the account they open.
 - A model without a known price is never used, because it couldn't be metered.
 - Don't add a `loading.tsx` under `src/app/app`: with Next 15 it makes form updates hang.
-- After changing the product, run `tests/platform/start.sh`, and again with `PART=growth`. If the app looks different, film the demo again with `PART=film`.
+- After changing the product, run `tests/platform/start.sh`, and again with `PART=growth`. If the app looks different, film the demos again (see the top of `tests/platform/film.mjs`).
 
 ## Rules for the site
 

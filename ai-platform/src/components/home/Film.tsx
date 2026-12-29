@@ -1,13 +1,22 @@
 "use client";
 
-import { useRef } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { filmNote, films } from "@/config/films";
 import { track } from "@/lib/analytics";
 import { Icon } from "../app/Icon";
 
-/** Filmed in the real app with tests/platform/film.mjs. It loads only when someone asks for it. */
+/** The films, opened from the home page. Nothing loads until someone asks for it. */
 export function Film() {
+  const [at, setAt] = useState<number | null>(null);
   const box = useRef<HTMLDialogElement>(null);
-  const film = useRef<HTMLVideoElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const film = films[at ?? 0];
+  useEffect(() => {
+    if (at === null) return;
+    if (!box.current?.open) box.current?.showModal();
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) video.current?.play().catch(() => {});
+  }, [at]);
   return (
     <>
       <button
@@ -15,26 +24,41 @@ export function Film() {
         className="film-open"
         onClick={() => {
           track("cta_click", { cta: "demo", location: "home" });
-          box.current?.showModal();
-          if (!matchMedia("(prefers-reduced-motion: reduce)").matches) film.current?.play().catch(() => {});
+          setAt(0);
         }}
       >
         <span style={{ color: "var(--brand)" }}>
           <Icon name="play" />
         </span>
-        Watch the demo
+        Watch it work
       </button>
-      <dialog ref={box} className="film" aria-labelledby="film-title" onClose={() => film.current?.pause()} onClick={(e) => e.target === e.currentTarget && box.current?.close()}>
+      <dialog
+        ref={box}
+        className="film"
+        aria-labelledby="film-title"
+        onClose={() => {
+          video.current?.pause();
+          setAt(null);
+        }}
+        onClick={(e) => e.target === e.currentTarget && box.current?.close()}
+      >
         <div>
           <div className="film-head">
-            <h2 id="film-title">From one sentence to a yes</h2>
+            <h2 id="film-title">{film.name}</h2>
             <button type="button" className="textbtn" onClick={() => box.current?.close()}>
               Close
             </button>
           </div>
-          <video ref={film} src="/demo.mp4" poster="/demo.jpg" controls muted playsInline preload="none" width={1600} height={900} aria-describedby="film-says" />
+          <video key={film.id} ref={video} src={`/films/${film.id}.mp4`} poster={at === null ? undefined : `/films/${film.id}.jpg`} controls muted playsInline preload="none" width={1600} height={900} aria-describedby="film-says" />
+          <div className="film-list" role="group" aria-label="Choose a film">
+            {films.map((f, i) => (
+              <button key={f.id} type="button" aria-pressed={f === film} onClick={() => setAt(i)}>
+                {f.name}
+              </button>
+            ))}
+          </div>
           <p id="film-says">
-            No sound. Someone asks for a quote in one sentence. ModelCorp prepares it and waits for approval. The customer accepts it online, and the owner sees it at once. Then it makes a website. Filmed in ModelCorp with a made-up business; the AI&rsquo;s answers were written for the example.
+            {film.says} {filmNote} <Link href="/videos" className="textlink">All videos</Link>
           </p>
         </div>
       </dialog>

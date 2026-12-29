@@ -1,174 +1,364 @@
-// Films the demo on the home page: PART=film tests/platform/start.sh, then public/demo.mp4 and demo.jpg are new.
-// Everything shown is the real app. The business is made up, and the AI's answers are written here.
+// Films the demos. PART=film makes the wide ones for the site (public/films).
+// PART=film SHAPE=tall SCALE=2.5 makes the upright ones for social media (brand/videos). FILMS=start,app makes only those.
+// Everything shown is the real app. The businesses are made up, and the AI's answers are written here.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { BASE, browser, failed, finish, ok, person, settled, sleep, until } from "./kit.mjs";
 import { ai, sql } from "./services.mjs";
 
+const tall = process.env.SHAPE === "tall";
+const view = tall ? { width: 432, height: 624 } : { width: 1280, height: 720 };
+const out = tall ? "brand/videos" : "public/films";
 const dir = `${process.env.SHOTS || "/tmp"}/film`;
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
-const frames = [];
-let on = false;
+mkdirSync(out, { recursive: true });
 
-/** Takes pictures of whatever page is in front, as it changes. */
-async function film(page) {
+/** The film being made: pictures of the page as it changes, and what was said when. */
+let reel = null;
+async function record(page) {
   const cdp = await page.context().newCDPSession(page);
   cdp.on("Page.screencastFrame", ({ data, sessionId }) => {
     cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
-    if (!on) return;
-    const f = `${dir}/${String(frames.length).padStart(5, "0")}.jpg`;
+    if (!reel) return;
+    const f = `${dir}/${reel.id}-${String(reel.frames.length).padStart(5, "0")}.jpg`;
     writeFileSync(f, Buffer.from(data, "base64"));
-    frames.push([f, Date.now()]);
+    reel.frames.push([f, Date.now()]);
   });
-  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: 1600, maxHeight: 900 });
+  await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: tall ? 1080 : 1600, maxHeight: tall ? 1560 : 900 });
   return () => cdp.send("Page.stopScreencast");
 }
 
-/** A pointer and one line of words, drawn over the page. */
-const layer = () => {
+/** A pointer, drawn over the page. */
+const layer = (tall) => {
   const put = () => {
-    if (document.getElementById("film")) return;
+    if (window !== top || document.getElementById("film")) return;
     const d = document.createElement("div");
     d.id = "film";
-    d.innerHTML = '<svg id="film-dot" width="26" height="26" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.500L10 19z" fill="#fff" stroke="#000" stroke-width="1.500"/></svg><p id="film-say"></p>';
+    d.innerHTML = `${tall ? '<i id="film-dot"></i>' : '<svg id="film-dot" width="26" height="26" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.500L10 19z" fill="#fff" stroke="#000" stroke-width="1.500"/></svg>'}`;
     const css = document.createElement("style");
-    css.textContent = "#film{position:fixed;inset:0;z-index:2147483647;pointer-events:none}#film-dot{position:absolute;left:0;top:0;transform:translate(var(--x,900px),var(--y,640px));transition:transform .6s cubic-bezier(.3,.7,.2,1)}#film-say{position:absolute;right:24px;top:18px;margin:0;padding:12px 22px;border-radius:14px;background:#58a6ff;color:#0a0a0a;font-size:21px;font-weight:500;white-space:nowrap;opacity:0;transition:opacity .25s}#film-say[data-on]{opacity:1}";
+    css.textContent = `#film{position:fixed;inset:0;z-index:2147483647;pointer-events:none}#film-dot{position:absolute;left:0;top:0;transform:translate(var(--x,300px),var(--y,400px));transition:transform .6s cubic-bezier(.3,.7,.2,1)}i#film-dot{width:30px;height:30px;margin:-15px;border-radius:50%;background:#58a6ff99;border:2px solid #fff}`;
     d.append(css);
     document.body.append(d);
-    const s = JSON.parse(sessionStorage.getItem("film") || "{}");
-    d.style.setProperty("--x", s.x || "900px");
-    d.style.setProperty("--y", s.y || "640px");
-    if (s.say) Object.assign(document.getElementById("film-say"), { textContent: s.say }).dataset.on = "1";
+    let s = {}; // A published website is sealed off and has no storage.
+    try { s = JSON.parse(sessionStorage.getItem("film") || "{}"); } catch {}
+    if (s.x) d.style.setProperty("--x", s.x), d.style.setProperty("--y", s.y);
   };
   const go = () => { put(); new MutationObserver(put).observe(document.body, { childList: true }); };
   document.body ? go() : addEventListener("DOMContentLoaded", go);
 };
-const caption = async (p, say) => {
-  await p.evaluate((s) => {
-    sessionStorage.setItem("film", JSON.stringify({ ...JSON.parse(sessionStorage.getItem("film") || "{}"), say: s }));
-    const e = document.getElementById("film-say");
-    if (!e) return;
-    e.textContent = s;
-    s ? (e.dataset.on = "1") : delete e.dataset.on;
-  }, say);
-};
+const keep = (p, o) => p.evaluate((o) => { try { sessionStorage.setItem("film", JSON.stringify({ ...JSON.parse(sessionStorage.getItem("film") || "{}"), ...o })); } catch {} }, o);
+/** The words are added afterwards, so that they also show on published websites, which are sealed off. */
+const caption = async (p, say) => void reel?.said.push([Date.now(), say]);
 const point = async (p, at) => {
   await at.scrollIntoViewIfNeeded();
   const b = await at.boundingBox();
-  await p.evaluate(([x, y]) => {
-    sessionStorage.setItem("film", JSON.stringify({ ...JSON.parse(sessionStorage.getItem("film") || "{}"), x, y }));
+  const o = { x: `${b.x + Math.min(b.width / 2, 120)}px`, y: `${b.y + b.height / 2}px` };
+  await keep(p, o);
+  await p.evaluate(({ x, y }) => {
     const d = document.getElementById("film");
     d?.style.setProperty("--x", x);
     d?.style.setProperty("--y", y);
-  }, [`${b.x + Math.min(b.width / 2, 120)}px`, `${b.y + b.height / 2}px`]);
+  }, o);
   await sleep(750);
 };
 const press = async (p, at) => { await point(p, at); await at.click(); };
-const type = async (p, words) => {
-  await point(p, p.locator(".composer textarea"));
-  await p.locator(".composer textarea").pressSequentially(words, { delay: 28 });
+const write = async (p, at, words) => { await point(p, at); await at.pressSequentially(words, { delay: 26 }); };
+const ask = async (p, words) => {
+  await write(p, p.locator(".composer textarea"), words);
   await sleep(400);
   await press(p, p.locator(".composer button[type=submit]"));
+  await p.waitForSelector(".turn");
+};
+const approve = async (p) => {
+  await p.waitForSelector(".approve", { timeout: 30000 });
+  await settled(p);
+  await sleep(1500);
+  await press(p, p.locator(".approve button", { hasText: "Approve" }));
+};
+const fresh = async (p) => { await p.goto(`${BASE}/app`); await p.waitForSelector(".newchat"); };
+const glide = async (p, y, ms = 1400) => {
+  await p.evaluate(([y, ms]) => new Promise((done) => { const a = scrollY, t0 = performance.now(); const f = (t) => { const k = Math.min(1, (t - t0) / ms); scrollTo(0, a + (y - a) * (k < 0.5 ? 2 * k * k : 1 - (2 - 2 * k) ** 2 / 2)); k < 1 ? requestAnimationFrame(f) : done(); }; requestAnimationFrame(f); }), [y, ms]);
+};
+/** What the "AI" does, one step for each time it's asked. */
+const script = (title, ...steps) => {
+  ai.title = title;
+  ai.reply = async (b) => {
+    const n = b.messages.filter((m) => m.role === "assistant").length;
+    await sleep(800);
+    const s = steps[Math.min(n, steps.length - 1)];
+    return typeof s === "string" ? { text: s } : { tools: s() };
+  };
+};
+const plan = (titles, at) => ({ name: "set_plan", input: { steps: titles.map((title, i) => ({ title, status: i < at ? "done" : i === at ? "doing" : "todo" })) } });
+
+const css = (bg, ink, main) => `*{box-sizing:border-box}body{margin:0;font:17px/1.55 system-ui,sans-serif;color:${ink};background:${bg}}header{padding:64px 7vw 52px;background:${main};color:#fff}h1{font-size:clamp(38px,6vw,60px);line-height:1.05;margin:0 0 14px;max-width:14ch}a{display:inline-block;margin-top:24px;padding:14px 26px;background:#fff;color:${main};text-decoration:none;border-radius:10px;font-weight:700}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px;padding:44px 7vw}h2{margin:0 0 6px;font-size:22px}p{margin:0}`;
+const site = (title, main, head, line, button, parts) => `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>${title}</title><style>${css("#f6f9fc", "#15222e", main)}</style></head><body><header><h1>${head}</h1><p>${line}</p><a href="#ask">${button}</a></header><section>${parts.map(([a, b]) => `<div><h2>${a}</h2><p>${b}</p></div>`).join("")}</section></body></html>`;
+const calculator = `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Cleaning price</title><style>*{box-sizing:border-box}body{margin:0;padding:22px;font:17px/1.5 system-ui,sans-serif;background:#eef6f3;color:#12302a}main{max-width:460px;margin:auto;padding:24px;background:#fff;border-radius:18px}h1{font-size:25px;margin:0 0 16px}.row{display:flex;justify-content:space-between;align-items:center;padding:11px 0;border-bottom:1px solid #dbe8e3}.n{display:flex;align-items:center;gap:14px}button{width:42px;height:42px;border:0;border-radius:12px;background:#12806a;color:#fff;font-size:22px}input{width:26px;height:26px;accent-color:#12806a}output{font-weight:700;min-width:20px;text-align:center}#t{font-size:42px;font-weight:800;margin:16px 0 0}</style></head><body><main><h1>What will your clean cost?</h1><div class="row"><span>Hours</span><span class="n"><button id="less" aria-label="Fewer hours">−</button><output id="h">2</output><button id="more" aria-label="More hours">+</button></span></div><label class="row"><span>Inside the oven, $25</span><input type="checkbox" id="oven"></label><label class="row"><span>Windows, $40</span><input type="checkbox" id="win"></label><p id="t"></p></main><script>let h=2;const $=i=>document.getElementById(i);const show=()=>{$("h").textContent=h;$("t").textContent="$"+(h*30+($("oven").checked?25:0)+($("win").checked?40:0));mc.save({h})};$("less").onclick=()=>{h=Math.max(1,h-1);show()};$("more").onclick=()=>{h++;show()};$("oven").onchange=$("win").onchange=show;show()</script></body></html>`;
+
+const films = {
+  // An idea becomes a plan and a website.
+  async start(p, id, one) {
+    const steps = ["Write the plan", "Make the website", "Put it online, once you approve"];
+    script("Mobile car wash",
+      () => [plan(steps, 0), { name: "create_document", input: { title: "Car wash: first two weeks", kind: "document", content: "# Car wash: your first two weeks\n\n## This week\n\n- Choose three packages: outside, inside, and both\n- Check what three nearby car washes charge, then set your prices\n- Ask your city if you need a permit or water rules apply\n- Get a quote for insurance\n\n## Next week\n\n- Wash five cars for people you know, and take photos\n- Put the photos on your website\n- Share your booking link with your neighborhood\n\n## What to buy first\n\n| Item | Why |\n| --- | --- |\n| Pressure washer and hose | The main tool |\n| Water tank | Not every driveway has a tap |\n| Vacuum | For inside cleaning |" } }],
+      () => [plan(steps, 1), { name: "create_document", input: { title: "Shine Mobile Car Wash", kind: "website", content: site("Shine Mobile Car Wash", "#0b5cad", "Your car, clean, in your driveway.", "Shine Mobile Car Wash comes to you, anywhere in Dayton.", "Book a wash", [["Outside", "Hand wash, wheels, windows and a proper dry."], ["Inside", "Seats, carpets and dashboard, vacuumed and wiped."], ["Both", "The full clean, while you get on with your day."]]) } }],
+      () => [plan(steps, 2), { name: "publish_website", input: { document_id: one("select id from documents where kind='website'"), title: "Shine Mobile Car Wash", address: `shine-${id}` } }],
+      () => [plan(steps, 3)],
+      "Your plan is saved, and your website is **online**. Next, tell me your prices and I'll add them.");
+    await caption(p, "Got a business idea? Say it.");
+    await ask(p, "I want to start a mobile car wash. Plan it and make me a website.");
+    await caption(p, "It writes the plan and builds the site.");
+    await p.waitForSelector(".approve", { timeout: 30000 });
+    await caption(p, "You approve. It goes online.");
+    await approve(p);
+    await p.waitForSelector("text=Next, tell me");
+    await settled(p);
+    await sleep(1200);
+    await p.goto(`${BASE}/s/shine-${id}`);
+    await caption(p, "Your new website");
+    reel.poster = Date.now() + 1200;
+    await sleep(2600);
+    await caption(p, "And your plan for the first two weeks");
+    await p.goto(`${BASE}/app/documents/${one("select id from documents where kind='document'")}`);
+    await sleep(1200);
+    await glide(p, 420);
+    await sleep(1500);
+  },
+
+  // One sentence becomes a quote, and a yes.
+  async quote(p, id, one, acct) {
+    sql(`update accounts set name='Birchwood Joinery', business_details='12 Mill Lane, Dayton, Ohio', pay_details='Bank transfer' where id='${acct}'`);
+    sql(`insert into contacts (account_id, name, email, stage) values ('${acct}', 'Ana Ortiz', 'ana@example.com', 'lead')`);
+    const steps = ["Find Ana in your customers", "Write the quote", "Finish it, once you approve"];
+    script("Quote for Ana",
+      () => [plan(steps, 0), { name: "find_customers", input: { search: "Ana" } }],
+      () => [plan(steps, 1), { name: "save_invoice", input: { kind: "quote", customer_id: one("select id from contacts where true"), items: [{ description: "Oak shelf, cut and oiled", quantity: 2, unit_price: 240 }, { description: "Fitting, half a day", quantity: 1, unit_price: 180 }] } }],
+      () => [plan(steps, 2), { name: "issue_invoice", input: { id: one("select id from invoices where true"), title: "Quote 0001", customer: "Ana Ortiz", total: "$660.00" } }],
+      () => [plan(steps, 3)],
+      "Ana's quote for **$660.00** is ready. Send Ana the link to see it and accept.");
+    await caption(p, "Say it in one sentence.");
+    await ask(p, "Quote Ana for two oak shelves at $240 each, plus $180 for fitting.");
+    await caption(p, "It does the work.");
+    await p.waitForSelector(".approve", { timeout: 30000 });
+    await caption(p, "Nothing goes out until you approve.");
+    await approve(p);
+    await p.waitForSelector("text=is ready.");
+    await settled(p);
+    await sleep(1300);
+    await p.goto(`${BASE}/i/${one("select token from invoices where true")}`);
+    await caption(p, "Your customer opens the link.");
+    reel.poster = Date.now() + 1000;
+    await sleep(2000);
+    await press(p, p.locator("text=Accept this quote"));
+    await p.waitForSelector(".bill-state");
+    await caption(p, "One tap, and it's a yes.");
+    await p.evaluate(() => scrollTo({ top: 0 }));
+    await sleep(2000);
+    await caption(p, "You see it at once.");
+    await p.goto(`${BASE}/app/today`);
+    await sleep(2400);
+  },
+
+  // A customer books a time by themselves.
+  async booking(p, id, one, acct) {
+    sql(`update accounts set name='Luna Hair Studio', booking_intro='Free parking behind the studio.', booking_slug='luna-${id}', booking_timezone='America/New_York', timezone='America/New_York' where id='${acct}'`);
+    sql(`insert into services (account_id, name, minutes, price_cents, about) values ('${acct}', 'Haircut', 45, 4500, 'Wash, cut and dry.'), ('${acct}', 'Color consultation', 20, null, 'We talk through what you would like.')`);
+    await p.goto(`${BASE}/app/bookings`);
+    // The address of this test copy isn't part of the story.
+    await p.evaluate(() => { const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) if (/localhost/.test(w.currentNode.data)) w.currentNode.data = w.currentNode.data.replace(/https?:\/\/localhost(:\d+)?/, ""); });
+    await caption(p, "Switch on online booking.");
+    await sleep(900);
+    await press(p, p.locator("[name=on]"));
+    await sleep(500);
+    await press(p, p.locator(".app-page .stack button[type=submit]").first());
+    await p.waitForSelector("text=People can book.");
+    await sleep(1000);
+    await p.goto(`${BASE}/book/luna-${id}`);
+    await caption(p, "Customers pick a time themselves.");
+    await sleep(1300);
+    const haircut = p.locator("a", { hasText: "Haircut" }).first();
+    if (await haircut.count()) await press(p, haircut);
+    await p.waitForSelector("nav[aria-label=Days] a");
+    await press(p, p.locator("nav[aria-label=Days] a").nth(2));
+    await sleep(700);
+    reel.poster = Date.now();
+    await press(p, p.locator("nav[aria-label=Times] a").nth(3));
+    await p.waitForSelector("#email");
+    await write(p, p.locator("#name"), "Sam Reed");
+    await write(p, p.locator("#email"), "sam@example.com");
+    await press(p, p.locator("text=Book it"));
+    await p.waitForURL(/new=1/);
+    await caption(p, "Booked, day or night.");
+    await p.evaluate(() => scrollTo({ top: 0 }));
+    await sleep(2000);
+    await p.goto(`${BASE}/app/bookings`);
+    await caption(p, "It's in your bookings.");
+    await sleep(700);
+    const row = p.locator(".app-page li", { hasText: "Sam Reed" }).first();
+    await point(p, row);
+    await sleep(2000);
+  },
+
+  // It finds what the owner is missing.
+  async checkup(p, id, one, acct) {
+    sql(`update accounts set name='Birchwood Joinery' where id='${acct}'`);
+    sql(`insert into contacts (account_id, name, email, stage, next_contact_on) values ('${acct}', 'Priya Shah', 'priya@example.com', 'lead', current_date - 9), ('${acct}', 'Tom Kim', 'tom@example.com', 'lead', current_date - 6)`);
+    sql(`insert into invoices (account_id, kind, number, status, customer_name, customer_email, currency, items, total_cents, issued_on, due_on) values ('${acct}', 'quote', 0, 'sent', 'Priya Shah', 'priya@example.com', 'USD', '[{"description":"Pantry","quantity":1,"unit_cents":240000}]', 240000, current_date - 12, current_date + 18), ('${acct}', 'quote', 0, 'sent', 'Tom Kim', 'tom@example.com', 'USD', '[{"description":"Desk","quantity":1,"unit_cents":95000}]', 95000, current_date - 9, current_date + 21)`);
+    script("What am I missing?",
+      () => [{ name: "business_overview", input: {} }],
+      () => [{ name: "save_findings", input: { findings: [{ title: "$3,350 in quotes has gone quiet", happened: "Priya and Tom got quotes and haven't answered.", evidence: "Quote 0001 for $2,400.00 and quote 0002 for $950.00, both over a week old.", matters: "The work is priced already. A short message may be all it takes.", importance: "high", basis: "verified", action: "Write the messages", request: "Write a short, friendly message to Priya and Tom about their quotes.", metric: "quiet_quotes" }] } }],
+      "Two people have your price and haven't answered: **Priya, $2,400** and **Tom, $950**. That's **$3,350** waiting. I put it on your Check-up page.");
+    await caption(p, "Ask what you're missing.");
+    await ask(p, "Look at my business and find what I'm missing.");
+    await caption(p, "It checks your real records.");
+    await p.waitForSelector("text=waiting. I put it");
+    await settled(p);
+    await sleep(2200);
+    await p.goto(`${BASE}/app/checkup`);
+    await caption(p, "What's wrong, and why it matters");
+    const card = p.locator(".findings li", { hasText: "gone quiet" }).first();
+    await card.waitFor();
+    reel.poster = Date.now() + 900;
+    await sleep(1600);
+    await press(p, card.locator("button", { hasText: "Write the messages" }));
+    await p.waitForURL(/ask=/);
+    await caption(p, "Then it fixes it with you.");
+    script("Messages to Priya and Tom", "**To Priya**\n\nHi Priya, did the pantry quote arrive? Happy to change anything, or hold a date for you.\n\n**To Tom**\n\nHi Tom, just checking the desk quote reached you. Any questions, ask me.\n\nShall I send them?");
+    await sleep(900);
+    await press(p, p.locator(".composer button[type=submit]"));
+    await p.waitForSelector("text=Shall I send them?");
+    await settled(p);
+    await sleep(2400);
+  },
+
+  // A tool made to order.
+  async app(p, id, one, acct) {
+    sql(`update accounts set name='Bright Side Cleaning' where id='${acct}'`);
+    script("Price calculator",
+      () => [{ name: "create_document", input: { title: "Cleaning price", kind: "app", content: calculator } }],
+      () => [{ name: "publish_website", input: { document_id: one("select id from documents where kind='app'"), title: "Cleaning price", address: `clean-${id}` } }],
+      "Your calculator is **online**. Share the link with customers.");
+    await caption(p, "Need a tool? Describe it.");
+    await ask(p, "Make a price calculator for my customers. $30 an hour, $25 for the oven, $40 for windows. Put it online.");
+    await caption(p, "It builds it.");
+    await approve(p);
+    await p.waitForSelector("text=Share the link");
+    await settled(p);
+    await sleep(900);
+    await p.goto(`${BASE}/s/clean-${id}`);
+    const f = p.frameLocator("iframe");
+    await f.locator("#t").waitFor();
+    await caption(p, "Your customers can use it right away.");
+    await sleep(900);
+    reel.poster = Date.now() + 2500;
+    await press(p, f.locator("#more"));
+    await press(p, f.locator("#oven"));
+    await press(p, f.locator("#win"));
+    await sleep(2200);
+  },
+
+  // And everything that has nothing to do with customers.
+  async slides(p) {
+    script("Garden club talk",
+      () => [{ name: "create_document", input: { title: "Growing tomatoes at home", kind: "presentation", content: "# Growing tomatoes at home\n\nGarden club, Saturday\n\n---\n\n# Pick a sunny spot\n\n- Six hours of sun or more\n- Out of strong wind\n- Close to a tap\n\nNotes: Ask who has a balcony.\n\n---\n\n# Water deeply, not often\n\n- Water the soil, not the leaves\n- Mornings are best\n- Mulch keeps it in\n\n---\n\n# Your first month\n\n| Week | Do this |\n|---|---|\n| 1 | Plant deep, up to the first leaves |\n| 2 | Add a stake |\n| 3 | Pinch out side shoots |\n| 4 | Start feeding |" } }],
+      "Your talk is ready: **four slides**, with a note to help you speak.");
+    await caption(p, "Not only for business.");
+    await ask(p, "Make slides for my garden club talk about growing tomatoes. Keep it simple.");
+    await p.waitForSelector("text=Your talk is ready");
+    await settled(p);
+    await sleep(1200);
+    await caption(p, "Slides, ready to present");
+    await press(p, p.locator("a.made").first());
+    await p.waitForSelector(".slides");
+    await sleep(1300);
+    await press(p, p.locator("button", { hasText: "Present" }));
+    await p.waitForSelector(".present[open]");
+    reel.poster = Date.now() + 2600;
+    for (let i = 0; i < 3; i++) {
+      await sleep(1700);
+      await p.keyboard.press("ArrowRight");
+    }
+    await sleep(2200);
+    await caption(p, "Research, writing, plans: just ask.");
+    await p.click(".present >> text=End");
+    await fresh(p);
+    await sleep(2200);
+  },
+};
+
+/** Words and end cards as pictures, in the site's own type. */
+const cards = await (await browser.newContext({ viewport: tall ? { width: 1080, height: 1920 } : { width: 1600, height: 900 } })).newPage();
+await cards.goto(`${BASE}/login`);
+await cards.evaluate(() => document.fonts.ready);
+const card = async (file, words) => {
+  await cards.evaluate(([words, tall]) => {
+    window.mark ??= document.querySelector(".wordmark").cloneNode(true);
+    const e = document.createElement("div");
+    e.id = "card";
+    const type = "font-weight:500;line-height:1.12;text-align:center;";
+    if (words && !tall) e.style.cssText = `${type}position:fixed;right:30px;top:24px;padding:16px 28px;border-radius:18px;background:#58a6ff;color:#0a0a0a;font-size:28px;white-space:nowrap`;
+    else e.style.cssText = `${type}position:fixed;left:0;top:0;width:100%;height:${words ? "360px" : "100%"};background:#0a0a0a;color:#ececec;display:grid;place-content:center;justify-items:center;gap:34px;padding:0 60px;font-size:${words ? 74 : tall ? 66 : 54}px`;
+    if (!words) {
+      const m = window.mark.cloneNode(true);
+      m.style.fontSize = "78px";
+      e.append(m);
+    }
+    const p = document.createElement("p");
+    p.style.cssText = "margin:0;max-width:20ch;text-wrap:balance";
+    if (!tall && words) p.style.maxWidth = "none";
+    if (words) p.textContent = words;
+    else p.append("Say what you want done.", document.createElement("br"), "ModelCorp does it."), (p.style.maxWidth = "none");
+    e.append(p);
+    document.documentElement.style.background = document.body.style.background = "transparent";
+    document.body.replaceChildren(e);
+  }, [words, tall]);
+  await cards.screenshot({ path: file, omitBackground: true });
+  return file;
 };
 
 try {
-  const p = await person("maker@example.com");
-  const acct = sql("select account_id from members where email='maker@example.com'");
-  sql(`update accounts set name='Birchwood Joinery', use_case='business', onboarded_at=now(), plan='pro', business_details='12 Mill Lane, Dayton, Ohio', pay_details='Pay by bank transfer: account 0000 0000' where id='${acct}'`);
-  sql(`insert into contacts (account_id, name, email, stage) values ('${acct}', 'Ana Ortiz', 'ana@example.com', 'lead')`);
-  sql(`insert into tasks (account_id, title, due_on) values ('${acct}', 'Order oak for the Kim kitchen', current_date + 1)`);
-  await p.context().addInitScript(layer);
-  await p.setViewportSize({ width: 1280, height: 720 });
-  ai.delay = 25;
+  const chosen = (process.env.FILMS || Object.keys(films).join()).split(",");
+  const work = [];
+  for (const id of chosen) {
+    const email = `${id}@example.com`;
+    const p = await person(email);
+    const acct = sql(`select account_id from members where email='${email}'`);
+    const one = (q) => sql(`${q} and account_id='${acct}' order by created_at limit 1`);
+    sql(`update accounts set use_case='business', onboarded_at=now(), plan='pro' where id='${acct}'`);
+    await p.context().addInitScript(layer, tall);
+    await p.setViewportSize(view);
+    ai.delay = 25;
+    await fresh(p);
+    await sleep(500);
+    reel = { id, frames: [], said: [], poster: 0 };
+    const stop = await record(p);
+    await sleep(700);
+    await films[id](p, id, one, acct);
+    const { frames, said, poster } = reel;
+    const end = Date.now();
+    reel = null;
+    await stop();
+    await p.context().close();
+    ok(`filmed ${id}`, frames.length > 60 && poster > 0, String(frames.length));
 
-  await p.goto(`${BASE}/app`);
-  await p.waitForSelector(".newchat");
-  await sleep(500);
-  const stop = await film(p);
-  on = true;
-  await caption(p, "Say what you want done.");
-  await sleep(900);
-
-  const plan = (at) => ({ name: "set_plan", input: { steps: ["Find Ana in your customers", "Write the quote", "Finish it, once you approve"].map((title, i) => ({ title, status: i < at ? "done" : i === at ? "doing" : "todo" })) } });
-  ai.title = "Quote for Ana";
-  ai.reply = async (b) => {
-    const n = b.messages.filter((m) => m.role === "assistant").length;
-    await sleep(900);
-    if (n === 0) return { tools: [plan(0), { name: "find_customers", input: { search: "Ana" } }] };
-    if (n === 1) return { tools: [plan(1), { name: "save_invoice", input: { kind: "quote", customer_id: sql("select id from contacts where name='Ana Ortiz'"), items: [{ description: "Oak shelf, cut and oiled", quantity: 2, unit_price: 240 }, { description: "Fitting, half a day", quantity: 1, unit_price: 180 }] } }] };
-    if (n === 2) return { tools: [plan(2), { name: "issue_invoice", input: { id: sql("select id from invoices limit 1"), title: "Quote 0001", customer: "Ana Ortiz", total: "$660.00" } }] };
-    if (n === 3) return { tools: [plan(3)] };
-    return { text: `Ana's quote for **$660.00** is ready. Send Ana this link to see it and accept:\n\n${BASE.replace(/:\d+$/, "")}/i/…` };
-  };
-  await type(p, "Write Ana a quote for two oak shelves at $240 each, plus $180 for fitting.");
-  await p.waitForSelector(".turn");
-  await caption(p, "It plans the work and does it.");
-  await p.waitForSelector(".approve", { timeout: 30000 });
-  await settled(p);
-  await caption(p, "Nothing goes out until you approve it.");
-  await sleep(2200);
-  await press(p, p.locator(".approve button", { hasText: "Approve" }));
-  await until(() => sql("select status from invoices limit 1") === "sent");
-  await p.waitForSelector("text=is ready.");
-  await settled(p);
-  await sleep(1300);
-
-  await caption(p, "Your customer opens the link.");
-  await p.goto(`${BASE}/i/${sql("select token from invoices limit 1")}`);
-  await sleep(2200);
-  await press(p, p.locator("text=Accept this quote"));
-  await p.waitForSelector(".bill-state");
-  await caption(p, "One tap, and it's a yes.");
-  await p.evaluate(() => scrollTo({ top: 0 }));
-  await sleep(2000);
-  await caption(p, "You see it at once.");
-  await p.goto(`${BASE}/app/today`);
-  await sleep(2600);
-
-  await caption(p, "Need a website? Ask.");
-  await p.goto(`${BASE}/app`);
-  await p.waitForSelector(".newchat");
-  const page = `<!DOCTYPE html><html lang="en"><head><meta name="viewport" content="width=device-width"><title>Birchwood Joinery</title><style>*{box-sizing:border-box}body{margin:0;font:18px/1.5 Georgia,serif;color:#22301f;background:#f4f1e8}header{padding:72px 8vw 56px;background:#22301f;color:#f4f1e8}h1{font-size:60px;line-height:1.05;margin:0 0 16px;max-width:12ch}a{display:inline-block;margin-top:24px;padding:14px 26px;background:#d9e27a;color:#22301f;text-decoration:none;border-radius:8px;font-weight:bold}section{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding:48px 8vw}h2{margin:0 0 8px;font-size:24px}p{margin:0}</style></head><body><header><h1>Oak furniture, made to fit.</h1><p>Shelves, tables and kitchens in Dayton, Ohio.</p><a href="#ask">Ask for a quote</a></header><section><div><h2>Shelves</h2><p>Cut for your alcove, oiled by hand and fitted in half a day.</p></div><div><h2>Tables</h2><p>Solid oak, in the size your room needs.</p></div><div><h2>Kitchens</h2><p>Doors, drawers and worktops, designed with you.</p></div></section></body></html>`;
-  ai.title = "Website";
-  ai.reply = async (b) => {
-    const n = b.messages.filter((m) => m.role === "assistant").length;
-    await sleep(900);
-    if (n === 0) return { tools: [{ name: "create_document", input: { title: "Birchwood Joinery", kind: "website", content: page } }] };
-    if (n === 1) return { tools: [{ name: "publish_website", input: { document_id: sql("select id from documents limit 1"), title: "Birchwood Joinery", address: "birchwood" } }] };
-    return { text: "Your website is online." };
-  };
-  await type(p, "Build me a one-page website and put it online.");
-  await p.waitForSelector(".approve", { timeout: 30000 });
-  await settled(p);
-  await sleep(700);
-  await press(p, p.locator(".approve button", { hasText: "Approve" }));
-  await p.waitForSelector("text=Your website is online.");
-  await sleep(900);
-  await caption(p, "");
-  await p.goto(`${BASE}/s/birchwood`);
-  await sleep(2600);
-  await p.goto(`${BASE}/login`);
-  await p.evaluate(() => {
-    document.getElementById("film").style.display = "none";
-    const mark = document.querySelector(".wordmark").cloneNode(true);
-    mark.style.fontSize = "46px";
-    const e = document.createElement("div");
-    e.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0a0a0a;color:#ececec;display:grid;place-content:center;justify-items:center;gap:26px;font-size:40px;font-weight:500;text-align:center";
-    e.append(mark, Object.assign(document.createElement("p"), { textContent: "Say what you want done. ModelCorp does it." }));
-    document.body.append(e);
-  });
-  await sleep(2600);
-  on = false;
-  await stop();
-  ok("filmed", frames.length > 100, String(frames.length));
-
-  // Pages that don't change send no pictures, so each one is held until the next.
-  const list = frames.map(([f, t], i) => `file '${f}'\nduration ${(((frames[i + 1]?.[1] ?? t + 1500) - t) / 1000).toFixed(3)}`).join("\n");
-  writeFileSync(`${dir}/list.txt`, `${list}\nfile '${frames.at(-1)[0]}'\n`);
-  const size = "scale=1600:900:flags=lanczos,format=yuv420p";
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", `${dir}/list.txt`, "-vf", `fps=30,${size}`, "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-movflags", "+faststart", "public/demo.mp4"]);
-  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-sseof", "-0.5", "-i", "public/demo.mp4", "-frames:v", "1", "-q:v", "3", "public/demo.jpg"]);
+    // Pages that don't change send no pictures, so each one is held until the next. The end card gets its time from the last.
+    const t0 = frames[0][1];
+    const lines = frames.map(([f, t], i) => `file '${f}'\nduration ${(((frames[i + 1]?.[1] ?? end + 2600) - t) / 1000).toFixed(3)}`).join("\n");
+    writeFileSync(`${dir}/${id}.txt`, `${lines}\nfile '${frames.at(-1)[0]}'\n`);
+    const stop2 = (end - t0) / 1000;
+    const pics = [];
+    let chain = tall ? "[0]fps=30,scale=1080:1560:flags=lanczos,pad=1080:1920:0:360:0x0a0a0a[v0]" : "[0]fps=30,scale=1600:900:flags=lanczos[v0]";
+    for (const [i, [at, say]] of said.entries()) pics.push([await card(`${dir}/${id}-say${i}.png`, say), Math.max(0, (at - t0) / 1000), said[i + 1] ? (said[i + 1][0] - t0) / 1000 : stop2]);
+    pics.push([await card(`${dir}/${id}-end.png`, ""), stop2, stop2 + 60]);
+    pics.forEach(([, a, b], i) => (chain += `;[v${i}][${i + 1}]overlay=0:0:enable='gte(t,${(i === 0 ? 0 : a).toFixed(2)})*lt(t,${b.toFixed(2)})'[v${i + 1}]`));
+    work.push([id, `${chain};[v${pics.length}]format=yuv420p[v]`, pics, (poster - t0) / 1000]);
+  }
+  for (const [id, chain, pics, at] of work) {
+    const file = `${out}/${id}.mp4`;
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", `${dir}/${id}.txt`, ...pics.flatMap(([f]) => ["-i", f]), "-filter_complex", chain, "-map", "[v]", "-c:v", "libx264", "-preset", "medium", "-crf", "23", "-movflags", "+faststart", file]);
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-ss", String(at), "-i", file, "-frames:v", "1", "-q:v", "4", `${tall ? dir : out}/${id}.jpg`]);
+  }
 } catch (e) {
   await failed(e);
 }

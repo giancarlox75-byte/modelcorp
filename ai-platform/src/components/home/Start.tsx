@@ -33,7 +33,7 @@ const links: SideLink[] = [
   ["Research", "/platform/research", "research"],
   ["Specialists", "/platform/agents", "activity"],
 ];
-const more = [["Pricing", "/pricing"], ["How it works", "/platform"], ["Help", "/help"], ["Security", "/security"], ["Privacy", "/privacy"], ["Terms", "/terms"]];
+const more = [["Pricing", "/pricing"], ["Videos", "/videos"], ["How it works", "/platform"], ["Help", "/help"], ["Security", "/security"], ["Privacy", "/privacy"], ["Terms", "/terms"]];
 
 const free = getPlan("starter")!;
 const pro = getPlan("pro")!;

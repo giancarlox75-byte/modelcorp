@@ -2087,3 +2087,12 @@ fieldset {
 .film-head h2 { font-size: 20px; }
 .film video { display: block; width: 100%; height: auto; border-radius: 14px; background: #000; }
 .film p { font-size: 14px; color: var(--fg-2); }
+.film-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.film-list button { min-height: 40px; padding: 0 14px; border: 1px solid #3a3a3a; border-radius: 12px; font-size: 15px; color: var(--fg-2); }
+.film-list button:hover { color: var(--fg); border-color: #8a8a8a; }
+.film-list button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--black); }
+.films { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 48px 32px; }
+.films video { display: block; width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 18px; background: #000; }
+.films h2 { margin-top: 18px; font-size: 24px; }
+.films p { margin-top: 6px; color: var(--fg-2); }
+.films-note { margin-top: 40px; font-size: 14px; color: var(--fg-2); }

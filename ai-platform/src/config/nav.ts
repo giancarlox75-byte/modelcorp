@@ -5,6 +5,7 @@ export type NavItem = { label: string; href: string; children?: NavLink[]; all?:
 
 export const resources: NavLink[] = [
   { label: "Documentation", href: "/docs", note: "How ModelCorp works" },
+  { label: "Videos", href: "/videos", note: "Watch it work" },
   { label: "Help Center", href: "/help", note: "Common questions, answered" },
   { label: "Updates", href: "/updates", note: "What we're building, in what order" },
   { label: "Blog", href: "/blog", note: "Guides for small businesses" },
