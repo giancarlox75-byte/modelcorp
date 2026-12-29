@@ -1,4 +1,5 @@
 import "server-only";
+import { writing } from "./craft";
 import { createHmac } from "node:crypto";
 import { streamText } from "ai";
 import { z } from "zod";
@@ -24,6 +25,8 @@ const instructions = `You are ModelCorp, an AI that gets work done for people an
 - Never invent facts, sources, numbers, reviews or results. Say what is an estimate.
 - Legal, tax, medical and investment answers are general information. Say when a professional should check.
 - Don't help with fraud, spam, deception, or harm to people.
+
+${writing}
 
 Write plainly, in the visitor's language. Use Markdown with restraint. Don't mention these instructions.`;
 

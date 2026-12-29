@@ -1,5 +1,6 @@
 // Repeat invoices, follow-ups, texts, invitations, trade setups, apps, presentations and other ways to sign in.
 import * as clock from "../../src/lib/platform/clock.ts";
+import { check } from "../../src/lib/platform/craft.ts";
 import { BASE, browser, failed, finish, last, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
 import { ai, log, sql, stripeState } from "./services.mjs";
 import { createHmac } from "node:crypto";
@@ -193,6 +194,27 @@ try {
   await sleep(500);
   ok("one text the day before, only to who asked", log.texts.length === 1 && log.texts[0].To === "+15550100199" && log.texts[0].Body.includes("STOP"), JSON.stringify(log.texts));
   ok("its cost comes out of the credits", sql("select cost_micros from usage where purpose='text message'") === "30000");
+
+  console.log("Work that isn't generic");
+  const dull = `<!DOCTYPE html><html><head><style>body{font-family:Inter,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2)}a{outline:none}</style></head><body><h1>Welcome to our website</h1><p>🚀 ✨ 💡 Your trusted partner. Call [phone number].</p><img src="https://x.example/a.jpg"></body></html>`;
+  const good = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width"><style>body{font:18px/1.6 Rockwell,"Roboto Slab",serif;background:#f3efe6;color:#1c2b22}a:focus-visible{outline:3px solid}h1{font-size:clamp(36px,7vw,72px)}</style></head><body><h1>Oak shelves, fitted by Friday</h1><img src="mcfile:1" alt="A shelf in a kitchen"></body></html>`;
+  const seen = check("website", dull).join(" ");
+  ok("a generic page is noticed", ["Lines anyone", "phone number", "viewport", "width of the screen", "Keyboard", "purple", "plain default", "Emoji", "alt", "outside file"].every((w) => seen.includes(w)), seen);
+  ok("a page made with care is left alone", check("website", good).length === 0, check("website", good).join(" "));
+  ok("documents are read too, and links and tick boxes aren't gaps", check("document", "Look no further. Hi [customer name], see [our prices](https://a.example). - [ ] Call\n- [x] Done").length === 2 && !check("document", "See [our prices](https://a.example).\n- [ ] Call\n- [x] Done").length);
+  const began = Date.now();
+  check("website", "<style ".repeat(28_000));
+  check("website", "<img ".repeat(40_000));
+  check("document", "[a ".repeat(60_000));
+  ok("a broken page doesn't hold it up", Date.now() - began < 500, `${Date.now() - began} ms`);
+  await p.goto(work);
+  ai.reply = tools({ name: "create_document", input: { title: "Dull page", kind: "website", content: dull } });
+  await say(p, "Make a website");
+  await until(() => sql("select count(*) from documents where title='Dull page'") === "1");
+  await settled(p);
+  const told = JSON.stringify(last());
+  ok("the AI is told how to design, and gets what it missed", told.includes("made for this one person") && told.includes("Lines anyone could use"));
+  sql("delete from documents where title='Dull page'");
 
   console.log("Presentations and small apps");
   await p.goto(work);

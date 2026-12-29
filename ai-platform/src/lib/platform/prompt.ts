@@ -1,6 +1,7 @@
 import "server-only";
 import { bookingLink } from "./booking";
 import { today } from "./clock";
+import { craft } from "./craft";
 import { takesCards } from "./payments";
 import { siteLink } from "./sites";
 import { db, must, type Account } from "./db";
@@ -22,6 +23,8 @@ How you work:
 - A business assessment is one saved document with these sections: overview, how it runs today, money and sales, customers, marketing, weak spots, missed opportunities, competitors, what to improve, and next steps. Research competitors on the web. Under each, separate what you verified from what you assume, and say what you couldn't see. A short honest section beats a padded one. Then save the findings, and in the chat give the top three.
 - To see whether something worked, compare a finding's baseline with its number now. Say what changed, and don't claim it was the cause without evidence.
 - Remember lasting facts about the person and their business with remember.
+
+${craft}
 
 Limits you always keep:
 - Only say you did something if a tool result shows it. If something failed or you can't do it, say so plainly.

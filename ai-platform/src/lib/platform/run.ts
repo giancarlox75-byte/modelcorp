@@ -160,7 +160,8 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
         tools: { ...searchTool(choice), ...tools },
         toolApproval: ({ toolCall }) => (asks.has(toolCall.toolName) ? "user-approval" : undefined),
         stopWhen: [isStepCount(MAX_STEPS), async () => (await credits(account)).leftMicros <= 0],
-        maxOutputTokens: 16_000,
+        // A whole website is one long answer. If it is cut off, nothing is saved.
+        maxOutputTokens: account.plan === "starter" ? 16_000 : 32_000,
         maxRetries: 1,
         abortSignal: stopper.signal,
         providerOptions: options(choice, "medium"),

@@ -7,6 +7,7 @@ import { cash, invoiceName } from "@/config/money";
 import { contactInput, entryInput, findContacts, getInvoice, invoiceInput, invoiceLink, issueInvoice, report, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, summary, taskInput, type Invoice } from "./business";
 import { addBusy, bookingsBetween } from "./booking";
 import { calculate } from "./calc";
+import { check, writing } from "./craft";
 import { appLabels, appTools, type AppConnection } from "./apps";
 import { findingInput, findings, numbers, saveFindings, setFinding } from "./checkup";
 import { addDays, local, moment, today } from "./clock";
@@ -22,7 +23,7 @@ const specialists = {
   researcher: "You research questions on the web. Prefer primary and recent sources. Give each fact its source link and date. Say what you could not find.",
   analyst: "You analyse numbers and options. Show the calculation, state every assumption, and separate facts from estimates.",
   strategist: "You plan. Recommend one course, say why it beats the alternatives, and list the first steps with a rough cost and time for each.",
-  writer: "You write clear, specific copy in the customer's voice. No filler, no invented facts, quotes or numbers.",
+  writer: `You write clear, specific copy in the customer's voice, with no invented facts, quotes or numbers. ${writing}`,
   critic: "You check work before it reaches the customer. List errors, unsupported claims and gaps, most serious first. Don't rewrite it.",
 } as const;
 
@@ -66,6 +67,12 @@ export const toolLabels: Record<string, string> = {
 
 type Ctx = { account: Account; chatId: string; projectId: string | null; signal: AbortSignal };
 
+/** A saved document, with anything in it that still looks unfinished. */
+function checked<T extends { kind: string }>(content: string, saved: T) {
+  const list = check(saved.kind, content);
+  return list.length ? { ...saved, check: list } : saved;
+}
+
 /** Everything the AI can do in one chat, and which of it needs the customer's approval first. */
 export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
   const account_id = account.id;
@@ -93,7 +100,7 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
       description:
         "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it, no scripts and no outside files or fonts. It must work well on a phone. Use the customer's own pictures and pictures you made with <img src=\"mcfile:FILE_ID\" alt=\"...\">. For a contact form, use <form method=\"post\" action=\"mcform\"> with fields named name, email, phone and message: once the site is live, each inquiry becomes a customer and a task in ModelCorp. For a presentation, write Markdown with a line of --- between slides: a title slide first, then one idea per slide with a # heading and at most five short points or a small table (about 60 words), and what to say after a line \"Notes:\". For an app, such as a calculator, checklist, tracker or quiz, write one complete HTML file with its CSS and JavaScript inside it. It runs sealed off: no outside files, no fetch, no localStorage, no alert, confirm or prompt, no links. Instead it has await mc.load() (what was last saved, or null), await mc.save(data) (any JSON; in the workspace it is shared by the team, online it stays in each visitor's browser) and, for a contact form in an app that goes online, await mc.send({name, email, phone, message}). It must work with a thumb on a phone, label every field, and save after each change. To let visitors of a website book a time, link to the booking page in your saved context, if it has one. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
       inputSchema: z.object({ title: z.string().min(1).max(120), kind: z.enum(["document", "website", "table", "presentation", "app"]), content: z.string().min(1).max(200_000) }),
-      execute: async (d) => must(db().from("documents").insert({ ...d, account_id, chat_id: chatId, project_id: projectId }).select("id, title, kind").single()),
+      execute: async (d) => checked(d.content, await must(db().from("documents").insert({ ...d, account_id, chat_id: chatId, project_id: projectId }).select("id, title, kind").single())),
     }),
     update_document: tool({
       description: "Change a saved document. For small changes send edits, where each find is text that occurs exactly once. For a rewrite send the full content. Earlier versions are kept.",
@@ -105,7 +112,7 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
           if (next.split(e.find).length !== 2) return { error: `This text must occur exactly once, so nothing was changed: ${e.find.slice(0, 80)}` };
           next = next.replace(e.find, () => e.replace);
         }
-        return must(db().from("documents").update({ content: next }).eq("account_id", account_id).eq("id", id).select("id, title, kind, version").single());
+        return checked(next, await must(db().from("documents").update({ content: next }).eq("account_id", account_id).eq("id", id).select("id, title, kind, version").single()));
       },
     }),
     read_document: tool({

@@ -80,6 +80,7 @@ monday.com needs nothing from you, but the customer's own admin may have to allo
 - `src/config/platform.ts`: parts of the platform and the status of each, specialists, audiences
 - `src/config/scenarios.ts`, `findings.ts`: the demo and its fictional company
 - `src/lib/platform/prompt.ts`: how the AI behaves
+- `src/lib/platform/craft.ts`: how the AI designs and writes, and the check on what it makes
 - `src/lib/platform/models.ts`: AI models and what they cost
 - `src/lib/platform/business.ts`: rules for customers, tasks, quotes, invoices and money
 - `src/config/checkup.ts`: what the Check-up page notices by itself, the numbers it watches and the assessment request
