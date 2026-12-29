@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { ASSESSMENT, profileFields } from "@/config/checkup";
 import { connectors } from "@/config/connectors";
+import { canConnect } from "./connectable";
+import { appStart, shopAddress } from "./apps";
 import { getPlan } from "@/config/plans";
 import { getSupabase } from "@/lib/supabase";
 import { priceFor, stripe, syncSubscription } from "./billing";
@@ -14,7 +16,7 @@ import { DOMAIN, releaseDomains } from "./domains";
 import { setup, siteUrl } from "./env";
 import { deleteAllFiles } from "./files";
 import { googleAuthUrl } from "./google";
-import { mcpStart, type McpConnection } from "./mcp";
+import { mcpStart, mcpUrl, type McpConnection } from "./mcp";
 import { payOnboarding } from "./payments";
 import { checkUrl } from "./safe-fetch";
 import { seal } from "./secrets";
@@ -127,25 +129,29 @@ export async function setPaused(f: FormData) {
 
 // ── Connections ───────────────────────────────────────────────────────
 export async function connect(_: Result, f: FormData): Promise<Result> {
-  const { account } = await owner();
-  const permission = f.get("permission") === "read" ? "read" : "ask";
+  const { account, user } = await owner();
   const listed = connectors.find((c) => c.id === f.get("connector"));
   const kind = listed?.kind ?? "mcp";
-  if (kind === "google" && !setup().google) return { error: "Google isn't switched on yet." };
+  const permission = listed?.readOnly || f.get("permission") === "read" ? "read" : "ask";
+  if (listed && !canConnect(listed, isAdmin(user.email))) return { error: `${listed.name} isn't switched on yet.` };
   const name = listed?.name ?? text(f, "name", 40);
   if (!name) return { error: "Give the connection a name." };
   let url: string | null = null;
   if (kind === "mcp") {
     try {
-      url = checkUrl(listed?.url ?? text(f, "url", 500)).toString();
+      url = checkUrl(listed ? mcpUrl(listed) : text(f, "url", 500)).toString();
     } catch {
       return { error: "Enter a public address that starts with https://" };
     }
   }
 
+  const app = kind === "oauth" ? listed!.id : null;
+  const shop = app === "shopify" ? shopAddress(text(f, "shop", 200)) : "";
+  if (shop === null) return { error: "Enter your store's address, such as my-store.myshopify.com" };
+
   // Connecting the same service again replaces it.
-  const existing = await must(db().from("connections").select("id, kind, url").eq("account_id", account.id));
-  const same = existing.find((c) => c.kind === kind && c.url === url);
+  const existing = await must(db().from("connections").select("id, kind, url, app").eq("account_id", account.id));
+  const same = existing.find((c) => c.kind === kind && (app ? c.app === app : c.url === url));
   const limit = getPlan(account.plan)!.limits.connections;
   if (!same && limit !== null && existing.length >= limit) return { error: `Your plan includes ${limit} connection. Remove it first, or upgrade in Settings.` };
 
@@ -160,7 +166,8 @@ export async function connect(_: Result, f: FormData): Promise<Result> {
     secret = await seal({ state, verifier }, id);
     to = googleAuthUrl(state, challenge, permission);
   }
-  const row = { id, account_id: account.id, kind, name, url, permission, secret, status: "pending", last_error: null };
+  if (app) ({ to, secret } = await appStart(app, id, permission, shop));
+  const row = { id, account_id: account.id, kind, app, name, url, permission, secret, status: "pending", last_error: null };
   await must(db().from("connections").upsert(row).select("id"));
   if (kind === "mcp") {
     try {
@@ -192,7 +199,7 @@ export async function setPermission(f: FormData) {
   const { account } = await owner();
   const permission = f.get("permission") === "read" ? "read" : "ask";
   let q = db().from("connections").update({ permission }).eq("account_id", account.id).eq("id", uuid(f.get("id")));
-  if (permission === "ask") q = q.neq("kind", "google");
+  if (permission === "ask") q = q.eq("kind", "mcp");
   await must(q.select("id"));
   revalidatePath("/app/connections");
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { connectors } from "@/config/connectors";
+import { offered } from "@/config/connectors";
 import { getPlan, usd } from "@/config/plans";
 
 type Offer = { title: string; line: string; pic: ReactNode; ask?: string; href?: string };
@@ -82,7 +82,7 @@ const offers: Offer[] = [
     title: "Works in your apps",
     line: "Connect the ones you use and choose what each allows.",
     href: "/platform/connect",
-    pic: <div>{connectors.slice(0, 6).map((c) => <s key={c.name}>{c.name}</s>)}</div>,
+    pic: <div>{offered.slice(0, 6).map((c) => <s key={c.name}>{c.name}</s>)}</div>,
   },
   {
     title: "Nothing without your yes",

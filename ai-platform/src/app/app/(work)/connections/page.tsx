@@ -1,10 +1,10 @@
 import { Connect, connectResult } from "@/components/app/Connect";
-import { requireAccount } from "@/lib/platform/db";
+import { isAdmin, requireAccount } from "@/lib/platform/db";
 
 export const metadata = { title: "Connections" };
 
 export default async function Connections({ searchParams }: { searchParams: Promise<{ result?: string }> }) {
-  const { account, role } = await requireAccount();
+  const { account, role, user } = await requireAccount();
   const note = connectResult[(await searchParams).result ?? ""];
   return (
     <div className="app-page">
@@ -15,7 +15,7 @@ export default async function Connections({ searchParams }: { searchParams: Prom
           {note}
         </p>
       )}
-      <Connect accountId={account.id} owner={role === "owner"} />
+      <Connect accountId={account.id} owner={role === "owner"} admin={isAdmin(user.email)} />
     </div>
   );
 }

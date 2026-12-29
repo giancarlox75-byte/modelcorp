@@ -5,6 +5,7 @@ import { cash, invoiceName } from "@/config/money";
 import { contactInput, entryInput, findContacts, getInvoice, invoiceInput, invoiceLink, issueInvoice, report, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, summary, taskInput, type Invoice } from "./business";
 import { addBusy, bookingsBetween } from "./booking";
 import { calculate } from "./calc";
+import { appLabels, appTools, type AppConnection } from "./apps";
 import { findingInput, findings, numbers, saveFindings, setFinding } from "./checkup";
 import { addDays, local, moment, today } from "./clock";
 import { db, must, type Account } from "./db";
@@ -159,13 +160,14 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
     });
   const asks = new Set(["create_routine", "issue_invoice", "publish_website"]);
 
-  const conns = await must(db().from("connections").select("id, account_id, kind, name, url, permission, secret").eq("account_id", account_id).eq("status", "connected").order("created_at"));
+  const conns = await must(db().from("connections").select("id, account_id, kind, app, name, url, permission, secret").eq("account_id", account_id).eq("status", "connected").order("created_at"));
   const g = conns.find((c) => c.kind === "google" && c.secret);
   const google = g ? googleTools({ id: g.id, permission: g.permission, secret: g.secret! }) : { tools: {}, asks: [] };
   const mcp = await mcpTools(conns.filter((c) => c.kind === "mcp").map((c) => ({ ...c, url: c.url! })));
-  for (const n of [...google.asks, ...mcp.asks]) asks.add(n);
+  const apps = appTools(conns.filter((c) => c.kind === "oauth") as AppConnection[]);
+  for (const n of [...google.asks, ...apps.asks, ...mcp.asks]) asks.add(n);
 
-  return { tools: { ...own, ...google.tools, ...mcp.tools } as ToolSet, asks, labels: { ...toolLabels, ...mcp.labels }, connected: conns.map((c) => ({ name: c.name as string, permission: c.permission as string })), close: mcp.close };
+  return { tools: { ...own, ...google.tools, ...apps.tools, ...mcp.tools } as ToolSet, asks, labels: { ...toolLabels, ...appLabels, ...mcp.labels }, connected: conns.map((c) => ({ name: c.name as string, permission: c.permission as string })), close: mcp.close };
 }
 
 /** The customer's own records. Saving them needs no approval; anything other people will see does. */

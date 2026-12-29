@@ -7,6 +7,17 @@ import { siteUrl } from "./env";
 import { checkUrl, safeFetch } from "./safe-fetch";
 import { open, seal } from "./secrets";
 
+/** The app registered with a service that doesn't let apps register themselves. */
+const listed = (url: string) => connectors.find((c) => c.url && mcpUrl(c) === new URL(url).toString());
+export const mcpUrl = (c: { id: string; url?: string }) => new URL(process.env.APPS_TEST_URL ? `${process.env.APPS_TEST_URL}/mcp-${c.id}` : c.url!).toString();
+const registered = (url: string) => {
+  const c = listed(url);
+  if (!c?.register) return null;
+  const key = c.id.toUpperCase();
+  return { client_id: process.env[`${key}_CLIENT_ID`] ?? "", client_secret: process.env[`${key}_CLIENT_SECRET`] ?? "", scope: process.env[`${key}_SCOPES`] };
+};
+export const mcpReady = (id: string) => Boolean(process.env[`${id.toUpperCase()}_CLIENT_ID`] && process.env[`${id.toUpperCase()}_CLIENT_SECRET`]);
+
 type Tokens = NonNullable<Awaited<ReturnType<OAuthClientProvider["tokens"]>>>;
 type Client = NonNullable<Awaited<ReturnType<OAuthClientProvider["clientInformation"]>>>;
 type Server = Parameters<NonNullable<OAuthClientProvider["saveAuthorizationServerInformation"]>>[0];
@@ -15,6 +26,7 @@ export type McpConnection = { id: string; account_id: string; name: string; url:
 
 /** Keeps one connection's OAuth details, encrypted, in its own row. */
 function provider(conn: McpConnection, secret: McpSecret, onRedirect?: (url: URL) => void): OAuthClientProvider {
+  const own = registered(conn.url);
   const save = async (change: Partial<McpSecret>) => {
     Object.assign(secret, change);
     await must(db().from("connections").update({ secret: await seal(secret, conn.id) }).eq("id", conn.id).select("id"));
@@ -24,9 +36,10 @@ function provider(conn: McpConnection, secret: McpSecret, onRedirect?: (url: URL
     clientMetadata: { client_name: "ModelCorp", redirect_uris: [`${siteUrl()}/app/connections/callback`], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" },
     tokens: () => secret.tokens,
     saveTokens: (tokens) => save({ tokens }),
-    clientInformation: () => secret.client,
+    // Our own secret goes along only once the service's sign-in address is known and kept.
+    clientInformation: () => (own ? { client_id: own.client_id, ...(secret.server && { client_secret: own.client_secret }) } : secret.client),
     saveClientInformation: (client) => save({ client }),
-    isClientInformationDynamicallyRegistered: () => true,
+    isClientInformationDynamicallyRegistered: () => !own,
     authorizationServerInformation: () => secret.server,
     saveAuthorizationServerInformation: (server) => save({ server }),
     codeVerifier: () => secret.verifier ?? "",
@@ -74,7 +87,7 @@ export async function mcpStart(conn: McpConnection): Promise<string | null> {
     let to: URL | undefined;
     const open = await fetchNeedsAuth(conn.url);
     if (open) {
-      const result = await auth(provider(conn, secret, (u) => (to = u)), { serverUrl: conn.url, fetchFn: safeFetch });
+      const result = await auth(provider(conn, secret, (u) => (to = u)), { serverUrl: conn.url, scope: registered(conn.url)?.scope || undefined, fetchFn: safeFetch });
       if (result === "REDIRECT" && to) return to.toString();
     }
   }
@@ -126,7 +139,7 @@ export async function mcpTools(conns: McpConnection[]) {
         const client = await connect(conn, await read(conn));
         clients.push(client);
         // Services label their own tools as read-only. We only believe the ones we list ourselves.
-        const trusted = connectors.some((c) => c.url === conn.url);
+        const trusted = Boolean(listed(conn.url));
         for (const [name, t] of Object.entries(await client.tools()).slice(0, 60)) {
           const hints = (t.metadata as { annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } } | undefined)?.annotations;
           const readOnly = hints?.readOnlyHint === true && hints.destructiveHint !== true;

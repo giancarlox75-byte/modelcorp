@@ -14,7 +14,7 @@ With no settings filled in, the site works and the forms say accounts aren't ope
 
 Do these in order. Each one switches on as soon as its settings are present.
 
-1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` then `0002_business.sql`, `0003_selling.sql`, `0004_try.sql` and `0005_checkup.sql` in its SQL editor, in that order. The second also makes the private storage space for files. Keep *Confirm email* switched on: people sign in with an emailed link, and sessions made with a password are refused. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
+1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` then `0002_business.sql`, `0003_selling.sql`, `0004_try.sql`, `0005_checkup.sql` and `0006_apps.sql` in its SQL editor, in that order. The second also makes the private storage space for files. Keep *Confirm email* switched on: people sign in with an emailed link, and sessions made with a password are refused. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
 2. **AI.** Add an Anthropic API key, and set a monthly spending limit in the Anthropic console. Add OpenAI or Gemini as a backup if you like. The default Claude model requires the provider's standard 30-day data retention.
    Visitors can send three messages on the home page before opening an account. That costs you money, so it stops for the day at `TRY_DAILY_DOLLARS` (5 if blank). `/app/admin` shows how many tried it and how many opened an account.
 3. **Billing.** In Stripe, create the Pro and Business products with a monthly and an annual price each, matching `src/config/plans.ts`. Point a webhook at `<site>/api/stripe` for `customer.subscription.created`, `.updated` and `.deleted`. In the customer portal settings, allow switching between the four prices and cancelling at the end of the period.
@@ -38,6 +38,28 @@ Do these in order. Each one switches on as soon as its settings are present.
 
 `NEXT_PUBLIC_` values are fixed when the site is built, so rebuild after changing them.
 
+### More apps
+
+Shopify, QuickBooks, Microsoft 365, Google Drive, Google Analytics, HubSpot, Slack and Meta Ads each need an app that you register with that company. For each one:
+
+1. Register the app. Its redirect address is always `<site>/app/connections/callback`.
+2. Put its id and secret in Cloudflare (names in `.env.example`).
+3. Sign in as an admin, connect it on the Connections page, and ask for something real.
+4. Add its name to `NEXT_PUBLIC_APPS` and rebuild. Customers can now connect it, and the site stops listing it as planned.
+
+| App | Where to register | Good to know |
+| --- | --- | --- |
+| Shopify | Shopify's developer dashboard | Permissions: `read_orders`, `read_products`, `read_customers`. Orders older than 60 days need `read_all_orders`, which Shopify grants on request. Names and emails need its protected customer data approval. Send the three privacy webhooks to `<site>/api/shopify`; requests appear on the admin page. Shopify reviews apps that other stores install. |
+| QuickBooks | Intuit's developer site | Development keys only reach a sample company: set `QUICKBOOKS_SANDBOX=true`. Production keys need Intuit's app assessment. The permission allows changes, but ModelCorp only reads. |
+| Microsoft 365 | Microsoft Entra, App registrations | Choose accounts in any organisation and personal accounts. Delegated Graph permissions: Mail.Read, Mail.ReadWrite, Mail.Send, Calendars.Read, Calendars.ReadWrite, Files.Read, offline_access. Some companies only allow verified publishers. The secret expires, so note the date. |
+| Google Drive, Google Analytics | The same Google client as Gmail | Enable the Drive API, or the Analytics Admin and Data APIs. Drive's read permission is restricted, like Gmail's. |
+| HubSpot | HubSpot, Development, MCP Auth Apps | Check that a second HubSpot account can connect before you open it. |
+| Slack | Slack's app settings | Slack only allows its connector for apps published in its Marketplace, or used inside your own workspace. |
+| Meta Ads | Meta for Developers | Needs the ads MCP use case, and the redirect address under Facebook Login for Business. |
+
+monday.com needs nothing from you, but the customer's own admin may have to allow it.
+
+
 ## What to know about running it
 
 - **Costs are capped by credits.** One credit pays for one US cent of AI. A free account can cost up to about $1 a month, Pro up to $15 and Business up to $50, before hosting and payment fees. A reply already under way can go slightly over.
@@ -50,7 +72,7 @@ Do these in order. Each one switches on as soon as its settings are present.
 
 - `src/config/plans.ts`: prices, credits, limits, comparison table, pricing questions
 - `src/config/models.ts`: AI models customers can choose, which plans include them, and the planned ones
-- `src/config/connectors.ts`: apps customers can connect, and the planned list
+- `src/config/connectors.ts`: apps customers can connect, and the planned list. `src/lib/platform/apps.ts`: sign-in and tools for the ones reached through their own API
 - `src/config/platform.ts`: parts of the platform and the status of each, specialists, audiences
 - `src/config/scenarios.ts`, `findings.ts`: the demo and its fictional company
 - `src/lib/platform/prompt.ts`: how the AI behaves

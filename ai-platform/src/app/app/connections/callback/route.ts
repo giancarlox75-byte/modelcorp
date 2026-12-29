@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
+import { appFinish, type AppConnection } from "@/lib/platform/apps";
 import { db, logActivity, logError, must, requireAccount } from "@/lib/platform/db";
 import { googleExchange } from "@/lib/platform/google";
 import { mcpFinish } from "@/lib/platform/mcp";
@@ -21,7 +22,8 @@ export async function GET(req: NextRequest) {
           if (!s.state || s.state !== params.get("state")) throw new Error("That sign-in link is no longer valid.");
           const secret = await seal(await googleExchange(params.get("code")!, s.verifier, conn.permission), id);
           await must(db().from("connections").update({ secret }).eq("id", id).select("id"));
-        } else await mcpFinish(conn, params);
+        } else if (conn.kind === "oauth") await appFinish(conn as AppConnection, params);
+        else await mcpFinish(conn, params);
         await must(db().from("connections").update({ status: "connected", last_error: null }).eq("id", id).select("id"));
         await logActivity({ account_id: account.id, action: `Connected ${conn.name}`, outcome: "done" });
         result = "connected";

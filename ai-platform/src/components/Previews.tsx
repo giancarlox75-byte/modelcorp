@@ -1,4 +1,4 @@
-import { connectors } from "@/config/connectors";
+import { offered } from "@/config/connectors";
 import { AgentsTable } from "./Agents";
 
 /** Interface studies for each module. All names and figures are samples. */
@@ -47,7 +47,7 @@ const Connect = () => (
         </tr>
       </thead>
       <tbody>
-        {connectors.map((c) => (
+        {offered.map((c) => (
           <tr key={c.id}>
             <td>{c.name}</td>
             <td>{c.can.join(". ")}.</td>

@@ -1,3 +1,5 @@
+import { connectors, isOpen } from "@/config/connectors";
+import { canConnect } from "@/lib/platform/connectable";
 import { notFound } from "next/navigation";
 import { Form, Submit } from "@/components/app/Forms";
 import { blockSite } from "@/lib/platform/actions";
@@ -56,7 +58,7 @@ export default async function Admin() {
   const paying = s.plans.filter((p) => p.plan !== "starter");
   const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
   const on = setup();
-  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines], ["Emails from ModelCorp", on.email], ["Card payments on invoices", on.cards], ["Customers' own domains", on.domains], ["Making pictures", on.pictures]];
+  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines], ["Emails from ModelCorp", on.email], ["Card payments on invoices", on.cards], ["Customers' own domains", on.domains], ["Making pictures", on.pictures], ...connectors.filter((c) => c.register).map((c): [string, boolean] => [`${c.name} connection${canConnect(c, true) && !isOpen(c) ? " (admins only for now)" : ""}`, canConnect(c, true)])];
   return (
     <div className="app-page admin">
       <h1>Admin</h1>

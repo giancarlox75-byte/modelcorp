@@ -17,7 +17,9 @@ const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 /** Supabase's file storage. */
 export const stored = new Map();
-export const log = { mail: [], ai: [], google: [], stripe: [], mcp: [] };
+export const log = { mail: [], ai: [], google: [], stripe: [], mcp: [], apps: [] };
+/** What the shop, accounts and Microsoft stand-ins do. */
+export const apps = { key: 1, refuse: false, down: 0, tamper: false };
 /** Set by tests: decides what the "model" does. */
 export const ai = { reply: null, status: null, delay: 0 };
 export const stripeState = { subs: [], failCancel: false, ready: false, sessions: new Map(), keys: new Map() };
@@ -122,10 +124,57 @@ function google(q, r, path, body) {
   json(r, {}, 404);
 }
 
+/** An app registered by hand must prove itself with its secret. */
+const u2 = (p, name) => p.get("client_id") === `${name}-id` && p.get("client_secret") !== `${name}-secret`;
+
+/** Shopify, QuickBooks and Microsoft. Keys change on every refresh, and an old one stops working. */
+function connected(q, r, path, body) {
+  const u = new URL("http://x" + path);
+  const [, host, ...rest] = u.pathname.split("/");
+  const at = "/" + rest.join("/");
+  const type = q.headers["content-type"] ?? "";
+  const sent = !body ? {} : type.includes("json") ? JSON.parse(body) : Object.fromEntries(new URLSearchParams(body));
+  log.apps.push({ host, at, method: q.method, query: Object.fromEntries(u.searchParams), sent, headers: q.headers });
+  if (/oauth\/authorize|connect\/oauth2|v2.0\/authorize/.test(at)) {
+    log.appChallenge = u.searchParams.get("code_challenge");
+    const back = new URLSearchParams({ code: "a+b c", state: u.searchParams.get("state") });
+    if (host.endsWith("myshopify.com")) {
+      back.set("shop", host), back.set("host", "YWRtaW4=="), back.set("timestamp", "1");
+      const sorted = new URLSearchParams([...back].sort(([a], [b]) => a.localeCompare(b))).toString().replace(/\+/g, "%20");
+      back.set("hmac", createHmac("sha256", apps.tamper ? "wrong" : "SHOPIFY-secret").update(sorted).digest("hex"));
+    }
+    if (host.includes("intuit")) back.set("realmId", "9130");
+    r.writeHead(302, { location: `${u.searchParams.get("redirect_uri")}?${back}` });
+    return r.end();
+  }
+  if (/access_token$|tokens\/bearer$|v2.0\/token$/.test(at)) {
+    if (apps.down) return apps.down--, json(r, {}, 503);
+    const name = host.endsWith("myshopify.com") ? "SHOPIFY" : host.includes("intuit") ? "QUICKBOOKS" : "MICROSOFT";
+    const proven = name === "QUICKBOOKS" ? q.headers.authorization === `Basic ${Buffer.from("QUICKBOOKS-id:QUICKBOOKS-secret").toString("base64")}` : sent.client_id === `${name}-id` && sent.client_secret === `${name}-secret`;
+    if (!proven || apps.refuse) return json(r, { error: "invalid_client" }, 401);
+    if (sent.code && sent.code !== "a+b c") return json(r, { error: "invalid_grant" }, 400);
+    if (sent.code && name === "MICROSOFT" && createHash("sha256").update(sent.code_verifier).digest("base64url") !== log.appChallenge) return json(r, { error: "invalid_grant" }, 400);
+    if (sent.refresh_token && sent.refresh_token !== `r${apps.key}`) return json(r, { error: "invalid_grant" }, 400);
+    apps.key++;
+    return json(r, { access_token: `k${apps.key}`, refresh_token: `r${apps.key}`, expires_in: 3600 });
+  }
+  if ((q.headers["x-shopify-access-token"] ?? q.headers.authorization?.slice(7)) !== `k${apps.key}`) return json(r, {}, 401);
+  if (at.endsWith("graphql.json")) {
+    const money = (amount) => ({ shopMoney: { amount, currencyCode: "USD" } });
+    if (/pageInfo/.test(sent.query)) return json(r, { data: { orders: sent.variables.after ? { nodes: [{ createdAt: "2026-05-02T10:00:00Z", cancelledAt: null, test: false, currentTotalPriceSet: money("0.10") }], pageInfo: { hasNextPage: false, endCursor: null } } : { nodes: [{ createdAt: "2026-05-01T10:00:00Z", cancelledAt: null, test: false, currentTotalPriceSet: money("100.20") }, { createdAt: "2026-05-01T11:00:00Z", cancelledAt: "2026-05-01T12:00:00Z", test: false, currentTotalPriceSet: money("999.00") }], pageInfo: { hasNextPage: true, endCursor: "c1" } } } });
+    return json(r, { errors: [{ message: "Access denied for customers field" }] });
+  }
+  if (at.includes("/reports/")) return json(r, { Header: { Currency: "USD", ReportBasis: "Accrual" }, Columns: { Column: [{ ColTitle: "" }, { ColTitle: "Total" }] }, Rows: { Row: [{ Header: { ColData: [{ value: "Income" }, { value: "" }] }, Rows: { Row: [{ ColData: [{ value: "Shelves" }, { value: "820.00" }], type: "Data" }] }, Summary: { ColData: [{ value: "Total Income" }, { value: "820.00" }] } }] } });
+  if (at.endsWith("/query")) return json(r, { QueryResponse: { Customer: [{ DisplayName: "O'Brien", Balance: 40 }], Invoice: [{ DocNumber: "1041", TxnDate: "2026-04-01", DueDate: "2026-05-01", CustomerRef: { name: "Bell Ltd" }, TotalAmt: 300, Balance: 120 }] } });
+  if (at.endsWith("/sendMail")) return r.writeHead(202).end();
+  if (at.endsWith("/me/messages")) return json(r, { value: [{ id: "AAMk=", subject: "Delivery", from: { emailAddress: { name: "Ana", address: "ana@example.com" } }, bodyPreview: "When will it arrive?" }] });
+  json(r, {}, 404);
+}
+
 function mcp(q, r, path, body) {
   const base = `http://localhost:${PORT}`;
-  if (path.startsWith("/.well-known/oauth-protected-resource")) return json(r, { resource: `${base}/mcp`, authorization_servers: [base] });
-  if (path.startsWith("/.well-known/")) return json(r, { issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/mcp-token`, registration_endpoint: `${base}/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"] });
+  if (path.startsWith("/.well-known/oauth-protected-resource")) return json(r, { resource: `${base}${path.split("oauth-protected-resource")[1] || "/mcp"}`, authorization_servers: [base] });
+  if (path.startsWith("/.well-known/")) return json(r, { issuer: base, authorization_endpoint: `${base}/authorize`, token_endpoint: `${base}/mcp-token`, registration_endpoint: `${base}/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none", "client_secret_post"] });
   if (path === "/register") return json(r, { ...JSON.parse(body), client_id: "client1" }, 201);
   if (path.startsWith("/authorize")) {
     const u = new URL("http://x" + path).searchParams;
@@ -136,9 +185,10 @@ function mcp(q, r, path, body) {
   if (path === "/mcp-token") {
     const p = new URLSearchParams(body);
     if (p.get("code") && createHash("sha256").update(p.get("code_verifier")).digest("base64url") !== log.challenge) return json(r, { error: "invalid_grant" }, 400);
+    if (u2(p, "HUBSPOT")) return json(r, { error: "invalid_client" }, 401);
     return json(r, { access_token: "mcp-access", refresh_token: "mcp-refresh", token_type: "bearer", expires_in: 3600 });
   }
-  if (q.headers.authorization !== "Bearer mcp-access") return json(r, {}, 401, { "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"` });
+  if (q.headers.authorization !== "Bearer mcp-access") return json(r, {}, 401, { "www-authenticate": `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource${path}"` });
   if (q.method !== "POST") return r.writeHead(405).end();
   const m = JSON.parse(body);
   log.mcp.push(m);
@@ -237,6 +287,7 @@ export const server = http.createServer(async (q, r) => {
     if (q.url.startsWith("/resend/")) return log.mail.push(JSON.parse(body)), json(r, { id: "mail" });
     if (q.url.startsWith("/openai/images")) return json(r, { created: 1, data: [{ b64_json: PNG.toString("base64") }] });
     if (q.url.startsWith("/openai/")) return openai(r, body);
+    if (q.url.startsWith("/apps/") && !q.url.startsWith("/apps/mcp-")) return connected(q, r, cut("/apps"), body);
     if (q.url.startsWith("/google")) return google(q, r, cut("/google"), body);
     if (q.url.startsWith("/v1/")) return stripe(q, r, q.url, body);
     return mcp(q, r, q.url, body);

@@ -6,7 +6,7 @@ import { Submit } from "@/components/app/Forms";
 import { ProfileFields } from "@/components/app/ProfileFields";
 import { Registered } from "@/components/app/Registered";
 import { finishSetup, saveGoals, saveUse } from "@/lib/platform/actions";
-import { requireAccount } from "@/lib/platform/db";
+import { isAdmin, requireAccount } from "@/lib/platform/db";
 
 export const metadata = { title: "Set up your workspace" };
 
@@ -18,7 +18,7 @@ const uses = [
 ];
 
 export default async function Welcome({ searchParams }: { searchParams: Promise<{ step?: string; result?: string }> }) {
-  const { account, role } = await requireAccount();
+  const { account, role, user } = await requireAccount();
   if (account.onboarded_at || role !== "owner") redirect("/app");
   const p = await searchParams;
   const step = account.use_case ? Math.min(4, Math.max(1, Number(p.step) || 1)) : 1;
@@ -76,7 +76,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
               {connectResult[p.result!]}
             </p>
           )}
-          <Connect accountId={account.id} owner />
+          <Connect accountId={account.id} owner admin={isAdmin(user.email)} />
           <Link href="/app/welcome?step=4" className="btn btn-solid">
             Continue
           </Link>

@@ -36,6 +36,6 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - Name an AI model as usable only if it's in `aiModels` in `src/config/models.ts`. Others are "planned".
 - State is shown by pattern: solid = built or done, hatched = in progress, outline = planned or queued, dashed = vision.
 - Never invent customers, numbers, certifications, integrations or competitor claims. Samples are labelled as samples.
-- Name an app as connectable only if it's in `src/config/connectors.ts`. Others are "planned".
+- Name an app as connectable only if it's in `offered` in `src/config/connectors.ts`. Others are "planned".
 - Plain words, short sentences. Motion respects `prefers-reduced-motion`.
 - The live database is the Supabase project `modelcorp` (ref `tnwhbvcsqitjnhcmzxfh`). It used to be the remodeling app's, was empty, and was replaced on 2026-12-29 with this app's migrations. Never run the repository root's migrations against it. Apply new ones in `supabase/migrations/` in order.

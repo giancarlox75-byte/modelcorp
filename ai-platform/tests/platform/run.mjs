@@ -4,7 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { calculate } from "../../src/lib/platform/calc.ts";
 import * as clock from "../../src/lib/platform/clock.ts";
 import { request } from "node:http";
-import { ai, jwt, log, meta, PNG, PORT, server, sql, stored, stripeState, web } from "./services.mjs";
+import { ai, apps, jwt, log, meta, PNG, PORT, server, sql, stored, stripeState, web } from "./services.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const BASE = "http://localhost:3101";
@@ -314,6 +314,98 @@ try {
   await p.waitForSelector("text=Looked.");
   ok("read only removes everything that can change things", !last().tools.some((t) => t.name?.endsWith("refund_order")) && last().tools.some((t) => t.name?.endsWith("list_orders")));
   await settled(p);
+
+  console.log("Shopify, QuickBooks, Microsoft 365 and HubSpot");
+  {
+    const act = async (name, input) => {
+      ai.reply = (b) => (JSON.stringify(b.messages.at(-1)).includes("tool_result") ? { text: "Looked it up." } : { tools: [{ name, input }] });
+      const before = await p.locator("text=Looked it up.").count();
+      await say(p, `Use ${name}`);
+      return before;
+    };
+    const answered = async (before) => { await until(async () => (await p.locator("text=Looked it up.").count()) > before); await settled(p); return JSON.stringify(last().messages.at(-1)); };
+    const card = (name) => p.locator(".conns > li", { has: p.locator("form"), hasText: `Connect ${name}` });
+    await p.goto(`${BASE}/app/connections`);
+    const list = await p.innerText(".app-page");
+    ok("an app that isn't open yet is offered to admins only, and says so", list.includes("Connect Slack") && list.includes("Only admins see this") && !list.includes("Connect Meta Ads"), list);
+    await x.goto(`${BASE}/app/connections`);
+    const seen = await x.innerText(".app-page");
+    ok("customers see the open ones and not the others", seen.includes("Connect Shopify") && !seen.includes("Connect Slack"), seen);
+    await card("Shopify").locator("#shop").fill("evil.example/x");
+    await card("Shopify").locator("button[type=submit]").click();
+    await p.waitForSelector("text=Enter your store's address");
+    ok("only a real store address is accepted", sql("select count(*) from connections where app='shopify'") === "0");
+    apps.tamper = true;
+    await card("Shopify").locator("#shop").fill("https://admin.shopify.com/store/acme-shop");
+    await card("Shopify").locator("button[type=submit]").click();
+    await p.waitForURL(/result=error/);
+    ok("a sign-in Shopify didn't sign is refused", sql("select status from connections where app='shopify'") === "error" && !log.apps.some((c) => c.at.endsWith("access_token")));
+    apps.tamper = false;
+    await card("Shopify").locator("#shop").fill("acme-shop");
+    await card("Shopify").locator("button[type=submit]").click();
+    await p.waitForURL(/result=connected/);
+    const bought = log.apps.find((c) => c.at.endsWith("access_token"));
+    ok("Shopify connects, asking only to read, with a key that expires", bought.sent.expiring === "1" && log.apps[0].query.scope === "read_orders,read_products,read_customers" && sql("select url||permission from connections where app='shopify'") === "https://acme-shop.myshopify.comread", JSON.stringify(bought));
+    ok("its key is encrypted", sql("select secret from connections where app='shopify'").startsWith("v1."));
+    await shot(p, "apps");
+    await p.goto(`${BASE}/app/c/${chat}`);
+    let r = await answered(await act("shopify_sales", { from: "2026-05-01", to: "2026-05-02" }));
+    ok("sales add up to the cent over several pages, without cancelled orders", r.includes("100.30") && !r.includes("999") && r.includes("2026-05-02"), r);
+    r = await answered(await act("shopify_customers", { search: "" }));
+    ok("a refusal from Shopify is passed on, not hidden", r.includes("Access denied"), r);
+    apps.key += 5; // The key stops working early, and so does the refresh key.
+    r = await answered(await act("shopify_orders", { search: "" }));
+    ok("a sign-in that ended says so and asks to connect again", r.includes("expired") && sql("select status from connections where app='shopify'") === "error", r);
+
+    await p.goto(`${BASE}/app/connections`);
+    await card("QuickBooks").locator("button[type=submit]").click();
+    await p.waitForURL(/result=connected/);
+    await p.goto(`${BASE}/app/c/${chat}`);
+    r = await answered(await act("quickbooks_report", { report: "ProfitAndLoss", from: "2026-01-01", to: "2026-03-31", by_month: true }));
+    ok("QuickBooks reports are readable, from the company that was chosen", r.includes("Shelves | 820.00") && log.apps.at(-1).at === "/v3/company/9130/reports/ProfitAndLoss", r);
+    r = await answered(await act("quickbooks_people", { what: "Customer", name: "O'Brien' or Id > '0" }));
+    ok("a name can't change what is asked for", log.apps.at(-1).query.query === "select * from Customer where DisplayName like '%O\\'Brien\\' or Id > \\'0%' maxresults 50", log.apps.at(-1).query.query);
+
+    await p.goto(`${BASE}/app/connections`);
+    await card("Microsoft 365").locator("input[value=ask]").check();
+    await card("Microsoft 365").locator("button[type=submit]").click();
+    await p.waitForURL(/result=connected/);
+    await p.goto(`${BASE}/app/c/${chat}`);
+    r = await answered(await act("outlook_search", { search: 'from:ana "delivery"' }));
+    ok("Outlook can be searched", r.includes("When will it arrive?") && log.apps.at(-1).query.$search === '"from:ana  delivery"', log.apps.at(-1).query.$search);
+    const n = await act("outlook_send", { to: "ana@example.com", subject: "Delivery", body: "On Friday." });
+    await p.waitForSelector(".approve");
+    ok("Outlook doesn't send before a yes", !log.apps.some((c) => c.at.endsWith("/sendMail")) && (await p.innerText(".approve")).includes("ana@example.com"));
+    await settled(p);
+    await p.click(".approve >> text=Approve");
+    r = await answered(n);
+    ok("and sends once after it", log.apps.filter((c) => c.at.endsWith("/sendMail")).length === 1 && r.includes("sent"), r);
+    const old = apps.key;
+    apps.key++; // The key stops working, and the service that renews it is down.
+    apps.down = 1;
+    r = await answered(await act("outlook_search", { search: "" }));
+    ok("a service that is briefly down doesn't undo the connection", r.includes("503") && sql("select status from connections where app='microsoft'") === "connected", r);
+    apps.key = old;
+    r = await answered(await act("outlook_search", { search: "" }));
+    ok("and works again afterwards", r.includes("When will it arrive?"), r);
+
+    await p.goto(`${BASE}/app/connections`);
+    await card("HubSpot").locator("button[type=submit]").click();
+    await p.waitForURL(/result=/);
+    ok("HubSpot connects with our registered app and its secret", p.url().includes("connected"), sql("select message from errors order by created_at desc limit 1"));
+    await shot(p, "apps-2");
+
+    const hook = (topic, body, secret = "SHOPIFY-secret") => fetch(`${BASE}/api/shopify`, { method: "POST", body, headers: { "x-shopify-topic": topic, "x-shopify-hmac-sha256": createHmac("sha256", secret).update(body).digest("base64") } });
+    const leaving = JSON.stringify({ shop_id: 1, shop_domain: "acme-shop.myshopify.com" });
+    ok("a notice Shopify didn't sign is refused", (await hook("shop/redact", leaving, "wrong")).status === 401 && sql("select count(*) from connections where app='shopify'") === "1");
+    await hook("customers/redact", JSON.stringify({ shop_domain: "acme-shop.myshopify.com", customer: { id: 7, email: "secret@example.com" } }));
+    ok("a privacy request reaches the admin page without personal details", /customers\/redact.*customer 7/.test(sql("select string_agg(message,' ') from errors")) && !sql("select string_agg(message,' ') from errors").includes("secret@"));
+    await hook("shop/redact", leaving);
+    ok("a store that leaves is disconnected", sql("select count(*) from connections where app='shopify'") === "0");
+    sql("delete from connections where app is not null or name='HubSpot'");
+    sql("delete from errors where source like 'app %' or source like 'connect %' or source like 'Shopify%'");
+  }
+  await p.goto(`${BASE}/app/c/${chat}`);
 
   console.log("Routines");
   ai.reply = (b) => (JSON.stringify(b.messages.at(-1)).includes("tool_result") ? { text: "Routine saved." } : { tools: [{ name: "create_routine", input: { title: "Weekly review", request: "Review my inbox and list open quotes.", every: "week" } }] });

@@ -1,7 +1,8 @@
-import { connectors } from "@/config/connectors";
+import { connectors, isOpen } from "@/config/connectors";
 import { disconnect, setPermission, connect } from "@/lib/platform/actions";
 import { db, must } from "@/lib/platform/db";
-import { setup } from "@/lib/platform/env";
+import { canConnect } from "@/lib/platform/connectable";
+import { mcpUrl } from "@/lib/platform/mcp";
 import { Confirm, Form, Submit } from "./Forms";
 
 const Choice = ({ id, value = "ask" }: { id: string; value?: string }) => (
@@ -19,9 +20,9 @@ const Choice = ({ id, value = "ask" }: { id: string; value?: string }) => (
 );
 
 /** Connected apps, and the ones that can be added. Used in setup and on the Connections page. */
-export async function Connect({ accountId, owner }: { accountId: string; owner: boolean }) {
-  const rows = await must(db().from("connections").select("id, kind, name, url, status, permission, last_error").eq("account_id", accountId).order("created_at"));
-  const open = connectors.filter((c) => (c.kind !== "google" || setup().google) && !rows.some((r) => r.kind === c.kind && (r.url === (c.url ? new URL(c.url).toString() : null)) && r.status === "connected"));
+export async function Connect({ accountId, owner, admin }: { accountId: string; owner: boolean; admin: boolean }) {
+  const rows = await must(db().from("connections").select("id, kind, app, name, url, status, permission, last_error").eq("account_id", accountId).order("created_at"));
+  const open = connectors.filter((c) => canConnect(c, admin) && !rows.some((r) => r.status === "connected" && r.kind === c.kind && (c.kind === "oauth" ? r.app === c.id : r.url === (c.url ? mcpUrl(c) : null))));
   return (
     <>
       {rows.length > 0 && (
@@ -38,8 +39,8 @@ export async function Connect({ accountId, owner }: { accountId: string; owner: 
               {owner && (
                 <div className="conn-actions">
                   {r.status === "connected" &&
-                    (r.kind === "google" && r.permission === "read" ? (
-                      <span className="small">Read only. To allow changes, disconnect and connect again.</span>
+                    (r.kind !== "mcp" && r.permission === "read" ? (
+                      <span className="small">Read only.{!connectors.find((c) => c.id === r.app)?.readOnly && " To allow changes, disconnect and connect again."}</span>
                     ) : (
                       <form action={setPermission}>
                         <input type="hidden" name="id" value={r.id} />
@@ -64,6 +65,7 @@ export async function Connect({ accountId, owner }: { accountId: string; owner: 
                 <div>
                   <b>{c.name}</b>
                   <span>{c.about}</span>
+                  {!isOpen(c) && <span className="small">Only admins see this until you switch it on for customers.</span>}
                   <ul>
                     {c.can.map((x) => (
                       <li key={x}>{x}</li>
@@ -72,7 +74,13 @@ export async function Connect({ accountId, owner }: { accountId: string; owner: 
                 </div>
                 <Form action={connect} className="conn-actions">
                   <input type="hidden" name="connector" value={c.id} />
-                  <Choice id={c.id} />
+                  {c.id === "shopify" && (
+                    <div className="field">
+                      <label htmlFor="shop">Your store&rsquo;s address</label>
+                      <input id="shop" name="shop" required maxLength={200} placeholder="my-store.myshopify.com" autoCapitalize="none" spellCheck={false} />
+                    </div>
+                  )}
+                  {c.readOnly ? <span className="small">Read only.</span> : <Choice id={c.id} />}
                   <Submit wait="Connecting">{`Connect ${c.name}`}</Submit>
                 </Form>
               </li>

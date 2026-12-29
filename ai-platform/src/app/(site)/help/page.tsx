@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Closing, Faq, PageBody, PageHead } from "@/components/Page";
-import { connectors } from "@/config/connectors";
+import { offered } from "@/config/connectors";
 import { pricingFaq } from "@/config/plans";
 import { accountsOpen } from "@/config/site";
 
@@ -18,7 +18,7 @@ export default function HelpPage() {
               { q: "Can I use ModelCorp today?", a: accountsOpen ? "Yes. Type in the box on the home page: you get three messages without an account. After that, a free account carries on the same chat." : "Not yet. The app is built, and accounts will open once its services are connected. Until then you can watch the demo on the Platform page, which is a scripted simulation." },
               { q: "Do I need to talk to anyone to set it up?", a: "No. Sign-up, connections, billing, cancelling and deleting your data are all things you do yourself." },
               { q: "Which AI does it use?", a: "Anthropic's Claude models. Choose Opus, Sonnet or Haiku on any plan, and Fable on Pro and Business, or let ModelCorp choose. Models from OpenAI and Google are planned." },
-              { q: "Which apps can I connect?", a: `${connectors.map((c) => c.name).join(", ")}, and any other service that supports MCP. The Updates page lists what's planned.` },
+              { q: "Which apps can I connect?", a: `${offered.map((c) => c.name).join(", ")}, and any other service that supports MCP. The Updates page lists what's planned.` },
               { q: "Will it do things without asking?", a: "It will search, read, write drafts and save documents, customers, tasks and records in your own workspace without asking. Sending email, finishing an invoice, publishing a website, or changing anything in a connected app always waits for your approval." },
               { q: "How is this different from an AI assistant?", a: "It's built around finishing work: projects that remember, approvals before every action, routines, and one place for your apps. Some assistants do parts of this too, so try both." },
               { q: "Can it put my website online?", a: "Yes. It makes a one-page website and, once you approve, puts it online at a ModelCorp address. On Pro and Business it can use a domain you own: ModelCorp shows you the two records to add where you bought it. You can also download the website for any other host." },

@@ -1,4 +1,4 @@
-import { connectors, planned } from "./connectors";
+import { offered, planned } from "./connectors";
 import { accountsOpen } from "./site";
 
 /**
@@ -123,15 +123,15 @@ export const modules: Module[] = [
     name: "Model Connect",
     status: "available",
     line: "Works in the apps you already use.",
-    summary: `Connect ${list(connectors.map((c) => c.name))}, or add another service that supports MCP. You sign in at the service itself, and choose what ModelCorp may do.`,
+    summary: `Connect ${list(offered.map((c) => c.name))}, or add another service that supports MCP. You sign in at the service itself, and choose what ModelCorp may do.`,
     ask: "Check my inbox and my calendar, and tell me what I've promised people.",
-    why: "We name only the connections we've built. Everything else is listed as planned, and moves across when it works.",
+    why: "We name only the connections you can use today. Everything else is listed as planned, and moves across when it's ready.",
     capabilities: [
       ["Read only, or ask first", "Pick one for each app, and change it whenever you like."],
       ["Your password stays with you", "You sign in at the service. ModelCorp keeps an encrypted key, never your password."],
       ["Other services", "Paste the address of any service that supports MCP, an open standard for connecting AI."],
       ["Leave any time", "Disconnect in one click. The saved key is deleted."],
-      ["Planned next", `${list(planned)}. None of these has a ready-made connection yet.`],
+      ["Planned next", `${list(planned)}. You can't connect these yet.`],
     ],
   },
   {
