@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Plans } from "@/components/app/Upgrade";
 import { Confirm, Form, Submit } from "@/components/app/Forms";
 import { getPlan, plans, usd } from "@/config/plans";
 import { signOut } from "@/lib/auth-actions";
@@ -60,25 +61,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <Submit>Change plan, card or cancel</Submit>
           </form>
         ) : canBill ? (
-          <ul className="upgrades">
-            {plans
-              .filter((p) => p.price.monthly > 0)
-              .map((p) => (
-                <li key={p.id}>
-                  <b>{p.name}</b>
-                  <span>
-                    {p.limits.credits.toLocaleString("en-US")} credits a month, {p.limits.seats === 1 ? "1 person" : `${p.limits.seats} people`}
-                  </span>
-                  {(["monthly", "annual"] as const).map((b) => (
-                    <form key={b} action={checkout}>
-                      <input type="hidden" name="plan" value={p.id} />
-                      <input type="hidden" name="billing" value={b} />
-                      <Submit kind={p.featured && b === "monthly" ? "solid" : "line"} wait="Opening checkout">{`${usd(p.price[b])} a ${b === "monthly" ? "month" : "year"}`}</Submit>
-                    </form>
-                  ))}
-                </li>
-              ))}
-          </ul>
+          <Plans />
         ) : (
           <p className="empty">Paid plans aren&rsquo;t open yet. Starter stays free.</p>
         )}

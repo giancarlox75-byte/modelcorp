@@ -79,24 +79,6 @@
 .sources ol { counter-reset: s; }
 .sources li { padding: 5px 0; overflow-wrap: anywhere; }
 
-.md { line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
-.md > * + * { margin-top: 0.9em; }
-.md h2, .md h3, .md h4 { font-size: 1.3em; letter-spacing: -0.025em; line-height: 1.2; margin-top: 1.5em; }
-.md h3 { font-size: 1.12em; }
-.md h4 { font-size: 1em; }
-.md > :first-child { margin-top: 0; }
-.md ul, .md ol { padding-left: 1.4em; }
-.md ul { list-style: square; }
-.md ol { list-style: decimal; }
-.md li + li, .md li > ul, .md li > ol { margin-top: 0.35em; }
-.md a { text-decoration: underline; text-underline-offset: 4px; }
-.md blockquote { padding-left: 1em; border-left: 1px solid var(--line-2); }
-.md code { font-size: 0.92em; background: var(--raise); padding: 0.1em 0.35em; }
-.md pre { overflow-x: auto; padding: 14px 16px; background: var(--raise); }
-.md pre code { padding: 0; }
-.md hr { border: 0; border-top: 1px solid var(--line); }
-.md-table { overflow-x: auto; }
-.md-table th, .md-table td { padding: 10px 18px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; min-width: 90px; overflow-wrap: normal; }
 
 .app-page { max-width: 860px; padding: clamp(36px, 6vw, 72px) 0 90px; }
 .app-page h1 { font-size: clamp(2.2rem, 4.4vw, 3.4rem); margin-bottom: 16px; overflow-wrap: anywhere; }
@@ -312,3 +294,7 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
   .bill, .doc { padding: 0; }
   .doc-head h1, .doc-head p { color: #000; }
 }
+.upgrade { margin-bottom: 18px; padding: 24px; border: 1px solid var(--line-2); border-radius: 24px; text-align: left; }
+.upgrade h2 { font-size: 1.5rem; }
+.upgrade > p { margin-top: 10px; color: var(--fg-2); }
+.upgrade .upgrades { margin-top: 18px; }

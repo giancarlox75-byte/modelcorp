@@ -17,7 +17,7 @@ export default function PricingPage() {
   return (
     <>
       <PageHead title="Start free. Pay when it's useful." intro="Every limit is on this page. No card to begin, no charges you didn't choose." />
-      <section className="page-body white">
+      <section className="page-body">
         <div className="wrap">
           <h2 className="sr">Plans</h2>
           <Pricing />

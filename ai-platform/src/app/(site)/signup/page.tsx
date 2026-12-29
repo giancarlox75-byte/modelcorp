@@ -29,7 +29,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           Already have one? <Link href="/login" className="textlink">Sign in</Link>
         </p>
       </div>
-      <aside className="auth-side white">
+      <aside className="auth-side">
         <h2>What happens next</h2>
         <ol>
           <li>
@@ -46,7 +46,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           </li>
           <li>
             <b>Ask for something.</b>
-            If you typed a request on our home page, it&rsquo;s waiting for you.
+            If you tried the chat on our home page, you carry on where you stopped.
           </li>
         </ol>
       </aside>

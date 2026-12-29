@@ -22,7 +22,7 @@ const starters: Record<string, string[]> = {
 type Part = ChatMessage["parts"][number];
 type Labels = Record<string, string>;
 
-export function NewChat({ models, projectId, project, use, blocked, ask }: { ask: string; models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
+export function NewChat({ models, projectId, project, use, blocked, upgrade, ask }: { upgrade?: React.ReactNode; ask: string; models: ModelOption[]; projectId: string | null; project?: string; use: string; blocked?: string }) {
   const router = useRouter();
   const [text, setText] = useState(ask);
   const attach = useAttached();
@@ -51,6 +51,7 @@ export function NewChat({ models, projectId, project, use, blocked, ask }: { ask
   return (
     <div className="newchat">
       <h1>{project ?? "What do you want done?"}</h1>
+      {upgrade}
       <Composer {...{ text, setText, box, models, attach }} onSend={send} busy={busy} blocked={blocked} error={error} label="Your request" />
       <ul className="starters">
         {(starters[use] ?? starters.business).map((s) => (
@@ -175,7 +176,7 @@ function Composer({ attach, models, text, setText, onSend, onStop, working, busy
   );
 }
 
-export function Chat({ models, id, initial, busy, labels: known, blocked }: { models: ModelOption[]; id: string; initial: ChatMessage[]; busy: boolean; labels: Labels; blocked?: string }) {
+export function Chat({ models, id, initial, busy, labels: known, blocked, upgrade }: { upgrade?: React.ReactNode; models: ModelOption[]; id: string; initial: ChatMessage[]; busy: boolean; labels: Labels; blocked?: string }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const attach = useAttached();
@@ -262,6 +263,7 @@ export function Chat({ models, id, initial, busy, labels: known, blocked }: { mo
       <p className="working" role="status">
         {working ? (stopping ? "Stopping" : "Working") : waiting ? `Waiting for your decision on ${waiting === 1 ? "one action" : `${waiting} actions`}` : ""}
       </p>
+      {upgrade}
       <Composer
         attach={attach}
         models={models}
@@ -331,7 +333,7 @@ function Turn({ message, labels, live, open, onDecide }: { message: ChatMessage;
         const name = getToolName(p);
         if (name === "code_execution" || name.endsWith("code_execution")) return null;
         if (name === "set_plan") return p === plan ? <PlanList key={p.toolCallId} input={p.input} live={live} /> : null;
-        return <Step key={p.toolCallId} part={p} name={name} label={labels[name] ?? name.replace(/^([a-z0-9_]+?)\d_/, (_, app: string) => `${app[0].toUpperCase()}${app.slice(1)}: `).replace(/_/g, " ")} live={live} open={open} onDecide={onDecide} />;
+        return <Step key={p.toolCallId} part={p} name={name} label={labels[name] ?? name.replace(/^([a-z0-9_]+?)_[0-9a-f]{4}_/, (_, app: string) => `${app[0].toUpperCase()}${app.slice(1)}: `).replace(/_/g, " ")} live={live} open={open} onDecide={onDecide} />;
       })}
       {sources.length > 0 && !live && (
         <details className="sources">

@@ -5,6 +5,7 @@ import { db, logActivity, logError, must, type Account } from "@/lib/platform/db
 import { notify } from "@/lib/platform/email";
 import { siteUrl } from "@/lib/platform/env";
 import { Problem, startRun } from "@/lib/platform/run";
+import { forgetTrials } from "@/lib/platform/try";
 
 export const maxDuration = 800;
 
@@ -14,6 +15,7 @@ export async function POST(req: Request) {
   const wanted = Buffer.from(`Bearer ${process.env.CRON_SECRET}`);
   if (!process.env.CRON_SECRET || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return new Response(null, { status: 401 });
   after(sendReminders().catch((e) => logError("reminders", e)));
+  after(forgetTrials().catch((e) => logError("trials", e)));
   const due = await must(db().rpc("claim_routines", { max_rows: 5 }));
   const work = (due as { id: string; account_id: string; chat_id: string; title: string; request: string }[]).map(async (r) => {
     try {

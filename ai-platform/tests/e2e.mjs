@@ -12,7 +12,7 @@ const browser = await chromium.launch();
 async function open(path, { w = 1440, h = 900, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...opts });
   const page = await ctx.newPage();
-  page.on("console", (m) => m.type() === "error" && !m.text().includes("404") && problems.push(`${path}: ${m.text()}`));
+  page.on("console", (m) => m.type() === "error" && !/404|503/.test(m.text()) && problems.push(`${path}: ${m.text()}`));
   page.on("pageerror", (e) => problems.push(`${path}: ${e.message}`));
   await page.goto(BASE + path);
   return page;
@@ -102,34 +102,27 @@ async function header() {
 }
 
 async function hero() {
+  for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) {
+    const v = await open("/", { w, h });
+    const tall = await v.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    ok(`the home page fits one ${w}x${h} screen`, tall <= 0, `${tall}px too tall`);
+    await v.context().close();
+  }
   const p = await open("/");
-  await p.locator(".signal").scrollIntoViewIfNeeded();
-  await p.locator(".sheet button").nth(3).click();
-  ok("choosing a finding shows its evidence", (await p.locator(".thread").count()) > 0 && (await p.locator(".sheet button").nth(3).getAttribute("aria-pressed")) === "true");
-  ok("choosing a finding stops the rotation", await p.getByRole("button", { name: "Play" }).isVisible());
-  await p.locator(".hero .btn-line").click();
-  await p.waitForFunction(() => Math.abs(document.querySelector("#demo").getBoundingClientRect().top) < 200);
-  ok("See it work goes to the demo", true);
-  const e = await events(p);
-  ok("hero events are recorded", e.includes("finding_open") && e.includes("hero_cta_click"));
-  await p.locator(".models-list button", { hasText: "Sonnet" }).click();
-  ok("choosing a model sets it in the ask box", (await p.locator(".hero .picker select").inputValue()) === "claude-sonnet-5-6" && (await p.locator("#ask-hero").evaluate((e) => e === document.activeElement)));
-  await p.waitForFunction(() => scrollY < 5);
-  ok("the background is drawn", (await p.locator(".engraving").getAttribute("data-on")) === "true");
-  await p.getByRole("button", { name: "Pause motion" }).click();
-  ok("the motion can be paused", await p.getByRole("button", { name: "Play motion" }).isVisible());
-  await p.getByRole("button", { name: "Build me a website" }).click();
-  ok("an example fills the box", (await p.locator("#ask-hero").inputValue()) === "Build me a website.");
+  ok("the background is drawn", await p.waitForSelector(".engraving[data-on]").then(() => true));
+  await p.getByRole("button", { name: "Write my website" }).click();
+  ok("an example fills the box", (await p.locator("#ask-hero").inputValue()) === "Write my website: ");
+  await p.locator("#ask-hero").pressSequentially("a bakery");
   await p.locator("#ask-hero").press("Enter");
   await p.waitForURL("**/signup");
-  ok("a request leads to sign-up and is kept", (await p.evaluate(() => localStorage.getItem("mc-ask"))) === "Build me a website.");
+  ok("while the AI is off, a request leads to sign-up and is kept", (await p.evaluate(() => localStorage.getItem("mc-ask"))) === "Write my website: a bakery");
   const sent = await p.evaluate(() => JSON.stringify(window.dataLayer));
-  ok("analytics never contain the request", sent.includes("ask_submit") && !sent.includes("website"), sent);
+  ok("analytics never contain the request", sent.includes("ask_submit") && !sent.includes("bakery"), sent);
   await p.context().close();
 }
 
 async function demo(i, approve) {
-  const p = await open("/", { w: 1200 });
+  const p = await open("/platform", { w: 1200 });
   await p.locator("#demo .goals button").nth(i).click();
   await p.locator("#demo .stage").scrollIntoViewIfNeeded();
   if (approve && i === 0) {
@@ -160,15 +153,13 @@ async function demo(i, approve) {
   await p.context().close();
 }
 
-async function pricingAndControl() {
-  const p = await open("/");
-  await p.locator("#security").scrollIntoViewIfNeeded();
-  await p.locator(".perms li").nth(3).getByRole("radio", { name: "Ask first" }).check();
-  await p.getByRole("button", { name: "Pause everything" }).click();
-  const log = await p.locator(".log").innerText();
-  ok("control panel logs changes", log.includes("PayPal") && log.includes("paused everything"));
-  await p.locator("#pricing .billing input").nth(1).check();
-  ok("annual prices show", /\$290/.test(await p.locator("#pricing .plan").nth(1).innerText()));
+async function pricing() {
+  const p = await open("/platform");
+  await p.locator(".models-list button", { hasText: "Sonnet" }).click();
+  ok("a model can be chosen", (await p.evaluate(() => localStorage.getItem("mc-model"))) === "claude-sonnet-5-6");
+  await p.goto(BASE + "/pricing");
+  await p.locator(".billing input").nth(1).check();
+  ok("annual prices show", /\$290/.test(await p.locator(".plan").nth(1).innerText()));
   await p.getByRole("link", { name: "Choose Pro" }).click();
   await p.waitForURL("**/signup?plan=pro&billing=annual");
   ok("plan choice reaches sign-up", /You chose Pro, \$290 a year/.test(await p.locator("main").innerText()));
@@ -180,16 +171,15 @@ async function pricingAndControl() {
 }
 
 async function reducedMotion() {
-  const p = await open("/", { reducedMotion: "reduce" });
+  const p = await open("/platform", { reducedMotion: "reduce" });
   await p.locator("#demo .goals button").nth(1).click();
   ok("reduced motion goes straight to the decision", await p.locator("#demo .decision .btn-solid").isVisible());
   await p.locator("#demo .decision .btn-solid").click();
   ok("reduced motion shows the result at once", await p.locator("#demo .done").isVisible());
-  ok("reduced motion joins the tiles", (await p.locator(".tile").first().getAttribute("data-joined")) === "true");
   await p.context().close();
 }
 
-const checks = { crawl, header, hero, pricingAndControl, reducedMotion, "demo 0": () => demo(0, true), "demo 1": () => demo(1, true), "demo 2": () => demo(2, false), "demo 3": () => demo(3, false), "demo 4": () => demo(4, true) };
+const checks = { crawl, header, hero, pricing, reducedMotion, "demo 0": () => demo(0, true), "demo 1": () => demo(1, true), "demo 2": () => demo(2, false), "demo 3": () => demo(3, false), "demo 4": () => demo(4, true) };
 await Promise.all(Object.entries(checks).map(([n, f]) => f().catch((e) => ok(n, false, e.message))));
 await browser.close();
 

@@ -15,8 +15,3 @@ export const site = {
 
 /** True when a Supabase project is connected, so sign-up and sign-in really work. */
 export const accountsOpen = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-
-export type Testimonial = { quote: string; name: string; role: string };
-
-/** Real, attributable customer quotes only. The section shows an honest placeholder while this is empty. */
-export const testimonials: Testimonial[] = [];

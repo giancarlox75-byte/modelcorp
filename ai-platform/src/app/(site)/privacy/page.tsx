@@ -19,7 +19,8 @@ export default function PrivacyPage() {
         </ul>
         <h2>Your customers&rsquo; information</h2>
         <p>When you store details of your own customers, or your ModelCorp website or booking page collects them, you decide how they&rsquo;re used and we handle them only for you. Tell your customers what you do with them. If you&rsquo;re one of those customers, ask the business to see or delete your details.</p>
-        <p>What you type in the box on our home page stays in your browser until you sign in and send it.</p>
+        <h2 id="trying">Trying the chat without an account</h2>
+        <p>When you use the chat on our home page, your messages go to our AI provider so it can answer. We keep the conversation for seven days, with a scrambled form of your network address that we only use to limit how much one connection can send. Then we delete both. If you open an account in the same browser before then, the conversation becomes your first chat. Please don&rsquo;t put private details in it.</p>
         <h2>How we use it</h2>
         <p>To do the work you ask for, run your account, bill you and keep the service working. We don&rsquo;t sell personal information. We don&rsquo;t use data from your Google account for advertising, or to train AI models.</p>
         <h2>Who else handles it</h2>

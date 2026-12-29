@@ -10,15 +10,13 @@ export function Models() {
   const use = (id: string) => {
     pickModel(id);
     track("model_pick", { model: id });
-    document.getElementById("ask-hero")?.focus({ preventScroll: true });
-    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   return (
     <section className="models" id="models">
       <div className="wrap">
         <div className="models-head">
           <h2>Leading AI models. One subscription.</h2>
-          <p>Every plan includes the AI, so there&rsquo;s no other account to open. Pick a favorite, or let ModelCorp choose and get on with your day.</p>
+          <p>Every plan includes the AI, so there&rsquo;s no other account to open. Pick a favorite, or let ModelCorp choose. We&rsquo;ll use it when you start.</p>
         </div>
         <ul className="models-list">
           {aiModels.map((m) => (
@@ -33,7 +31,7 @@ export function Models() {
                   {m.credits}
                   {m.plans && <span>Pro and Business</span>}
                 </span>
-                <span className="models-go">{picked === m.id ? "Chosen" : "Try it"}</span>
+                <span className="models-go">{picked === m.id ? "Chosen" : "Choose"}</span>
               </button>
             </li>
           ))}

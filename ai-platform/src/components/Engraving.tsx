@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 const vert = `#version 300 es
 in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
 
-/** Black lines on white paper that swell until they join, as on a banknote. They bend around the ask box, the pointer and each keystroke. */
+/** Fine engraved lines on black, as on a banknote plate. They bend around the ask box, the pointer and each keystroke. */
 const frag = `#version 300 es
 precision highp float;
 uniform vec2 res; uniform float dpr, t, heat, tap, foot; uniform vec4 box; uniform vec2 ptr;
@@ -29,12 +29,13 @@ void main(){
   float top = mix(under, res.y * .10, wide * smoothstep(.5, 1.12, u));
   float y = clamp((p.y - top) / (res.y - foot - top), 0., 1.);
   float tone = pow(y, 1.25) * 1.12 + (.30 * h + .22 * lift + .25 * ring) * smoothstep(0., .25, y) * (1. - smoothstep(.72, 1., y));
-  tone = max(tone, .0);
+  // Quiet by design: the lines never join, and fade towards the bottom edge.
+  tone = clamp(tone, 0., .46);
   float w = fwidth(phase) * .75;
   float f = abs(fract(phase) - .5);
   float ink = (1. - smoothstep(tone * .5 - w, tone * .5 + w, f)) * smoothstep(0., .07, tone);
-  ink = mix(ink, 1., smoothstep(.95, 1.06, tone));
-  c = vec4(mix(vec3(1.), vec3(10. / 255.), ink), 1.);
+  ink *= 1. - smoothstep(.7, 1., p.y / res.y);
+  c = vec4(vec3(mix(10. / 255., .42, ink)), 1.);
 }`;
 
 export function Engraving({ paused }: { paused: boolean }) {
@@ -83,7 +84,7 @@ export function Engraving({ paused }: { paused: boolean }) {
     const aim = [0, 0];
 
     const size = () => {
-      const r = host.getBoundingClientRect();
+      const r = cv.getBoundingClientRect();
       const b = around.getBoundingClientRect();
       const dpr = Math.min(devicePixelRatio || 1, 2);
       cv.width = Math.round(r.width * dpr);

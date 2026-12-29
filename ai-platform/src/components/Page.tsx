@@ -15,7 +15,7 @@ export function PageHead({ title, intro, children }: { title: string; intro: Rea
 
 export function PageBody({ children, prose }: { children: ReactNode; prose?: boolean }) {
   return (
-    <div className="page-body white">
+    <div className="page-body">
       <div className="wrap">{prose ? <div className="prose">{children}</div> : children}</div>
     </div>
   );

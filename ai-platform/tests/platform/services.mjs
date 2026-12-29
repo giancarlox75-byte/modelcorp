@@ -178,7 +178,7 @@ function stripe(q, r, path, body) {
     return json(r, s);
   }
   if (path.startsWith("/v1/hosted")) return r.writeHead(302, { location: new URL("http://x" + path).searchParams.get("to") }).end();
-  if (path === "/v1/customers") return json(r, { id: "cus_1", object: "customer" });
+  if (path === "/v1/customers") return json(r, { id: `cus_${log.stripe.filter((x) => x.path === path).length}`, object: "customer" });
   if (path === "/v1/checkout/sessions") return json(r, { id: "cs_1", object: "checkout.session", url: `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("success_url"))}` });
   if (path === "/v1/billing_portal/sessions") return json(r, { id: "bps_1", url: `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("return_url") + "?portal=1")}` });
   if (path.startsWith("/v1/subscriptions?")) return json(r, { object: "list", data: stripeState.subs, has_more: false, url: "/v1/subscriptions" });

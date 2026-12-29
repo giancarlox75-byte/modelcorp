@@ -5,14 +5,14 @@ import { accountsOpen } from "@/config/site";
 import { track } from "@/lib/analytics";
 import { signIn, signUp, type AuthState } from "@/lib/auth-actions";
 
-export function AuthForm({ mode, plan = "starter", billing = "monthly" }: { mode: "signup" | "login"; plan?: string; billing?: string }) {
+export function AuthForm({ mode, plan = "starter", billing = "monthly", quick = false }: { mode: "signup" | "login"; plan?: string; billing?: string; quick?: boolean }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(mode === "signup" ? signUp : signIn, undefined);
   const started = useRef(false);
 
   if (state?.sent)
     return (
       <div className="notice" role="status">
-        <b>Check your inbox.</b> {mode === "signup" ? `We sent a link to ${state.sent}. Open it to finish.` : `If ${state.sent} has an account, a sign-in link is on its way.`}
+        <b>Check your inbox.</b> {mode === "signup" ? `We sent a link to ${state.sent}. Open it in this browser to finish.` : `If ${state.sent} has an account, a sign-in link is on its way.`}
       </div>
     );
 
@@ -20,7 +20,7 @@ export function AuthForm({ mode, plan = "starter", billing = "monthly" }: { mode
     <>
       {!accountsOpen && (
         <div className="notice" role="status">
-          <b>Accounts aren&rsquo;t open yet.</b> This form will work once they are. Nothing you type is saved. Until then, <a className="textlink" href="/#demo">try the demo</a>.
+          <b>Accounts aren&rsquo;t open yet.</b> This form will work once they are. Nothing you type is saved. Until then, <a className="textlink" href="/platform#demo">watch the demo</a>.
         </div>
       )}
       <form
@@ -31,7 +31,7 @@ export function AuthForm({ mode, plan = "starter", billing = "monthly" }: { mode
           track("registration_start", { plan });
         }}
       >
-        {mode === "signup" && (
+        {mode === "signup" && !quick && (
           <div className="field">
             <label htmlFor="name">Name (optional)</label>
             <input id="name" name="name" autoComplete="name" maxLength={120} disabled={!accountsOpen} />

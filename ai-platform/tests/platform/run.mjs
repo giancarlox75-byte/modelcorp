@@ -29,12 +29,8 @@ async function person(email, plan = "", ask = "") {
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => problems.push(`${email} ${p.url()}: ${e.message}`));
   p.on("console", (m) => m.type() === "error" && !/status of 4\d\d|Blocked script execution|Refused to execute the redirect/.test(m.text()) && problems.push(`${email} ${p.url()}: ${m.text()}`));
-  if (ask) {
-    await p.goto(BASE);
-    await p.fill("#ask-hero", ask);
-    await p.press("#ask-hero", "Enter");
-    await p.waitForURL(/signup/);
-  }
+  // What the home page keeps when it can't answer.
+  if (ask) await p.addInitScript((a) => { try { sessionStorage.ran || (localStorage.setItem("mc-ask", a), (sessionStorage.ran = 1)); } catch {} }, ask);
   await p.goto(`${BASE}/signup${plan}`);
   await p.fill("#email", email);
   await p.click(".auth-form button[type=submit]");
@@ -847,9 +843,90 @@ try {
   await until(() => p.url().includes("q="));
   ok("old chats can be found by name", (await p.locator(".app-page .list li").count()) === 1 && (await p.innerText(".app-page .list")).includes("100% oak_shelf"));
 
+  console.log("Trying it without an account");
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+    const v = await ctx.newPage();
+    v.setDefaultTimeout(15000);
+    v.on("pageerror", (e) => problems.push(`visitor ${v.url()}: ${e.message}`));
+    v.on("console", (m) => m.type() === "error" && !/status of [45]\d\d/.test(m.text()) && problems.push(`visitor ${v.url()}: ${m.text()}`));
+    const ask = async (t) => { await v.fill("#ask-hero", t); await v.press("#ask-hero", "Enter"); };
+    const replies = (n) => until(async () => (await v.locator(".talk-assistant").count()) === n && (await v.innerText(".talk-state")) === "");
+    const before = ai.reply;
+    const spent = () => sql("select coalesce(sum(cost_micros),0) from usage");
+    const usage = spent();
+    await v.goto(BASE);
+    await shot(v, "home");
+    ai.reply = () => ({ text: "Here's a **quote** you can send Ana.\n\n| Item | Price |\n|---|---|\n| Two oak shelves | $480 |" });
+    await ask("Write Ana a quote for two shelves");
+    ok("a visitor gets an answer without an account", (await replies(1)) && (await v.innerText(".talk-assistant")).includes("$480") && (await v.waitForSelector(".talk-assistant strong").then(() => true)));
+    ok("and sees how many messages are left", (await v.innerText(".ask-note")).includes("2 free messages left"));
+    await shot(v, "home-chat");
+    const call = log.ai.filter((x) => x.at === "anthropic").at(-1);
+    ok("the visitor chat has no tools, a short limit and its own rules", !call.tools?.length && call.max_tokens <= 2000 && JSON.stringify(call.system).includes("doesn't have an account"), JSON.stringify(call).slice(0, 400));
+    const cookie = (await ctx.cookies()).find((c) => c.name === "mc-try");
+    ok("the visitor's cookie can't be read by scripts", cookie?.httpOnly && cookie.sameSite === "Lax");
+    ok("the cost is counted, but not against anyone's credits", sql(`select cost_micros from trials where id='${cookie.value}'`) === String(1000 * 2 + 500 * 0.1 + 200 * 10) && spent() === usage, sql("select cost_micros from trials"));
+
+    ai.status = 529;
+    await ask("Make it shorter");
+    await v.waitForSelector(".ask-error", { timeout: 40000 }).catch(() => {});
+    const backup = (await v.locator(".talk-assistant").count()) === 2;
+    ok("when the first AI is down, the backup answers", backup, await v.innerText(".hero"));
+    ai.status = 0;
+    await v.reload();
+    ok("a reload keeps the conversation", await replies(2));
+    const count = log.ai.length;
+    await ask("Now add delivery");
+    await v.waitForSelector(".gate");
+    ok("the AI remembers the conversation", JSON.stringify(log.ai[count].messages).includes("two shelves"));
+    ok("after three messages it asks for a free account, with the price of more", /free/i.test(await v.innerText(".gate")) && (await v.innerText(".gate")).includes("$29") && (await v.locator("#ask-hero").count()) === 0);
+    await shot(v, "home-gate");
+    const post = (o = {}, body = { text: "More" }) => v.evaluate(([o, b]) => fetch("/api/try", { method: "POST", body: JSON.stringify(b), ...o }).then(async (r) => [r.status, (await r.json().catch(() => ({}))).reason]), [o, body]);
+    ok("the server keeps the limit too", String(await post()) === "429,visitor");
+    const raw = (headers, body = "{\"text\":\"hi\"}") => fetch(`${BASE}/api/try`, { method: "POST", headers, body }).then(async (r) => [r.status, await r.text()]);
+    ok("other websites can't use it", (await raw({ "Sec-Fetch-Site": "cross-site" }))[0] === 403);
+    ok("nor can anything too long or odd be sent", (await raw({}, JSON.stringify({ text: "x".repeat(2001) })))[0] === 400 && (await raw({}, JSON.stringify({ text: "x", role: "system" })))[0] === 400);
+    sql("insert into trials (who, used) select who, 12 from trials limit 1");
+    ok("one connection can't go on for ever with new cookies", (await raw({}))[1].includes("address"));
+    sql("update trials set used = 0, cost_micros = 5000000 where used = 12");
+    ok("the day's spending is capped", (await raw({}))[1].includes("budget"));
+    sql("delete from trials where cost_micros = 5000000");
+    ok("visitors' chats are closed to the browser", ![200].includes((await direct(theirs, "/trials")).status));
+
+    await v.fill("#email", "visitor@example.com");
+    await v.click(".gate button[type=submit]");
+    await v.waitForSelector(".gate .notice");
+    await v.goto(`${BASE}/auth/callback?code=visitor@example.com`);
+    ok("the emailed link opens the same chat, with no setup in between", /\/app\/c\/.*new=1/.test(v.url()) && (await v.locator(".turn").count()) === 6 && (await v.innerText(".turns")).includes("$480"), v.url());
+    ok("and says the account is ready", (await v.innerText(".notice")).includes("100 credits"));
+    await shot(v, "claimed");
+    ok("the visitor's copy is gone and can't be claimed twice", sql("select messages from trials where claimed_by is not null") === "[]" && !(await ctx.cookies()).some((c) => c.name === "mc-try"));
+    await say(v, "Save this quote");
+    await settled(v);
+    ok("the chat carries on with its history", JSON.stringify(last().messages).includes("two shelves") && last().tools.length > 5);
+    ok("someone signed in isn't treated as a visitor", String(await post()) === "409,account");
+
+    const theirAcct = sql("select account_id from members where email='visitor@example.com'");
+    sql(`insert into usage (account_id, purpose, model, cost_micros) values ('${theirAcct}', 'chat', 'x', 1000000)`);
+    await v.reload();
+    await v.waitForSelector(".upgrade");
+    ok("out of credits: the chat offers the paid plans", ((t) => t.includes("$29 a month") && t.includes("$99 a month"))(await v.innerText(".upgrade")));
+    await shot(v, "upgrade");
+    const paid = log.stripe.length;
+    await v.click(".upgrade button:has-text('$29 a month')");
+    await until(() => log.stripe.slice(paid).some((x) => x.path === "/v1/checkout/sessions"));
+    ok("one click opens the payment page for Pro", JSON.stringify(log.stripe.slice(paid)).includes("price_pm"), JSON.stringify(log.stripe.slice(paid)).slice(0, 400));
+    sql("update trials set last_at = now() - interval '8 days'");
+    await fetch(`${BASE}/api/cron`, { method: "POST", headers: { Authorization: "Bearer cron-test" } });
+    ok("visitors' chats are deleted after a week", await until(() => sql("select count(*) from trials") === "0"));
+    ai.reply = before;
+    await ctx.close();
+  }
+
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/bookings", "/book/acme-visits", formUrl.slice(BASE.length), `/booking/${bk.token}`, `/i/${card4.token}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
+    const pages = ["/", "/platform", "/pricing", "/signup", "/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/bookings", "/book/acme-visits", formUrl.slice(BASE.length), `/booking/${bk.token}`, `/i/${card4.token}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
     await Promise.all(
       [1440, 390, 320].map(async (w) => {
         const v = await p.context().newPage();

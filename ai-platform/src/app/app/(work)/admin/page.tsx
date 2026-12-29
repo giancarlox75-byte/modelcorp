@@ -5,6 +5,7 @@ import { getPlan, plans, usd, type PlanId } from "@/config/plans";
 import { db, isAdmin, must, requireAccount } from "@/lib/platform/db";
 import { setup } from "@/lib/platform/env";
 import { dollars, moment } from "@/lib/platform/format";
+import { trialStats } from "@/lib/platform/try";
 
 export const metadata = { title: "Admin" };
 
@@ -51,6 +52,7 @@ export default async function Admin() {
   const start = Date.now();
   const s = (await must(db().rpc("admin_summary"))) as Summary;
   const speed = Date.now() - start;
+  const t = await trialStats();
   const paying = s.plans.filter((p) => p.plan !== "starter");
   const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
   const on = setup();
@@ -64,6 +66,7 @@ export default async function Admin() {
           ["Paying customers", String(paying.reduce((t, p) => t + p.count, 0)), `${s.cancelling} cancelling, ${s.past_due} with a failed payment`],
           ["Accounts", String(s.accounts), `${s.new_7d} new this week, ${s.onboarded} finished setup`],
           ["AI cost, 30 days", dollars(s.cost_30d), `Accounts active this week: ${s.active_7d}`],
+          ["Tried the home page chat", String(t.visitors), `Last 7 days. ${t.opened} opened an account. ${t.messages} messages cost ${dollars(t.cost)}`],
         ].map(([l, v, n]) => (
           <div key={l}>
             <dt>{l}</dt>

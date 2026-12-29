@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           New here? <Link href="/signup" className="textlink">Create a free account</Link>
         </p>
       </div>
-      <aside className="auth-side white">
+      <aside className="auth-side">
         <h2>Say it. Approve it. Done.</h2>
       </aside>
     </div>

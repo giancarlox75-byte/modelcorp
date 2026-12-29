@@ -1,8 +1,27 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { footerNav } from "@/config/nav";
 import { site } from "@/config/site";
 
+/** The home page fits one screen, so its footer is one line. */
+const short = [["Pricing", "/pricing"], ["How it works", "/platform"], ["Help", "/help"], ["Security", "/security"], ["Privacy", "/privacy"], ["Terms", "/terms"]];
+
 export function Footer() {
+  if (usePathname() === "/")
+    return (
+      <footer className="footer-short">
+        <nav className="wrap" aria-label="Footer">
+          <span>© {new Date().getFullYear()} ModelCorp</span>
+          {short.map(([label, href]) => (
+            <Link key={href} href={href}>
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </footer>
+    );
   return (
     <footer className="footer">
       <div className="wrap footer-cols">

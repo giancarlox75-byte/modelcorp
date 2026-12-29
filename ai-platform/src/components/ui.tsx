@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, type ReactNode } from "react";
-import { statusLabel, type Status as S } from "@/config/platform";
+import { modules, statusLabel, statusNote, type Status as S } from "@/config/platform";
 import { track } from "@/lib/analytics";
 
 export function Cta({ href, children, kind = "solid", name, location, onClick }: { href: string; children: ReactNode; kind?: "solid" | "line"; name: string; location: string; onClick?: () => void }) {
@@ -51,5 +51,22 @@ export function Seen({ onSeen, children, className }: { onSeen: () => void; chil
     <div ref={ref} className={className}>
       {children}
     </div>
+  );
+}
+
+const order: S[] = ["available", "first", "later", "vision"];
+
+export function Legend() {
+  return (
+    <ul className="legend">
+      {order
+        .filter((s) => modules.some((m) => m.status === s))
+        .map((s) => (
+          <li key={s}>
+            <Status s={s} />
+            <span>{statusNote[s]}</span>
+          </li>
+        ))}
+    </ul>
   );
 }

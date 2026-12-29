@@ -6,12 +6,12 @@
  */
 export type Events = {
   page_view: { path: string };
-  /** The request itself is never recorded, only whether one was typed. */
   model_pick: { model: string };
-  ask_submit: { location: string; typed: boolean };
-  hero_cta_click: { cta: "see_it_work" };
+  /** The message itself is never recorded, only that one was sent. */
+  ask_submit: { turn: number };
+  /** Used every free message on the home page and was shown the sign-up. */
+  try_finished: Record<string, never>;
   cta_click: { cta: string; location: string };
-  finding_open: { finding: string };
   demo_start: { demo: string };
   demo_approval: { demo: string; approved: boolean };
   demo_complete: { demo: string };
