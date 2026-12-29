@@ -40,5 +40,10 @@
     "@types/react-dom": "^19.3.0",
     "typescript": "5.9",
     "wrangler": "^4.171.1"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.23"
+    }
   }
 }

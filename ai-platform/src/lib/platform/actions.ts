@@ -8,11 +8,13 @@ import { getPlan } from "@/config/plans";
 import { getSupabase } from "@/lib/supabase";
 import { priceFor, stripe, syncSubscription } from "./billing";
 import { db, isAdmin, lockedOut, logActivity, logError, must, requireAccount } from "./db";
-import { sendEmail } from "./email";
+import { plain, sendEmail } from "./email";
+import { DOMAIN, releaseDomains } from "./domains";
 import { setup, siteUrl } from "./env";
 import { deleteAllFiles } from "./files";
 import { googleAuthUrl } from "./google";
 import { mcpStart, type McpConnection } from "./mcp";
+import { payOnboarding } from "./payments";
 import { checkUrl } from "./safe-fetch";
 import { seal } from "./secrets";
 
@@ -93,6 +95,12 @@ const removable = { projects: "/app/projects", documents: "/app/documents", memo
 export async function remove(f: FormData) {
   const { account } = await member();
   const table = z.enum(Object.keys(removable) as [keyof typeof removable]).parse(f.get("table"));
+  if (table === "documents") {
+    const id = uuid(f.get("id"));
+    // Deleting it would delete the takedown too.
+    if ((await must(db().from("sites").select("slug").eq("account_id", account.id).eq("document_id", id).eq("blocked", true))).length) redirect(`/app/documents/${id}`);
+    await releaseDomains(account.id, id);
+  }
   await must(db().from(table).delete().eq("account_id", account.id).eq("id", uuid(f.get("id"))).select("id"));
   revalidatePath("/app", "layout");
   redirect(removable[table]);
@@ -189,13 +197,16 @@ export async function invite(_: Result, f: FormData): Promise<Result> {
   const { account } = await owner();
   const email = z.email().max(254).safeParse(text(f, "email", 254).toLowerCase());
   if (!email.success) return { error: "Check the email address." };
+  const { count } = await db().from("activity").select("id", { count: "exact", head: true }).eq("account_id", account.id).eq("action", "Invited a teammate").gte("created_at", new Date(Date.now() - 864e5).toISOString());
+  if ((count ?? 0) >= 20) return { error: "That's a lot of invitations for one day. Try again tomorrow." };
   const seats = getPlan(account.plan)!.limits.seats;
   const members = await must(db().from("members").select("email").eq("account_id", account.id));
   const invites = await must(db().from("invites").select("email").eq("account_id", account.id));
   if (members.length + invites.length >= seats) return { error: seats === 1 ? "Teams are part of the Business plan." : `Your plan includes ${seats} people.` };
   await must(db().from("invites").upsert({ account_id: account.id, email: email.data }).select("email"));
   revalidatePath("/app/settings");
-  const told = await sendEmail(email.data, `Join ${account.name} on ModelCorp`, `You've been invited to work in ${account.name} on ModelCorp.\n\nCreate your account with this email address and you'll join it:\n${siteUrl()}/signup\n\nIf you weren't expecting this, you can ignore it.`);
+  await logActivity({ account_id: account.id, action: "Invited a teammate", detail: email.data, outcome: "done" });
+  const told = await sendEmail(email.data, `Join ${plain(account.name)} on ModelCorp`, `You've been invited to work in ${plain(account.name)} on ModelCorp.\n\nCreate your account with this email address and you'll join it:\n${siteUrl()}/signup\n\nIf you weren't expecting this, you can ignore it.`);
   return { ok: `${email.data} joins this workspace when they create an account with that address. ${told ? "We've emailed them the link." : "ModelCorp doesn't email them, so send them the sign-up link yourself."}` };
 }
 
@@ -253,6 +264,32 @@ export async function portal() {
   redirect(s.url);
 }
 
+/** Card payments on invoices: opens the customer's own Stripe account, or carries on setting it up. */
+export async function setUpCards(_: Result, f: FormData): Promise<Result> {
+  const { account, user } = await owner();
+  if (!setup().cards) return { error: "Card payments aren't switched on yet." };
+  const country = z.string().regex(/^[A-Z]{2}$/).safeParse(f.get("country"));
+  if (!account.pay_account_id && !country.success) return { error: "Choose the country your business is in." };
+  let to: string;
+  try {
+    to = await payOnboarding(account, user.email, country.data ?? "");
+  } catch (e) {
+    await logError("card payments", e, account.id);
+    return { error: "Stripe couldn't start the setup. Try again in a moment." };
+  }
+  redirect(to);
+}
+
+export async function changeCards(f: FormData) {
+  const { account } = await owner();
+  const to = z.enum(["on", "off", "restart"]).parse(f.get("to"));
+  // A working account is only switched off, so that refunds and late payments keep being recorded.
+  let q = db().from("accounts").update(to === "restart" ? { pay_account_id: null } : { pay_on: to === "on" }).eq("id", account.id);
+  if (to === "restart") q = q.eq("pay_ready", false);
+  await must(q.select("id"));
+  revalidatePath("/app/settings");
+}
+
 export async function deleteAccount(_: Result, f: FormData): Promise<Result> {
   const { account, user } = await owner();
   if (text(f, "confirm", 20).toLowerCase() !== "delete") return { error: "Type delete to confirm." };
@@ -273,6 +310,7 @@ export async function deleteAccount(_: Result, f: FormData): Promise<Result> {
     await logError("delete files", e, account.id);
     return { error: "We couldn't delete your files, so your account is still here. Try again in a moment." };
   }
+  await releaseDomains(account.id);
   const team = await must(db().from("members").select("user_id, email").eq("account_id", account.id).eq("role", "member"));
   await must(db().from("accounts").delete().eq("id", account.id).select("id"));
   for (const m of team) await ownWorkspace(m.user_id, m.email);
@@ -282,12 +320,19 @@ export async function deleteAccount(_: Result, f: FormData): Promise<Result> {
   redirect("/?deleted=1");
 }
 
-/** For the founder: takes down, or restores, a customer's website that breaks the terms. */
+/** For the founder: takes down, or restores, a customer's website or booking page that breaks the terms. */
 export async function blockSite(_: Result, f: FormData): Promise<Result> {
   const { user } = await requireAccount();
   if (!isAdmin(user.email)) redirect("/app");
-  const slug = text(f, "slug", 400).replace(/\/+$/, "").split("/").pop()!;
+  const address = text(f, "slug", 400).replace(/[?#].*$/, "").replace(/\/+$/, "");
+  const slug = address.split("/").pop()!.toLowerCase();
   const blocked = f.get("blocked") === "true";
-  const hit = await must(db().from("sites").update({ blocked }).eq("slug", slug).select("slug"));
+  const hit = await must(
+    /\/book\//.test(address)
+      ? db().from("accounts").update({ booking_blocked: blocked }).eq("booking_slug", slug).select("slug:booking_slug")
+      : DOMAIN.test(slug)
+        ? db().from("sites").update({ blocked }).eq("domain", slug).eq("domain_owned", true).select("slug")
+        : db().from("sites").update({ blocked }).eq("slug", slug).select("slug"),
+  );
   return hit.length ? { ok: `${slug} is ${blocked ? "offline" : "online again"}.` } : { error: "There's no website at that address." };
 }

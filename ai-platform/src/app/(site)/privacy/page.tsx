@@ -18,7 +18,7 @@ export default function PrivacyPage() {
           <li><b>Feedback</b> you send us.</li>
         </ul>
         <h2>Your customers&rsquo; information</h2>
-        <p>When you store details of your own customers, or your ModelCorp website collects them through its contact form, you decide how they&rsquo;re used and we handle them only for you. Tell your customers what you do with them. If you&rsquo;re one of those customers, ask the business to see or delete your details.</p>
+        <p>When you store details of your own customers, or your ModelCorp website or booking page collects them, you decide how they&rsquo;re used and we handle them only for you. Tell your customers what you do with them. If you&rsquo;re one of those customers, ask the business to see or delete your details.</p>
         <p>What you type in the box on our home page stays in your browser until you sign in and send it.</p>
         <h2>How we use it</h2>
         <p>To do the work you ask for, run your account, bill you and keep the service working. We don&rsquo;t sell personal information. We don&rsquo;t use data from your Google account for advertising, or to train AI models.</p>
@@ -27,8 +27,8 @@ export default function PrivacyPage() {
           <li><b>AI providers.</b> Your messages, and what&rsquo;s needed to answer them, go to Anthropic, and may go to OpenAI or Google if we use them for your request. They process it under their business terms and may keep it for a limited time.</li>
           <li><b>Supabase</b> stores accounts, work and files.</li>
           <li><b>Resend</b> delivers the emails ModelCorp sends, such as news of an inquiry, if they&rsquo;re switched on.</li>
-          <li><b>Stripe</b> handles payments. We never receive your card number.</li>
-          <li><b>Cloudflare</b> delivers the site, and processes technical data such as IP addresses.</li>
+          <li><b>Stripe</b> handles payments, for your plan and, if you switch on card payments, between you and your customers. We never receive a card number. When your customer pays an invoice, Stripe gets its number, amount, and the customer&rsquo;s name and email address.</li>
+          <li><b>Cloudflare</b> delivers the site and any domain you connect, and processes technical data such as IP addresses.</li>
           <li><b>Apps you connect</b> receive the requests ModelCorp makes for you.</li>
           <li><b>Google Tag Manager</b>, only if analytics is in use and you agreed. It never receives your name, email or anything you type.</li>
         </ul>

@@ -2,8 +2,10 @@ import "server-only";
 import { generateImage, generateText, isStepCount, tool, type ToolSet } from "ai";
 import { z } from "zod";
 import { cash, invoiceName } from "@/config/money";
-import { contactInput, entryInput, findContacts, getInvoice, invoiceInput, invoiceLink, issueInvoice, report, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, summary, taskInput, today, type Invoice } from "./business";
+import { contactInput, entryInput, findContacts, getInvoice, invoiceInput, invoiceLink, issueInvoice, report, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, summary, taskInput, type Invoice } from "./business";
+import { addBusy, bookingsBetween } from "./booking";
 import { calculate } from "./calc";
+import { addDays, local, moment, today } from "./clock";
 import { db, must, type Account } from "./db";
 import { readFileText, saveFile } from "./files";
 import { googleTools } from "./google";
@@ -43,6 +45,8 @@ export const toolLabels: Record<string, string> = {
   mark_paid: "Mark an invoice paid",
   save_money: "Record money in or out",
   money_report: "Add up the money",
+  find_bookings: "Check the bookings",
+  keep_time: "Keep time free",
   publish_website: "Put a website online",
   create_routine: "Set up a routine",
   gmail_search: "Search Gmail",
@@ -80,7 +84,7 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
     }),
     create_document: tool({
       description:
-        "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it, no scripts and no outside files or fonts. It must work well on a phone. Use the customer's own pictures and pictures you made with <img src=\"mcfile:FILE_ID\" alt=\"...\">. For a contact form, use <form method=\"post\" action=\"mcform\"> with fields named name, email, phone and message: once the site is live, each inquiry becomes a customer and a task in ModelCorp. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
+        "Save finished work the customer will keep: a plan, report, email series, table or website. Use Markdown for documents and tables. For a website, write one complete HTML file with its CSS inside it, no scripts and no outside files or fonts. It must work well on a phone. Use the customer's own pictures and pictures you made with <img src=\"mcfile:FILE_ID\" alt=\"...\">. For a contact form, use <form method=\"post\" action=\"mcform\"> with fields named name, email, phone and message: once the site is live, each inquiry becomes a customer and a task in ModelCorp. To let visitors book a time, link to the booking page in your saved context, if it has one. Leave a clear [placeholder] for any fact you don't have; never invent reviews, numbers or contact details.",
       inputSchema: z.object({ title: z.string().min(1).max(120), kind: z.enum(["document", "website", "table"]), content: z.string().min(1).max(200_000) }),
       execute: async (d) => must(db().from("documents").insert({ ...d, account_id, chat_id: chatId, project_id: projectId }).select("id, title, kind").single()),
     }),
@@ -224,7 +228,7 @@ function businessTools(account: Account): ToolSet {
       execute: async (d) => show(await saveInvoice(account, d)),
     }),
     issue_invoice: tool({
-      description: "Finish a draft quote or invoice: it can no longer be changed, and it gets a private link the customer can open, print and, for a quote, accept. This doesn't email it; use the link in an email. Copy the title, customer and total exactly from the draft. Needs approval.",
+      description: "Finish a draft quote or invoice: it can no longer be changed, and it gets a private link the customer can open, print and, for a quote, accept. If card payments are on, an invoice can be paid there too. This doesn't email it; use the link in an email. Copy the title, customer and total exactly from the draft. Needs approval.",
       inputSchema: z.object({ id: z.uuid(), title: z.string(), customer: z.string(), total: z.string() }),
       execute: async (d) => {
         const i = await getInvoice(account.id, d.id);
@@ -253,6 +257,20 @@ function businessTools(account: Account): ToolSet {
         if (from > to || Number(to.slice(0, 4)) - Number(from.slice(0, 4)) > 10) return { error: "Choose up to ten years, earliest day first." };
         return { currency: account.currency, ...(await report(account, from, to)), latest: await must(db().from("entries").select("day, kind, amount_cents, category, note").eq("account_id", account.id).gte("day", from).lte("day", to).order("day", { ascending: false }).limit(150)) };
       },
+    }),
+    find_bookings: tool({
+      description: "Bookings and time kept free between two days, in the booking page's time zone.",
+      inputSchema: z.object({ from: z.iso.date(), to: z.iso.date() }),
+      execute: async ({ from, to }) => {
+        const zone = account.booking_timezone;
+        const list = await bookingsBetween(account, moment(from, "00:00", zone) ?? Date.parse(from), moment(addDays(to, 1), "00:00", zone) ?? Date.parse(addDays(to, 1)));
+        return { time_zone: zone, bookings: list.map((b) => ({ what: b.title, who: b.name || undefined, email: b.email || undefined, phone: b.phone || undefined, note: b.note || undefined, customer_id: b.contact_id, starts: Object.values(local(Date.parse(b.starts_at), zone)).join(" "), ends: Object.values(local(Date.parse(b.ends_at), zone)).join(" "), booked_online: b.status === "booked" })) };
+      },
+    }),
+    keep_time: tool({
+      description: "Keep a time free in the customer's booking calendar, for a job, a meeting or time off, so nobody can book it online. Nobody is told about it.",
+      inputSchema: z.object({ title: z.string().trim().min(1).max(120), day: z.iso.date(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe("24-hour, such as 14:30"), minutes: z.number().int().min(5).max(20160), customer_id: z.uuid().nullable().optional() }),
+      execute: async ({ customer_id, ...d }) => ({ id: (await addBusy(account, { ...d, contact_id: customer_id })).id }),
     }),
     publish_website: tool({
       description: "Put a website document online at an address on ModelCorp, or bring the live copy up to date. Don't publish while it still has [placeholders]. Needs approval.",

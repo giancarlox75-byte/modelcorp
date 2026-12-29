@@ -20,12 +20,13 @@ export const stored = new Map();
 export const log = { mail: [], ai: [], google: [], stripe: [], mcp: [] };
 /** Set by tests: decides what the "model" does. */
 export const ai = { reply: null, status: null, delay: 0 };
-export const stripeState = { subs: [], failCancel: false };
+export const stripeState = { subs: [], failCancel: false, ready: false, sessions: new Map(), keys: new Map() };
+export const web = { txt: {}, hosts: new Map(), active: false };
 
 const read = (q) => new Promise((r) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => r(b)); });
 const json = (r, o, s = 200, h = {}) => { r.writeHead(s, { "content-type": "application/json", ...h }); r.end(JSON.stringify(o)); };
 const users = () => JSON.parse(sql("select coalesce(json_object_agg(id, email), '{}') from auth.users"));
-const meta = {};
+export const meta = {};
 const userObj = (id, email) => ({ id, aud: "authenticated", role: "authenticated", email, created_at: new Date().toISOString(), app_metadata: {}, user_metadata: meta[email] ?? {} });
 
 function auth(q, r, path, body) {
@@ -39,7 +40,7 @@ function auth(q, r, path, body) {
     const { auth_code: email } = JSON.parse(body);
     const id = sql(`select id from auth.users where email = ${lit(email)}`);
     if (!id) return json(r, { msg: "bad" }, 400);
-    return json(r, { access_token: jwt({ sub: id, role: "authenticated", email }), refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, user: userObj(id, email) });
+    return json(r, { access_token: jwt({ sub: id, role: "authenticated", email, amr: [{ method: meta[email]?.password ? "password" : "otp" }] }), refresh_token: "r", token_type: "bearer", expires_in: 36000, expires_at: Math.floor(Date.now() / 1000) + 36000, user: userObj(id, email) });
   }
   if (path === "/user") {
     const { sub } = JSON.parse(Buffer.from(q.headers.authorization.split(".")[1], "base64url"));
@@ -116,6 +117,7 @@ function google(q, r, path, body) {
   if (q.headers.authorization !== "Bearer g-access") return json(r, {}, 401);
   if (path.includes("/messages/send")) return json(r, { id: "sent1" });
   if (path.includes("/messages?")) return json(r, { messages: [{ id: "m1" }] });
+  if (path.includes("/messages/m2")) return json(r, { id: "m2", payload: { mimeType: "text/html", body: { data: b64(`<p>Hello</p><style>p{}</style><b>there</b>${"<style ".repeat(300_000)}`) } } });
   if (path.includes("/messages/m1")) return json(r, { id: "m1", snippet: "Is the quote still good?", payload: { headers: [{ name: "From", value: "Ana <ana@example.com>" }, { name: "Subject", value: "Quote" }], mimeType: "text/plain", body: { data: b64("Is the quote still good?") } } });
   json(r, {}, 404);
 }
@@ -153,7 +155,28 @@ function mcp(q, r, path, body) {
 
 function stripe(q, r, path, body) {
   const p = new URLSearchParams(body);
-  log.stripe.push({ method: q.method, path, body: Object.fromEntries(p) });
+  const payee = q.headers["stripe-account"];
+  log.stripe.push({ method: q.method, path, payee, body: Object.fromEntries(p) });
+  if (path === "/v1/accounts") return json(r, { id: "acct_1", object: "account", charges_enabled: false });
+  if (path === "/v1/accounts/acct_1") return json(r, { id: "acct_1", object: "account", charges_enabled: stripeState.ready });
+  if (path === "/v1/account_links") return json(r, { object: "account_link", url: `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("return_url"))}` });
+  if (payee && path.startsWith("/v1/checkout/sessions")) {
+    const [, id, act] = /sessions\/([^/?]+)\/?(\w*)/.exec(path) ?? [];
+    if (!id) {
+      const key = q.headers["idempotency-key"];
+      if (!stripeState.keys.has(key)) {
+        const s = { id: `cs_${stripeState.sessions.size + 1}`, object: "checkout.session", status: "open", payment_status: "unpaid", payment_intent: null, amount_total: Number(p.get("line_items[0][price_data][unit_amount]")), metadata: { invoice: p.get("metadata[invoice]") } };
+        s.url = `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("success_url"))}`;
+        stripeState.sessions.set(s.id, s);
+        stripeState.keys.set(key, s.id);
+      }
+      return json(r, stripeState.sessions.get(stripeState.keys.get(key)));
+    }
+    const s = stripeState.sessions.get(id);
+    if (!s) return json(r, { error: { message: "No such session", type: "invalid_request_error" } }, 404);
+    if (act === "expire") s.status = "expired";
+    return json(r, s);
+  }
   if (path.startsWith("/v1/hosted")) return r.writeHead(302, { location: new URL("http://x" + path).searchParams.get("to") }).end();
   if (path === "/v1/customers") return json(r, { id: "cus_1", object: "customer" });
   if (path === "/v1/checkout/sessions") return json(r, { id: "cs_1", object: "checkout.session", url: `http://localhost:${PORT}/v1/hosted?to=${encodeURIComponent(p.get("success_url"))}` });
@@ -165,6 +188,22 @@ function stripe(q, r, path, body) {
     return json(r, stripeState.subs[0]);
   }
   json(r, { error: { message: "unknown" } }, 404);
+}
+
+function cloudflare(q, r, path, body) {
+  const [, id] = /custom_hostnames\/(\w+)/.exec(path) ?? [];
+  const show = (h) => ({ ...h, status: web.active ? "active" : "pending", ssl: { status: web.active ? "active" : "pending_validation" } });
+  if (q.method === "POST") {
+    const { hostname } = JSON.parse(body);
+    if ([...web.hosts.values()].some((h) => h.hostname === hostname)) return json(r, { success: false, result: null, errors: [{ code: 1406 }] }, 409);
+    const h = { id: `h${web.hosts.size + 1}`, hostname };
+    web.hosts.set(h.id, h);
+    return json(r, { success: true, result: show(h) }, 201);
+  }
+  if (q.method === "DELETE") return web.hosts.delete(id), json(r, { id });
+  if (id) return json(r, { success: true, result: web.hosts.has(id) ? show(web.hosts.get(id)) : null }, web.hosts.has(id) ? 200 : 404);
+  const name = new URL("http://x" + path).searchParams.get("hostname");
+  json(r, { success: true, result: [...web.hosts.values()].filter((h) => h.hostname === name).map(show) });
 }
 
 async function storage(q, r, path) {
@@ -193,6 +232,8 @@ export const server = http.createServer(async (q, r) => {
     }
     if (q.url.startsWith("/auth/v1")) return auth(q, r, cut("/auth/v1").split("?redirect")[0], body);
     if (q.url.startsWith("/anthropic/")) return await anthropic(q, r, body);
+    if (q.url.startsWith("/cloudflare/")) return cloudflare(q, r, q.url, body);
+    if (q.url.startsWith("/dns?")) return json(r, { Status: 0, Answer: (web.txt[new URL("http://x" + q.url).searchParams.get("name")] ?? []).map((data) => ({ type: 16, data: `"${data}"` })) });
     if (q.url.startsWith("/resend/")) return log.mail.push(JSON.parse(body)), json(r, { id: "mail" });
     if (q.url.startsWith("/openai/images")) return json(r, { created: 1, data: [{ b64_json: PNG.toString("base64") }] });
     if (q.url.startsWith("/openai/")) return openai(r, body);

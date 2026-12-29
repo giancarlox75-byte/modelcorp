@@ -54,7 +54,7 @@ export default async function Admin() {
   const paying = s.plans.filter((p) => p.plan !== "starter");
   const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
   const on = setup();
-  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines], ["Emails from ModelCorp", on.email], ["Making pictures", on.pictures]];
+  const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines], ["Emails from ModelCorp", on.email], ["Card payments on invoices", on.cards], ["Customers' own domains", on.domains], ["Making pictures", on.pictures]];
   return (
     <div className="app-page admin">
       <h1>Admin</h1>
@@ -95,8 +95,8 @@ export default async function Admin() {
         </ul>
       </section>
       <section>
-        <h2>Take down a website</h2>
-        <p className="empty">For customer websites that break the terms, such as scams.</p>
+        <h2>Take down a website or booking page</h2>
+        <p className="empty">For pages that break the terms, such as scams. Paste the whole address.</p>
         <Form action={blockSite} className="inline">
           <div className="field">
             <label htmlFor="slug">Its address</label>

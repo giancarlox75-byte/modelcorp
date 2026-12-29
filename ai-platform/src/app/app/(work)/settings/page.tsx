@@ -2,21 +2,22 @@ import Link from "next/link";
 import { Confirm, Form, Submit } from "@/components/app/Forms";
 import { getPlan, plans, usd } from "@/config/plans";
 import { signOut } from "@/lib/auth-actions";
-import { checkout, deleteAccount, invite, portal, remove, removePerson, saveGoals, sendFeedback, setPaused, toggleRoutine } from "@/lib/platform/actions";
+import { changeCards, checkout, deleteAccount, invite, portal, remove, removePerson, saveGoals, sendFeedback, setPaused, setUpCards, toggleRoutine } from "@/lib/platform/actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
-import { currencies } from "@/config/money";
+import { currencies, payCountries } from "@/config/money";
 import { saveBusiness } from "@/lib/platform/business-actions";
 import { setup } from "@/lib/platform/env";
 import { day, moment } from "@/lib/platform/format";
 import { credits } from "@/lib/platform/usage";
+import { syncPayee } from "@/lib/platform/payments";
 
 export const metadata = { title: "Settings" };
 
-export default async function Settings({ searchParams }: { searchParams: Promise<{ billing?: string }> }) {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ billing?: string; cards?: string }> }) {
   const { account, user, role } = await requireAccount();
   const owner = role === "owner";
   const plan = getPlan(account.plan)!;
-  const [c, memories, routines, members, invites, { billing }] = await Promise.all([
+  const [c, memories, routines, members, invites, { billing, cards }] = await Promise.all([
     credits(account),
     must(db().from("memories").select("id, content").eq("account_id", account.id).is("project_id", null).order("created_at", { ascending: false })),
     must(db().from("routines").select("id, chat_id, title, every, enabled, next_run_at").eq("account_id", account.id).order("created_at")),
@@ -25,6 +26,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     searchParams,
   ]);
   const canBill = setup().billing;
+  // Back from Stripe: ask it whether everything is in order.
+  if (owner && cards && account.pay_account_id && !account.pay_ready && setup().cards) account.pay_ready = await syncPayee(account.pay_account_id).catch(() => false);
   return (
     <div className="app-page settings">
       <h1>Settings</h1>
@@ -130,11 +133,68 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             </div>
             <label className="tick">
               <input type="checkbox" name="email_updates" defaultChecked={account.email_updates} />
-              Email me about new inquiries, accepted quotes and finished routines
+              Email me about inquiries, bookings, accepted quotes, card payments and finished routines
             </label>
             {!setup().email && <p className="empty">Emails from ModelCorp aren&rsquo;t switched on yet.</p>}
             <Submit>Save</Submit>
           </form>
+        </section>
+      )}
+
+      {owner && (
+        <section id="cards">
+          <h2>Card payments</h2>
+          {!setup().cards ? (
+            <p className="empty">Card payments on invoices aren&rsquo;t switched on yet.</p>
+          ) : account.pay_ready ? (
+            <>
+              <p>{account.pay_on ? "Your invoices have a Pay by card button. The money goes straight to your own Stripe account." : "Your Stripe account is connected, but the Pay by card button is hidden."}</p>
+              <div className="btns">
+                <form action={changeCards}>
+                  <input type="hidden" name="to" value={account.pay_on ? "off" : "on"} />
+                  <Submit>{account.pay_on ? "Hide the button" : "Show the button"}</Submit>
+                </form>
+                <a href="https://dashboard.stripe.com" target="_blank" rel="noopener" className="btn btn-line btn-sm">
+                  Open Stripe
+                </a>
+              </div>
+            </>
+          ) : (
+            <>
+              <p>
+                {account.pay_account_id
+                  ? cards === "back"
+                    ? "Stripe is checking your details, or still needs something from you. Continue to see what's missing."
+                    : "You've started with Stripe. Continue where you left off."
+                  : "Let customers pay an invoice by card, from its link. You use your own Stripe account, which is free to open. Stripe charges you its usual fee for each payment, and ModelCorp takes nothing."}
+              </p>
+              <Form action={setUpCards} className="inline">
+                {!account.pay_account_id && (
+                  <div className="field">
+                    <label htmlFor="country">Where your business is</label>
+                    <select id="country" name="country" required defaultValue="">
+                      <option value="" disabled>
+                        Choose a country
+                      </option>
+                      {payCountries.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                <Submit kind="solid" wait="Opening Stripe">
+                  {account.pay_account_id ? "Continue at Stripe" : "Set up with Stripe"}
+                </Submit>
+              </Form>
+              {account.pay_account_id && (
+                <Confirm action={changeCards} fields={{ to: "restart" }} sure="Start over, for example with another country?">
+                  Start over
+                </Confirm>
+              )}
+            </>
+          )}
         </section>
       )}
 
@@ -253,7 +313,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {owner && (
           <details className="custom">
             <summary>Delete this workspace and account</summary>
-            <p>This cancels any subscription at once and deletes your chats, documents, files, customers, invoices, live websites, memory and connections for good. Download everything first if you need a copy.</p>
+            <p>This cancels any subscription at once and deletes your chats, documents, files, customers, invoices, bookings, live websites, memory and connections for good. Your Stripe account stays yours. Download everything first if you need a copy.</p>
             <Form action={deleteAccount} className="inline">
               <div className="field">
                 <label htmlFor="confirm">Type delete to confirm</label>

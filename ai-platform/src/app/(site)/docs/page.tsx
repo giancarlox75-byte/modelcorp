@@ -23,8 +23,12 @@ export default function DocsPage() {
         <h2 id="business">Customers, tasks and money</h2>
         <p>Say what happened: &ldquo;Ana wants two shelves, call her on Friday.&rdquo; ModelCorp adds the customer and the task. To bring in a list you already have, attach the spreadsheet and ask. You can also do all of it by hand in Today, Customers and Money.</p>
         <p>Quotes and invoices start as drafts. Finishing one fixes its numbers and gives it a private link for your customer, who can print it, or accept a quote. Put your address and how to pay you in Settings once, and they&rsquo;re printed on each. When money arrives, mark the invoice paid and it&rsquo;s added up for you.</p>
+        <h2 id="cards">Card payments</h2>
+        <p>In Settings, choose your country and set up card payments. Stripe asks who you are and where to pay out, in an account that&rsquo;s yours. From then on, the link of every invoice has a Pay button, and a paid invoice is marked and recorded by itself. To give money back, refund it in Stripe.</p>
+        <h2 id="bookings">Online booking</h2>
+        <p>In Bookings, add what people can book, set your hours and switch the page on. Visitors only see times that are free, and each time can be taken once. They get a link to cancel, and you see everything in Bookings and on Today. It doesn&rsquo;t read your other calendars yet, so mark those times as kept free.</p>
         <h2 id="websites">Websites</h2>
-        <p>Ask for a website, then approve putting it online or do it from its page in Documents. If it has a contact form, each message adds a customer and a task to reply. Changes stay private until you update the live site, and you can take it offline whenever you like. Live sites don&rsquo;t run scripts, so shops and booking systems need another service.</p>
+        <p>Ask for a website, then approve putting it online or do it from its page in Documents. If it has a contact form, each message adds a customer and a task to reply. Changes stay private until you update the live site, and you can take it offline whenever you like. Live sites don&rsquo;t run scripts, so an online shop needs another service. On Pro and Business a site can use your own domain: open it in Documents and follow the steps.</p>
         <h2 id="connections">Connections</h2>
         <p>Open Connections, choose an app and sign in at the app itself. For each one, pick what it allows:</p>
         <ul>
@@ -40,7 +44,7 @@ export default function DocsPage() {
         <p>AI work uses credits, and one credit covers one US cent of what the AI providers charge. Short questions use a few. Long research uses many. The app always shows what you have left. <Link href="/pricing">See plans</Link>.</p>
         <h2 id="limits">What it can&rsquo;t do</h2>
         <ul>
-          <li>Take payments, sign contracts, register a company or place ads. It prepares those, and you finish them.</li>
+          <li>Charge or refund anyone, sign contracts, register a company or place ads. It prepares those, and you finish them.</li>
           <li>Read your bank account, run payroll or file taxes.</li>
           <li>Be right every time. Check anything that matters, and ask a professional about law, tax and health.</li>
         </ul>

@@ -39,27 +39,33 @@ function unzip(b: Uint8Array, want: RegExp) {
   });
 }
 
+/*
+ * Patterns below never cross a "<", and are bounded inside one, so a file made to be slow can't hang the server.
+ */
 function wordText(b: Uint8Array) {
   const x = unzip(b, /^word\/document\.xml$/)["word/document.xml"];
   if (!x) throw new FileProblem("That Word file couldn't be read.");
-  return unescape(strFromU8(x).replace(/<w:tab\b[^>]*>/g, "\t").replace(/<\/w:p>|<w:br\b[^>]*>/g, "\n").replace(/<[^>]+>/g, "")).trim();
+  return unescape(strFromU8(x).replace(/<w:tab\b[^<>]*>/g, "\t").replace(/<\/w:p>|<w:br\b[^<>]*>/g, "\n").replace(/<[^<>]+>/g, "")).trim();
 }
 
 const cell = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 function sheetText(b: Uint8Array) {
   const z = unzip(b, /^xl\/(sharedStrings|styles|workbook)\.xml$|^xl\/worksheets\/[^/]+\.xml$/);
   const read = (n: string) => (z[n] ? strFromU8(z[n]) : "");
-  const words = (x: string) => unescape([...x.matchAll(/<t\b[^>]*>([^<]*)<\/t>/g)].map((m) => m[1]).join(""));
+  const words = (x: string) => unescape([...x.matchAll(/<t\b[^<>]*>([^<]*)<\/t>/g)].map((m) => m[1]).join(""));
   const shared = read("xl/sharedStrings.xml").split("<si>").slice(1).map(words);
   // Dates are plain numbers with a date format, so the formats have to be read too.
   const styles = read("xl/styles.xml");
-  const dates = new Set(["14", "15", "16", "17", "22", ...[...styles.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)].filter((m) => /[dy]/i.test(m[2].replace(/&quot;.*?&quot;|\[[^\]]*\]/g, ""))).map((m) => m[1])]);
-  const formats = [...(styles.split("<cellXfs")[1]?.split("</cellXfs>")[0] ?? "").matchAll(/<xf\b[^>]*numFmtId="(\d+)"/g)].map((m) => dates.has(m[1]));
-  const names = [...read("xl/workbook.xml").matchAll(/<sheet\b[^>]*\bname="([^"]*)"/g)].map((m) => unescape(m[1]));
+  const dates = new Set(["14", "15", "16", "17", "22", ...[...styles.matchAll(/<numFmt\b[^<>]{0,300}numFmtId="(\d+)"[^<>]{0,300}formatCode="([^"<]{0,300})"/g)].filter((m) => /[dy]/i.test(m[2].replace(/&quot;.*?&quot;|\[[^\]]*\]/g, ""))).map((m) => m[1])]);
+  const formats = [...(styles.split("<cellXfs")[1]?.split("</cellXfs>")[0] ?? "").matchAll(/<xf\b[^<>]{0,300}numFmtId="(\d+)"/g)].map((m) => dates.has(m[1]));
+  const names = [...read("xl/workbook.xml").matchAll(/<sheet\b[^<>]{0,300}\bname="([^"<]*)"/g)].map((m) => unescape(m[1]));
   const sheets = Object.keys(z).filter((n) => n.startsWith("xl/worksheets/")).sort((x, y) => x.localeCompare(y, "en", { numeric: true }));
+  // One long text can be used by a million cells, so stop once there's more than we keep.
+  let length = 0;
   return sheets
     .map((n, i) => {
       const rows = read(n).split(/<row\b/).slice(1).map((row) => {
+        if (length > MAX_TEXT) return "";
         const out: string[] = [];
         for (const c of row.split(/<c\b/).slice(1)) {
           const head = c.slice(0, c.indexOf(">"));
@@ -68,9 +74,12 @@ function sheetText(b: Uint8Array) {
           const v = /<v>([^<]*)<\/v>/.exec(c)?.[1] ?? "";
           const t = /\bt="(\w+)"/.exec(head)?.[1];
           const date = !t && v && formats[Number(/\bs="(\d+)"/.exec(head)?.[1])] && Number(v) > 0 && Number(v) < 2958466;
-          if (at < 500) out[at] = t === "s" ? (shared[Number(v)] ?? "") : t === "inlineStr" ? words(c) : date ? new Date(Math.round((Number(v) - 25569) * 864e5)).toISOString().replace(/T00:00:00\.000Z$/, "") : unescape(v);
+          if (at < 500 && length <= MAX_TEXT) out[at] = t === "s" ? (shared[Number(v)] ?? "") : t === "inlineStr" ? words(c) : date ? new Date(Math.round((Number(v) - 25569) * 864e5)).toISOString().replace(/T00:00:00\.000Z$/, "") : unescape(v);
+          length += out[at]?.length ?? 0;
         }
-        return Array.from(out, (s) => cell(s ?? "")).join(",");
+        const line = Array.from(out, (s) => cell(s ?? "")).join(",");
+        length += out.length + 1;
+        return line;
       });
       return `Sheet: ${names[i] ?? i + 1}\n${rows.join("\n")}`;
     })

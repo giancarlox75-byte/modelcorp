@@ -2,24 +2,27 @@ import { after } from "next/server";
 import { z } from "zod";
 import { db, logActivity, must } from "@/lib/platform/db";
 import { notify } from "@/lib/platform/email";
-import { setup, siteUrl } from "@/lib/platform/env";
+import { siteUrl } from "@/lib/platform/env";
 import { saveContacts } from "@/lib/platform/business";
-import { liveHeaders, siteLink } from "@/lib/platform/sites";
+import { findSite, liveHeaders, siteBase } from "@/lib/platform/sites";
+import { readBody } from "@/lib/platform/body";
 
 const A_DAY = 60;
 
 /** Someone filled in the contact form on a customer's live website. They become a lead, with a task to reply. */
 export async function POST(req: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+  const key = decodeURIComponent((await params).slug);
+  const s = await findSite(key);
+  const base = s ? siteBase(key) : siteUrl();
   const say = (title: string, text: string, status = 200) =>
     new Response(
-      `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><body style="font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 24px;color:#0a0a0a;background:#fff"><h1 style="font-size:2rem;line-height:1.1">${title}</h1><p>${text}</p><p><a href="${siteLink(encodeURIComponent(slug))}" style="color:inherit">Back to the website</a></p></body></html>`,
-      { status, headers: liveHeaders(encodeURIComponent(slug)) },
+      `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><body style="font:18px/1.5 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 24px;color:#0a0a0a;background:#fff"><h1 style="font-size:2rem;line-height:1.1">${title}</h1><p>${text}</p><p><a href="${base}" style="color:inherit">Back to the website</a></p></body></html>`,
+      { status, headers: liveHeaders(base) },
     );
-  const s = setup().data ? await must(db().from("sites").select("account_id, blocked").eq("slug", slug).maybeSingle()) : null;
   if (!s || s.blocked) return say("This website is offline.", "Your message wasn't sent.", 404);
-  if (Number(req.headers.get("content-length")) > 50_000) return say("That message is too long.", "Please shorten it and try again.", 413);
-  const form = await req.formData().catch(() => null);
+  const sent = await readBody(req, 50_000);
+  if (!sent) return say("That message is too long.", "Please shorten it and try again.", 413);
+  const form = await new Response(sent, { headers: { "Content-Type": req.headers.get("content-type") ?? "" } }).formData().catch(() => null);
   const get = (k: string, max: number) => String(form?.get(k) ?? "").trim().slice(0, max);
   const email = z.email().max(254).safeParse(get("email", 254)).data?.toLowerCase() ?? "";
   const phone = get("phone", 60);

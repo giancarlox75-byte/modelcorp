@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { sendReminders } from "@/lib/platform/booking";
 import { db, logActivity, logError, must, type Account } from "@/lib/platform/db";
 import { notify } from "@/lib/platform/email";
 import { siteUrl } from "@/lib/platform/env";
@@ -7,11 +8,12 @@ import { Problem, startRun } from "@/lib/platform/run";
 
 export const maxDuration = 800;
 
-/** Runs due routines. Call every few minutes with "Authorization: Bearer <CRON_SECRET>". */
+/** Runs due routines and sends booking reminders. Call every few minutes with "Authorization: Bearer <CRON_SECRET>". */
 export async function POST(req: Request) {
   const given = Buffer.from(req.headers.get("authorization") ?? "");
   const wanted = Buffer.from(`Bearer ${process.env.CRON_SECRET}`);
   if (!process.env.CRON_SECRET || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return new Response(null, { status: 401 });
+  after(sendReminders().catch((e) => logError("reminders", e)));
   const due = await must(db().rpc("claim_routines", { max_rows: 5 }));
   const work = (due as { id: string; account_id: string; chat_id: string; title: string; request: string }[]).map(async (r) => {
     try {

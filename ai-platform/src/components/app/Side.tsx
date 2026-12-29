@@ -33,6 +33,7 @@ export function Side({ chats, admin, credits, plan }: { chats: { id: string; tit
           {[
             ["Today", "/app/today"],
             ["Customers", "/app/customers"],
+            ["Bookings", "/app/bookings"],
             ["Money", "/app/money"],
             ["Projects", "/app/projects"],
             ["Documents", "/app/documents"],

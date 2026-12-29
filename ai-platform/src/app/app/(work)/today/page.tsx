@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { Form, Submit } from "@/components/app/Forms";
 import { cash, invoiceName } from "@/config/money";
-import { summary, today } from "@/lib/platform/business";
+import { summary } from "@/lib/platform/business";
 import { addTask, finishTask } from "@/lib/platform/business-actions";
 import { requireAccount } from "@/lib/platform/db";
 import { calendarDay } from "@/lib/platform/format";
+import { bookingsBetween } from "@/lib/platform/booking";
+import { addDays, clock, local, moment, today } from "@/lib/platform/clock";
 
 export const metadata = { title: "Today" };
 
 export default async function Today() {
   const { account } = await requireAccount();
-  const s = await summary(account);
+  const zone = account.booking_timezone;
+  const day = local(Date.now(), zone).day;
+  const [s, bookings] = await Promise.all([summary(account), bookingsBetween(account, moment(day, "00:00", zone) ?? Date.now(), moment(addDays(day, 1), "00:00", zone) ?? Date.now() + 864e5)]);
   const now = today(account);
   const when = (d: string | null) => (!d ? "" : d < now ? `Late, ${calendarDay(d)}` : d === now ? "Today" : calendarDay(d));
   return (
@@ -20,6 +24,24 @@ export default async function Today() {
       <Link href={`/app?ask=${encodeURIComponent("Look at my business today. What should I do first, and what can you do for me?")}`} className="btn btn-solid btn-sm">
         Ask what to do first
       </Link>
+
+      {bookings.length > 0 && (
+        <>
+          <h2>Booked today</h2>
+          <ul className="list">
+            {bookings.map((b) => (
+              <li key={b.id}>
+                <Link href={b.contact_id ? `/app/customers/${b.contact_id}` : "/app/bookings"}>
+                  <b>{[b.title, b.name].filter(Boolean).join(", ")}</b>
+                  <span>
+                    {clock(b.starts_at, zone)} to {clock(b.ends_at, zone)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h2>Tasks</h2>
       {s.tasks.length ? (

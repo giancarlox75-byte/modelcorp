@@ -1,15 +1,17 @@
 import { after } from "next/server";
-import { db, must } from "@/lib/platform/db";
-import { setup } from "@/lib/platform/env";
-import { liveHeaders, livePage } from "@/lib/platform/sites";
+import { db } from "@/lib/platform/db";
+import { findSite, liveHeaders, livePage, siteBase, siteLink } from "@/lib/platform/sites";
 
 type Props = { params: Promise<{ slug: string }> };
 
-/** A customer's live website. */
+/** A customer's live website, at our address or on their own domain (see middleware.ts). */
 export async function GET(_: Request, { params }: Props) {
-  const { slug } = await params;
-  const s = setup().data ? await must(db().from("sites").select("slug, html, blocked, accounts(plan)").eq("slug", slug).maybeSingle()) : null;
+  const key = decodeURIComponent((await params).slug);
+  const s = await findSite(key);
   if (!s || s.blocked) return new Response("There's no website at this address.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  // Their plan no longer includes a domain: visitors still arrive.
+  if (key.includes(".") && !s.domain) return new Response(null, { status: 302, headers: { Location: siteLink(s.slug) } });
   after(async () => void (await db().rpc("count_view", { site: s.slug })));
-  return new Response(livePage(s.slug, s.html, (s.accounts as unknown as { plan: string }).plan === "starter"), { headers: liveHeaders(s.slug) });
+  const base = siteBase(key);
+  return new Response(livePage(base, s.html, s.plan === "starter"), { headers: { ...liveHeaders(base), ...(s.domain ? { Link: `<https://${s.domain}/>; rel="canonical"` } : {}) } });
 }

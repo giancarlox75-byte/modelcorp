@@ -59,12 +59,20 @@ const mime = (m: { to: string; subject: string; body: string }) =>
   b64url([`To: ${m.to.replace(/[\r\n]+/g, " ")}`, `Subject: ${header(m.subject)}`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", Buffer.from(m.body, "utf8").toString("base64")].join("\r\n"));
 
 type Part = { mimeType?: string; body?: { data?: string }; parts?: Part[]; headers?: { name: string; value: string }[] };
+/** The words of an HTML email. Anyone can send one, so it does a fixed amount of work per character. */
+const words = (html: string) =>
+  html
+    .split(/<(?=(?:style|script)\b)/i)
+    .map((s, i) => (i ? s.slice(s.search(/<\/(?:style|script)/i) >>> 0) : s))
+    .join("")
+    .replace(/<[^<>]*>/g, " ")
+    .replace(/\s+/g, " ");
 function plain(p: Part | undefined): string {
   if (!p) return "";
   if (p.mimeType === "text/plain" && p.body?.data) return Buffer.from(p.body.data, "base64url").toString("utf8");
   const inner = (p.parts ?? []).map(plain).find(Boolean);
   if (inner) return inner;
-  if (p.mimeType === "text/html" && p.body?.data) return Buffer.from(p.body.data, "base64url").toString("utf8").replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  if (p.mimeType === "text/html" && p.body?.data) return words(Buffer.from(p.body.data, "base64url").toString("utf8"));
   return "";
 }
 

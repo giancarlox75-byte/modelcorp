@@ -2,7 +2,9 @@ import { createRequire } from "node:module";
 import { createHmac } from "node:crypto";
 import { strToU8, zipSync } from "fflate";
 import { calculate } from "../../src/lib/platform/calc.ts";
-import { ai, jwt, log, PNG, PORT, server, sql, stored, stripeState } from "./services.mjs";
+import * as clock from "../../src/lib/platform/clock.ts";
+import { request } from "node:http";
+import { ai, jwt, log, meta, PNG, PORT, server, sql, stored, stripeState, web } from "./services.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const BASE = "http://localhost:3101";
@@ -494,7 +496,7 @@ try {
   await p.click(".entry-form button");
   await p.waitForSelector("text=Recorded.");
   await p.goto(work);
-  await turn("Receipts", tools({ name: "save_money", input: { entries: [{ kind: "out", day: new Date().toISOString().slice(0, 10), amount: 30, category: "Travel" }] } }));
+  await turn("Receipts", tools({ name: "save_money", input: { entries: [{ kind: "out", day: clock.local(Date.now(), "America/New_York").day, amount: 30, category: "Travel" }] } }));
   await turn("Report", tools({ name: "money_report", input: { from: `${new Date().getUTCFullYear()}-01-01`, to: `${new Date().getUTCFullYear()}-12-31` } }));
   ok("money adds up in the report", result().includes('in_cents\\":58455') && result().includes('out_cents\\":115040'), result().slice(0, 600));
   await p.goto(`${BASE}/app/money`);
@@ -506,6 +508,192 @@ try {
   await p.locator(".tasks li", { hasText: "Call Cy" }).locator("button").click();
   await until(() => sql("select done from tasks where title='Call Cy'") === "t");
   ok("a task is finished in one click", sql("select done from tasks where title='Call Cy'") === "t");
+
+  console.log("Card payments");
+  const connectEvent = async (type, object, { account = "acct_1", secret = "whsec_connect", livemode = false } = {}) => {
+    const body = JSON.stringify({ id: "evt", object: "event", type, account, livemode, data: { object } });
+    const t = Math.floor(Date.now() / 1000);
+    return (await fetch(`${BASE}/api/stripe`, { method: "POST", headers: { "stripe-signature": `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${body}`).digest("hex")}` }, body })).status;
+  };
+  const makeInvoice = async (cents) => {
+    const id = sql(`insert into invoices (account_id, contact_id, kind, number, status, customer_name, customer_email, currency, items, total_cents, issued_on, due_on) values ('${acct}', '${bo}', 'invoice', 0, 'sent', 'Bell Ltd', 'bo@example.com', 'USD', '[{"description":"Shelf","quantity":1,"unit_cents":${cents}}]', ${cents}, current_date, current_date + 9) returning id`);
+    return { id, token: sql(`select token from invoices where id='${id}'`), status: () => sql(`select status from invoices where id='${id}'`) };
+  };
+  const pays = (id, intent) => Object.assign(stripeState.sessions.get(id), { status: "complete", payment_status: "paid", payment_intent: { id: intent, status: "succeeded" } });
+  const card1 = await makeInvoice(20000);
+  await anon.goto(`${BASE}/i/${card1.token}`);
+  ok("no card button until Stripe is set up", (await anon.locator("text=by card").count()) === 0);
+  await p.goto(`${BASE}/app/settings`);
+  await p.selectOption("#country", "GB");
+  await p.click("text=Set up with Stripe");
+  await p.waitForURL(/cards=back/);
+  ok("setting up isn't enough: Stripe has to say yes", (await p.innerText("#cards")).includes("Stripe is checking") && log.stripe.find((s) => s.path === "/v1/accounts").body.country === "GB");
+  await shot(p, "cards");
+  stripeState.ready = true;
+  await connectEvent("account.updated", { id: "acct_1" });
+  await p.goto(`${BASE}/app/settings`);
+  ok("then invoices can be paid by card", (await p.innerText("#cards")).includes("Pay by card button"));
+  await anon.reload();
+  await shot(anon, "pay-invoice");
+  // Two tabs at once still share one checkout.
+  const tab2 = await anon.context().newPage();
+  await tab2.goto(`${BASE}/i/${card1.token}`);
+  await Promise.all([anon.click("text=Pay $200.00 by card"), tab2.click("text=Pay $200.00 by card")]);
+  await Promise.all([anon.waitForURL(/paid=1/), tab2.waitForURL(/paid=1/)]);
+  const made = log.stripe.filter((s) => s.path === "/v1/checkout/sessions" && s.payee);
+  ok("the charge is the invoice's total, in their own Stripe account", made[0].payee === "acct_1" && made[0].body["line_items[0][price_data][unit_amount]"] === "20000" && !Object.keys(made[0].body).some((k) => k.includes("fee")), JSON.stringify(made[0]));
+  ok("two tabs share one checkout", stripeState.sessions.size === 1, String(stripeState.sessions.size));
+  ok("coming back isn't proof of payment", card1.status() === "sent" && (await anon.innerText("body")).includes("being processed"));
+  ok("a forged payment message is refused", (await connectEvent("checkout.session.completed", { id: "cs_1", metadata: { invoice: card1.id } }, { secret: "whsec_wrong" })) === 400 && card1.status() === "sent");
+  ok("a true message about an unpaid checkout does nothing", (await connectEvent("checkout.session.completed", { id: "cs_1", metadata: { invoice: card1.id } })) === 200 && card1.status() === "sent");
+  pays("cs_1", "pi_1");
+  const done = await Promise.all([1, 2, 3].map(() => connectEvent("checkout.session.completed", { id: "cs_1", metadata: { invoice: card1.id } })));
+  ok("a paid invoice is recorded once, however often Stripe says so", done.every((s) => s === 200) && card1.status() === "paid" && sql(`select concat(count(*), ' ', sum(amount_cents)) from entries where invoice_id='${card1.id}'`) === "1 20000", done.join());
+  ok("the owner hears about it", await until(() => log.mail.some((m) => m.subject === "Bell Ltd paid $200.00")));
+  await p.goto(`${BASE}/app/money/${card1.id}`);
+  ok("a card payment can't be unmarked by hand", (await p.locator("text=paid after all").count()) === 0 && (await p.innerText(".app-page")).includes("Refund it in Stripe") && sql(`select pay_invoice('${acct}', '${card1.id}', false, current_date)`) === "f");
+  await connectEvent("charge.refunded", { id: "ch_1", payment_intent: "pi_1", amount_refunded: 5000 });
+  await connectEvent("charge.refunded", { id: "ch_1", payment_intent: "pi_1", amount_refunded: 5000 });
+  await connectEvent("charge.refunded", { id: "ch_1", payment_intent: "pi_1", amount_refunded: 7000 });
+  await connectEvent("charge.refunded", { id: "ch_9", payment_intent: "pi_other_sale", amount_refunded: 9900 });
+  ok("refunds are recorded, and only once", sql("select string_agg(amount_cents::text, ',' order by created_at) from entries where category='Refunds'") === "5000,2000", sql("select json_agg(e) from entries e where category='Refunds'"));
+  await connectEvent("charge.dispute.created", { id: "dp_1", payment_intent: "pi_1" });
+  await connectEvent("charge.dispute.created", { id: "dp_1", payment_intent: "pi_1" });
+  ok("a dispute becomes one task", sql("select count(*) from tasks where source='dispute dp_1'") === "1");
+
+  const card2 = await makeInvoice(3000);
+  await anon.goto(`${BASE}/i/${card2.token}`);
+  await anon.click("text=Pay $30.00 by card");
+  await anon.waitForURL(/paid=1/);
+  await p.goto(`${BASE}/app/money/${card2.id}`);
+  await p.click("text=Cancel this invoice");
+  await until(() => card2.status() === "void");
+  ok("cancelling an invoice closes its checkout", card2.status() === "void" && stripeState.sessions.get("cs_2").status === "expired");
+  pays("cs_2", "pi_2");
+  await connectEvent("checkout.session.completed", { id: "cs_2", metadata: { invoice: card2.id } });
+  ok("money for a cancelled invoice isn't lost: it's recorded, with a task", card2.status() === "void" && sql("select count(*) from tasks where source='payment'") === "1" && sql("select count(*) from entries where note like 'Extra card%'") === "1");
+  const card3 = await makeInvoice(4000);
+  await anon.goto(`${BASE}/i/${card3.token}`);
+  await anon.click("text=Pay $40.00 by card");
+  await anon.waitForURL(/paid=1/);
+  pays("cs_3", "pi_3");
+  await anon.reload();
+  ok("it works even if Stripe's message never comes", card3.status() === "paid" && (await anon.innerText("body")).includes("Your payment arrived"));
+  const card4 = await makeInvoice(6000);
+  sql(`update invoices set checkout_id='cs_4' where id='${card4.id}'`);
+  stripeState.sessions.set("cs_4", { id: "cs_4", object: "checkout.session", amount_total: 100, metadata: { invoice: card4.id } });
+  pays("cs_4", "pi_4");
+  await connectEvent("checkout.session.completed", { id: "cs_4", metadata: { invoice: card4.id } });
+  ok("a payment of the wrong amount doesn't settle an invoice", card4.status() === "sent");
+  ok("a stranger's Stripe account can't touch it", (await connectEvent("checkout.session.completed", { id: "cs_4", metadata: { invoice: card4.id } }, { account: "acct_evil" })) === 200 && card4.status() === "sent");
+  sql("delete from entries where category='Refunds' or note like '%card%'");
+  await p.goto(`${BASE}/app/settings`);
+  await p.click("text=Hide the button");
+  await until(() => sql(`select pay_on from accounts where id='${acct}'`) === "f");
+  await anon.goto(`${BASE}/i/${card4.token}`);
+  ok("the button can be hidden", (await anon.locator("text=by card").count()) === 0);
+
+  console.log("Booking");
+  ok("daylight saving is handled", clock.moment("2027-03-14", "02:30", "America/New_York") === null && clock.moment("2027-03-14", "09:00", "America/New_York") === Date.parse("2027-03-14T13:00:00Z") && clock.moment("2027-03-12", "09:00", "America/New_York") === Date.parse("2027-03-12T14:00:00Z") && clock.moment("2027-01-05", "09:00", "Asia/Kolkata") === Date.parse("2027-01-05T03:30:00Z"));
+  await p.goto(`${BASE}/app/bookings`);
+  await p.check("[name=on]");
+  await p.click(".app-page .stack button[type=submit]");
+  await p.waitForSelector("text=Add at least one service first.");
+  ok("a booking page needs something to book, and what was typed stays", await p.isChecked("[name=on]"));
+  await p.fill("#name", "Kitchen visit");
+  await p.fill("#minutes", "90");
+  await p.fill("#price", "50");
+  await p.fill("#about", "We measure and talk it through.");
+  await p.click("button:has-text('Add')");
+  await p.waitForSelector("text=Kitchen visit was added at $50.00.");
+  await p.reload();
+  await p.check("[name=on]");
+  await p.fill("#slug", "Acme Visits");
+  await p.fill("#intro", "We come to you.");
+  for (let d = 0; d < 7; d++) await p.fill(`#day${d}`, "9-12:30, 13:30 - 17:00");
+  await p.selectOption("#timezone", "Asia/Tokyo");
+  await p.fill("#notice", "24");
+  await p.click(".app-page .stack button[type=submit]");
+  await p.waitForSelector("text=Saved. People can book.");
+  await p.reload();
+  await shot(p, "bookings");
+  ok("hours are read the way people write them", (await p.inputValue("#day1")) === "9:00-12:30, 13:30-17:00" && sql(`select booking_hours->'1' from accounts where id='${acct}'`) === '[["09:00", "12:30"], ["13:30", "17:00"]]');
+  await anon.goto(`${BASE}/book/acme-visits`);
+  await anon.locator("nav[aria-label=Days] a").nth(1).click();
+  await anon.waitForSelector("text=Tokyo time");
+  const times = await anon.locator("nav[aria-label=Times] a").allInnerTexts();
+  ok("only times that fit are offered", times.join() === "9:00 AM,9:30 AM,10:00 AM,10:30 AM,11:00 AM,1:30 PM,2:00 PM,2:30 PM,3:00 PM,3:30 PM", times.join());
+  await shot(anon, "book-day");
+  const day1 = new URL(anon.url()).searchParams;
+  await anon.click("text=10:00 AM");
+  await anon.waitForSelector("#email");
+  const formUrl = anon.url();
+  await shot(anon, "book-form");
+  // Two people press at the same moment.
+  const rival = await (await browser.newContext()).newPage();
+  await rival.goto(formUrl);
+  for (const [v, n] of [[anon, "Eve Hart"], [rival, "Rival"]]) {
+    await v.fill("#name", n);
+    await v.fill("#email", `${n.split(" ")[0].toLowerCase()}@example.com`);
+  }
+  await Promise.all([anon, rival].map((v) => v.click("text=Book it")));
+  const outcome = async (v) => (await until(async () => /new=1/.test(v.url()) || (await v.locator("[role=alert].form-note").count())), /new=1/.test(v.url()));
+  const won = [await outcome(anon), await outcome(rival)];
+  ok("two people can't have the same time", won.filter(Boolean).length === 1 && sql("select count(*) from bookings") === "1", won.join());
+  const winner = won[0] ? anon : rival;
+  await shot(winner, "booked");
+  const bk = JSON.parse(sql("select row_to_json(b) from bookings b"));
+  ok("the time is right across time zones", clock.local(Date.parse(bk.starts_at), "Asia/Tokyo").time === "10:00" && clock.local(Date.parse(bk.starts_at), "Asia/Tokyo").day === day1.get("day") && Date.parse(bk.ends_at) - Date.parse(bk.starts_at) === 90 * 6e4);
+  ok("they become a lead, and both sides are emailed", sql(`select source from contacts where id='${bk.contact_id}'`) === "booking" && (await until(() => log.mail.some((m) => m.to[0] === bk.email && m.text.includes(`/booking/${bk.token}`)) && log.mail.some((m) => m.subject === `New booking: ${bk.name}`))));
+  const ics = await (await fetch(`${BASE}/booking/${bk.token}/calendar`)).text();
+  ok("it can go in their calendar", ics.includes(`DTSTART:${new Date(bk.starts_at).toISOString().slice(0, 19).replace(/[-:]/g, "")}Z`), ics);
+  await rival.goto(`${BASE}/book/acme-visits?service=${day1.get("service")}&day=${day1.get("day")}`);
+  const leftover = await rival.locator("nav[aria-label=Times] a").allInnerTexts();
+  ok("times that touch it are gone too", leftover.join() === "1:30 PM,2:00 PM,2:30 PM,3:00 PM,3:30 PM", leftover.join());
+  // A time nobody offered, sent straight to the server through the real form.
+  await rival.goto(formUrl.replace(/at=\d+/, (m) => `at=${Number(m.slice(3)) + 3.5 * 36e5}`));
+  await rival.fill("#name", "Night Owl");
+  await rival.fill("#email", "owl@example.com");
+  await rival.locator("[name=at]").evaluate((e, t) => { e.value = t; }, String(Date.parse(bk.starts_at) + 12 * 36e5));
+  await rival.click("text=Book it");
+  await rival.waitForSelector("[role=alert].form-note");
+  ok("a time outside opening hours is refused by the server", sql("select count(*) from bookings") === "1");
+  await p.goto(work);
+  await turn("Keep it free", tools({ name: "keep_time", input: { title: "Install at Bo's", day: day1.get("day"), time: "13:30", minutes: 210 } }, { name: "find_bookings", input: { from: day1.get("day"), to: day1.get("day") } }));
+  ok("the AI keeps time free and reads the calendar", sql("select count(*) from bookings where status='busy'") === "1" && result().includes("Asia/Tokyo") && result().includes(bk.name), result());
+  await rival.goto(`${BASE}/book/acme-visits?service=${day1.get("service")}`);
+  ok("a full day isn't offered", !(await rival.locator(".slots a").evaluateAll((l) => l.map((a) => a.href))).some((h) => h.includes(day1.get("day"))));
+  await p.goto(`${BASE}/app/today`);
+  ok("opening a stranger's booking needs its link", (await fetch(`${BASE}/booking/${crypto.randomUUID()}`)).status === 404 && (await fetch(`${BASE}/booking/${sql("select token from bookings where status='busy'")}`)).status === 404);
+  sql(`update bookings set starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours', created_at = now() - interval '5 hours' where id='${bk.id}'`);
+  const tick = () => fetch(`${BASE}/api/cron`, { method: "POST", headers: { authorization: "Bearer cron-test" } });
+  await Promise.all([tick(), tick()]);
+  await until(() => log.mail.some((m) => m.subject.startsWith("Reminder")));
+  await sleep(500);
+  ok("one reminder goes out the day before", log.mail.filter((m) => m.subject.startsWith("Reminder: Kitchen visit")).length === 1);
+  await winner.goto(`${BASE}/booking/${bk.token}`);
+  await winner.click("text=Cancel booking");
+  await winner.locator(".confirm button[type=submit]").click();
+  await winner.waitForSelector("text=This booking is cancelled.");
+  ok("they can cancel, and the owner hears", sql(`select status from bookings where id='${bk.id}'`) === "cancelled" && (await until(() => log.mail.some((m) => m.subject === `Cancelled: ${bk.name}`))));
+  sql(`insert into bookings (account_id, status, title, name, email, starts_at, ends_at) select '${acct}', 'booked', 'Old', 'x', 'full@example.com', now() + n * interval '40 days', now() + n * interval '40 days' + interval '1 hour' from generate_series(1, 3) n`);
+  await rival.goto(`${BASE}/book/acme-visits`);
+  await rival.locator("nav[aria-label=Days] a").last().click();
+  await rival.locator("nav[aria-label=Times] a").first().click();
+  await rival.fill("#name", "Greedy");
+  await rival.fill("#email", "full@example.com");
+  await rival.click("text=Book it");
+  ok("one address can't fill the calendar", await until(async () => (await rival.innerText("body")).includes("already three bookings")));
+  await p.goto(`${BASE}/app/bookings`);
+  await p.locator(".tasks li", { hasText: "full@example.com" }).first().getByRole("button", { name: "Cancel" }).click();
+  await p.locator(".confirm button[type=submit]").click();
+  ok("the owner can cancel, and they are told", await until(() => log.mail.some((m) => m.to[0] === "full@example.com" && m.subject.includes("cancelled your booking"))));
+  await p.goto(`${BASE}/app/admin`);
+  await p.fill("#slug", `${BASE}/book/acme-visits?service=1`);
+  await p.click("button:has-text('Apply')");
+  await p.waitForSelector("text=acme-visits is offline.");
+  ok("the founder can take a booking page down", (await fetch(`${BASE}/book/acme-visits`)).status === 404);
+  sql(`update accounts set booking_blocked=false`);
 
   console.log("Websites");
   await p.goto(work);
@@ -553,6 +741,57 @@ try {
   await p.locator(".confirm button[type=submit]").click();
   await until(() => sql(`select version from documents where id='${site}'`) === "4");
   ok("an earlier version can be brought back", sql(`select content from documents where id='${site}'`).includes("$& Co"));
+  const as = (host, path = "/", method = "GET", body = "") => new Promise((done, no) => { const q = request({ port: 3101, path, method, headers: { host, "content-type": "application/x-www-form-urlencoded", "content-length": Buffer.byteLength(body) } }, (r) => { let t = ""; r.on("data", (d) => (t += d)); r.on("end", () => done({ status: r.statusCode, text: t, headers: r.headers })); }); q.on("error", no); q.end(body); });
+  await p.goto(`${BASE}/app/documents/${site}`);
+  for (const bad of ["localhost", "sites.modelcorp.test", "x.sites.modelcorp.test", "http://1.2.3.4"]) {
+    await p.fill("#domain", bad);
+    await p.click("text=Use this domain");
+    await p.waitForSelector("text=Enter a domain you own");
+    await p.reload();
+  }
+  await p.fill("#domain", "https://WWW.Acme.test/shop");
+  await p.click("text=Use this domain");
+  await p.waitForSelector("text=Check the records");
+  ok("our own addresses can't be claimed, and theirs is tidied up", sql("select domain from sites") === "www.acme.test");
+  await p.click("text=Check the records");
+  await p.waitForSelector("text=The TXT record isn't there yet");
+  ok("a domain isn't served before it's proved", (await as("www.acme.test")).status === 404 && web.hosts.size === 0);
+  await shot(p, "domain");
+  const proof = await p.locator(".domain td", { hasText: "modelcorp-" }).innerText();
+  // A stranger asks for the same domain. The owner's record must not help them.
+  const xa = sql("select account_id from members where email='stranger@example.com'");
+  sql(`update accounts set plan='pro' where id='${xa}'`);
+  const xd = sql(`insert into documents (account_id, title, kind, content) values ('${xa}', 'Evil', 'website', '<h1>Evil</h1>') returning id`);
+  sql(`insert into sites (slug, account_id, document_id, html, domain) values ('evil', '${xa}', '${xd}', '<h1>Evil</h1>', 'www.acme.test')`);
+  web.txt["_modelcorp.www.acme.test"] = ["v=other", proof];
+  await x.goto(`${BASE}/app/documents/${xd}`);
+  await x.click("text=Check the records");
+  await x.waitForSelector("text=The TXT record isn't there yet");
+  ok("someone else can't claim it", web.hosts.size === 0 && sql("select domain_owned from sites where slug='evil'") === "f");
+  await p.click("text=Check the records");
+  await p.waitForSelector("text=The domain is yours");
+  web.active = true;
+  await p.click("text=Check the records");
+  await p.waitForSelector("text=shows this website");
+  const home = await as("www.acme.test");
+  ok("their domain shows their website", home.status === 200 && home.text.includes("Kitchens $& Co") && home.text.includes('action="https://www.acme.test/lead"') && home.headers["content-security-policy"].includes("form-action https://www.acme.test/lead"), JSON.stringify(home).slice(0, 700));
+  ok("with its pictures and form", (await as("www.acme.test", `/${pic}`)).status === 200 && (await as("www.acme.test", "/lead", "POST", "name=Dom&email=dom%40example.com&message=hi")).status === 200 && sql("select count(*) from contacts where email='dom@example.com'") === "1");
+  const others = await Promise.all(["/app", "/login", "/api/export", "/pricing", `/s/acme`, "/api/stripe", "/%2e%2e/app"].map(async (u) => (await as("www.acme.test", u)).status));
+  ok("and nothing of ours", others.every((s) => s === 404), others.join());
+  ok("an unknown domain shows nothing", (await as("nobody.test")).status === 404 && (await as("evil")).status === 404);
+  sql(`update accounts set plan='starter' where id='${acct}'`);
+  const fell = await as("www.acme.test");
+  ok("on a plan without domains, visitors still arrive", fell.status === 302 && fell.headers.location === `${BASE}/s/acme`);
+  sql(`update accounts set plan='business' where id='${acct}'`);
+  await p.goto(`${BASE}/app/admin`);
+  await p.fill("#slug", `https://www.acme.test/`);
+  await p.click("button:has-text('Apply')");
+  await p.waitForSelector("text=www.acme.test is offline.");
+  ok("a takedown works on a domain", (await as("www.acme.test")).status === 404 && (await fetch(`${BASE}/s/acme`)).status === 404);
+  await p.selectOption("#blocked", "false");
+  await p.fill("#slug", `www.acme.test`);
+  await p.click("button:has-text('Apply')");
+  await p.waitForSelector("text=online again");
   await p.goto(`${BASE}/app/admin`);
   await p.fill("#slug", `${BASE}/s/acme`);
   await p.click("button:has-text('Apply')");
@@ -560,8 +799,43 @@ try {
   ok("the founder can take a bad site down", (await fetch(`${BASE}/s/acme`)).status === 404);
   await p.goto(`${BASE}/app/documents/${site}`);
   ok("and the customer can't put it back", (await p.innerText(".app-page")).includes("taken down") && (await p.locator("#address").count()) === 0);
+  await p.click(".app-page button:text-is('Delete')");
+  await p.locator(".confirm button[type=submit]").click();
+  await sleep(1000);
+  ok("nor delete it to start afresh", sql(`select count(*) from sites where blocked`) === "1");
   sql("update sites set blocked=false");
-  ok("the new records are private in the database too", (await Promise.all(["contacts", "tasks", "invoices", "entries", "sites", "document_versions"].map(async (t) => (await (await direct(theirs, `/${t}`)).json()).length === 0 && (await direct(mine, `/${t}`)).status === 200))).every(Boolean));
+
+  console.log("Hardening");
+  const quick = async (work) => { const t = Date.now(); await work(); return Date.now() - t; };
+  const send = (name, bytes) => p.evaluate(async ([n, b]) => (await fetch("/api/files", { method: "POST", headers: { "x-file-name": n }, body: Uint8Array.from(atob(b), (c) => c.charCodeAt(0)) })).status, [name, Buffer.from(bytes).toString("base64")]);
+  const slow = [
+    ["tabs.docx", { "word/document.xml": "<w:tab ".repeat(2_000_000) }],
+    ["rows.xlsx", { "xl/worksheets/sheet1.xml": '<row><c r="SF1">'.repeat(1_000_000) }],
+    ["words.xlsx", { "xl/sharedStrings.xml": `<si><t>${"x".repeat(5_000_000)}</t></si>`, "xl/worksheets/sheet1.xml": '<row><c t="s"><v>0</v></c>'.repeat(200_000) }],
+    ["styles.xlsx", { "xl/styles.xml": `<numFmt ${'numFmtId="1" '.repeat(500_000)}`, "xl/worksheets/sheet1.xml": "<row>" }],
+  ];
+  for (const [name, parts] of slow) {
+    const ms = await quick(() => send(name, zipSync(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, strToU8(v)])))));
+    ok(`a file made to hang the server doesn't (${name})`, ms < 6000, `${ms} ms`);
+  }
+  sql(`delete from files where name in ('tabs.docx', 'rows.xlsx', 'words.xlsx', 'styles.xlsx')`);
+  await p.goto(work);
+  let took = await quick(() => turn("Read the long email", tools({ name: "gmail_read", input: { id: "m2" } })));
+  ok("nor does an email", took < 8000 && result().includes("Hello") && result().includes("there"), `${took} ms ${result().slice(0, 300)}`);
+  // No length is announced, so only counting what arrives can stop it.
+  const endless = await fetch(`${BASE}/s/acme/lead`, { method: "POST", duplex: "half", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new ReadableStream({ n: 0, pull(c) { this.n = (this.n ?? 0) + 1; if (this.n > 400) c.close(); else c.enqueue(Buffer.alloc(65536, 97)); } }) }).then((r) => r.status, () => 413);
+  ok("an endless message is cut off", endless === 413, String(endless));
+  meta["pre@example.com"] = { password: true };
+  const thief = await person("pre@example.com");
+  await thief.goto(`${BASE}/app`);
+  ok("someone who registered another person's address with a password gets nothing", /\/login/.test(thief.url()) || !(await thief.locator(".side, .welcome, #name").count()), thief.url());
+  const pid = sql("select id from auth.users where email='pre@example.com'");
+  const reads = async (method) => (await (await direct(jwt({ sub: pid, role: "authenticated", amr: [{ method }] }), "/accounts?select=id")).json()).length;
+  ok("not from the database either", (await reads("password")) === 0 && (await reads("otp")) === 1);
+  const csp = (await fetch(`${BASE}/login`)).headers.get("content-security-policy");
+  const appCsp = (await p.goto(`${BASE}/app/today`)).headers()["content-security-policy"];
+  ok("private pages can't load or send anything elsewhere", [csp, appCsp].every((c) => c?.includes("default-src 'self'") && c.includes("img-src 'self' data: blob:")), `${csp} | ${appCsp}`);
+  ok("the new records are private in the database too", (await Promise.all(["contacts", "tasks", "invoices", "entries", "sites", "document_versions", "payments", "services", "bookings"].map(async (t) => (await (await direct(theirs, `/${t}`)).json()).every((r) => r.account_id !== acct) && (await direct(mine, `/${t}`)).status === 200))).every(Boolean));
   for (const path of [`/app/customers/${bo}`, `/app/money/${q}`]) ok(`a stranger can't open ${path.split("/")[2]}`, (await x.goto(BASE + path)).status() === 404);
 
   sql(`insert into chats (account_id, title, updated_at) select '${acct}', 'Old chat ' || n, now() - interval '90 days' from generate_series(1, 45) n`);
@@ -575,13 +849,13 @@ try {
 
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
+    const pages = ["/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/bookings", "/book/acme-visits", formUrl.slice(BASE.length), `/booking/${bk.token}`, `/i/${card4.token}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
     await Promise.all(
       [1440, 390, 320].map(async (w) => {
         const v = await p.context().newPage();
         await v.setViewportSize({ width: w, height: 844 });
         for (const path of pages) {
-          const name = path.replace(/[0-9a-f-]{36}/, "one");
+          const name = path.replace(/[0-9a-f-]{36}/, "one").replace(/day=.*/, "form");
           await v.goto(BASE + path);
           const over = await v.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           ok(`${name} fits ${w}px`, over <= 0, `${over}px too wide`);
@@ -608,7 +882,7 @@ try {
   await p.fill("#confirm", "delete");
   await p.click("text=Delete for good");
   await p.waitForURL(/deleted=1/);
-  ok("deleting cancels billing and removes everything", stripeState.subs[0].status === "canceled" && ![...stored.keys()].some((k) => k.startsWith(acct)) && sql(`select count(*) from accounts where id='${acct}'`) === "0" && sql(`select count(*) from messages where account_id='${acct}'`) === "0" && sql("select count(*) from auth.users where email='owner@example.com'") === "0");
+  ok("deleting cancels billing and removes everything", stripeState.subs[0].status === "canceled" && ![...stored.keys()].some((k) => k.startsWith(acct)) && web.hosts.size === 0 && sql(`select count(*) from accounts where id='${acct}'`) === "0" && sql(`select count(*) from messages where account_id='${acct}'`) === "0" && sql("select count(*) from auth.users where email='owner@example.com'") === "0");
   ok("a teammate keeps their own sign-in and workspace", sql("select role from members where email='mate@example.com'") === "owner");
   ok("no browser errors", problems.length === 0, problems.join("\n"));
 } catch (e) {

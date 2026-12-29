@@ -4,7 +4,7 @@ import type { ToolSet } from "ai";
 import { connectors } from "@/config/connectors";
 import { db, logError, must } from "./db";
 import { siteUrl } from "./env";
-import { safeFetch } from "./safe-fetch";
+import { checkUrl, safeFetch } from "./safe-fetch";
 import { open, seal } from "./secrets";
 
 type Tokens = NonNullable<Awaited<ReturnType<OAuthClientProvider["tokens"]>>>;
@@ -36,7 +36,8 @@ function provider(conn: McpConnection, secret: McpSecret, onRedirect?: (url: URL
     storedState: () => secret.state,
     redirectToAuthorization: (url) => {
       if (!onRedirect) throw new Error("Sign-in expired. Connect it again.");
-      onRedirect(url);
+      // The service chooses this address. Only a normal web address may open in the customer's browser.
+      onRedirect(checkUrl(url));
     },
     invalidateCredentials: async (scope, context) => {
       if (scope === "tokens" && context) {
@@ -120,7 +121,7 @@ export async function mcpTools(conns: McpConnection[]) {
   const labels: Record<string, string> = {};
   const clients: Awaited<ReturnType<typeof connect>>[] = [];
   await Promise.all(
-    conns.map(async (conn, i) => {
+    conns.map(async (conn) => {
       try {
         const client = await connect(conn, await read(conn));
         clients.push(client);
@@ -130,7 +131,8 @@ export async function mcpTools(conns: McpConnection[]) {
           const hints = (t.metadata as { annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } } | undefined)?.annotations;
           const readOnly = hints?.readOnlyHint === true && hints.destructiveHint !== true;
           if (conn.permission === "read" && !readOnly) continue;
-          const key = `${slug(conn.name)}${i}_${name.replace(/[^\w-]/g, "_")}`.slice(0, 64);
+          // Part of the id, not a counter: an approval must never reach a different connection.
+          const key = `${slug(conn.name)}_${conn.id.slice(0, 4)}_${name.replace(/[^\w-]/g, "_")}`.slice(0, 64);
           tools[key] = t;
           labels[key] = `${conn.name}: ${name.replace(/[_-]+/g, " ")}`;
           if (!readOnly || !trusted) asks.push(key);

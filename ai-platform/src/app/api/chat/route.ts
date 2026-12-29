@@ -3,16 +3,10 @@ import { after } from "next/server";
 import { z } from "zod";
 import { db, getSession, lockedOut, logError } from "@/lib/platform/db";
 import { Problem, startRun } from "@/lib/platform/run";
+import { realZone } from "@/lib/platform/clock";
+import { readBody } from "@/lib/platform/body";
 
 export const maxDuration = 800;
-
-const realZone = (timeZone: string) => {
-  try {
-    return Boolean(new Intl.DateTimeFormat("en", { timeZone }));
-  } catch {
-    return false;
-  }
-};
 
 const body = z.object({
   chatId: z.uuid(),
@@ -28,7 +22,8 @@ export async function POST(req: Request) {
   const session = await getSession();
   if (!session) return Response.json({ error: "Sign in again to continue." }, { status: 401 });
   if (lockedOut(session)) return Response.json({ error: "This workspace's plan no longer includes teammates. Ask its owner." }, { status: 403 });
-  const parsed = body.safeParse(await req.json().catch(() => null));
+  const sent = await readBody(req, 200_000);
+  const parsed = body.safeParse(sent && (await new Response(sent).json().catch(() => null)));
   if (!parsed.success) return Response.json({ error: "That message couldn't be read. It may be too long." }, { status: 400 });
   const { timezone } = parsed.data;
   if (timezone && timezone !== session.account.timezone) {

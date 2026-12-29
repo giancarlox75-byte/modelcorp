@@ -11,6 +11,8 @@ export const setup = () => ({
   google: has("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"),
   routines: has("CRON_SECRET"),
   email: has("RESEND_API_KEY", "EMAIL_FROM"),
+  cards: has("STRIPE_SECRET_KEY", "STRIPE_CONNECT_WEBHOOK_SECRET"),
+  domains: has("CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ZONE_ID", "CUSTOM_DOMAIN_TARGET"),
   pictures: has("OPENAI_API_KEY", "IMAGE_MODEL", "IMAGE_PRICE"),
 });
 

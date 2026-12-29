@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Confirm, Download, Form, Submit } from "@/components/app/Forms";
 import { cash, invoiceName } from "@/config/money";
-import { report, today, type Invoice } from "@/lib/platform/business";
+import { report, type Invoice } from "@/lib/platform/business";
 import { addEntry, removeRecord } from "@/lib/platform/business-actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
 import { calendarDay } from "@/lib/platform/format";
+import { today } from "@/lib/platform/clock";
 
 export const metadata = { title: "Money" };
 

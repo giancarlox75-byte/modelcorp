@@ -27,3 +27,6 @@ export async function notify(account_id: string, subject: string, text: string) 
   const row = rows[0] as unknown as { email: string; accounts: { email_updates: boolean } } | undefined;
   if (row?.accounts.email_updates) await sendEmail(row.email, subject, `${text}\n\nYou can turn these emails off in ModelCorp, under Settings.`);
 }
+
+/** Names go into emails to people who may never have heard of the sender, so they can't carry links. */
+export const plain = (s: string) => s.replace(/https?:\/\/\S*|\S*[^\s.]{2}\.[a-z]{2,}\S*/gi, "").replace(/\s+/g, " ").trim().slice(0, 80) || "a business";

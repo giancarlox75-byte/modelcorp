@@ -89,15 +89,17 @@ export const modules: Module[] = [
     name: "Model Office",
     status: "available",
     line: "Runs the everyday business.",
-    summary: "Your customers, tasks, quotes, invoices and money live in the same place as the chat. An inquiry becomes a customer, then a quote, then a paid invoice, and ModelCorp does the steps in between.",
+    summary: "Your customers, bookings, quotes, invoices and money live in the same place as the chat. An inquiry becomes a customer, then a quote, then a paid invoice, and ModelCorp does the steps in between.",
     ask: "Write Ana a quote for two oak shelves, and remind me to call her on Friday.",
     why: "Running a small business usually means five subscriptions that don't talk to each other. When the records and the AI share one home, you can simply say what happened, and it's written down, followed up and added up.",
     capabilities: [
       ["Customers", "A list that fills itself from your website, your chats or a spreadsheet you attach."],
       ["Today", "Tasks, people to get back to, late invoices and quotes without an answer, on one page."],
       ["Quotes and invoices", "Numbered, totaled and sent as a private link. Your customer can accept a quote with one click."],
+      ["Card payments", "Customers can pay an invoice by card from its link. The money goes straight to your own Stripe account, and ModelCorp takes no share."],
+      ["Online booking", "A page where people pick a free time. Each new person becomes a lead, and you both get an email."],
       ["Money", "What came in and went out, by month and category. Attach receipts and have them recorded."],
-      ["What it isn't", "It doesn't collect card payments, connect to your bank or file your taxes. Your invoice shows your own payment link or bank details."],
+      ["What it isn't", "It doesn't connect to your bank, run payroll or file your taxes."],
     ],
   },
   {
@@ -156,11 +158,11 @@ export const modules: Module[] = [
     why: "Finished work shouldn't be buried in a conversation. Anything worth keeping gets its own page, and each change keeps the document up to date.",
     capabilities: [
       ["Documents", "Business plans, proposals, marketing plans and guides."],
-      ["Websites", "A complete one-page site, online at a ModelCorp address once you approve it. Messages from its contact form become customers and tasks."],
+      ["Websites", "A complete one-page site, online once you approve it, at a ModelCorp address or, on Pro and Business, your own domain. Messages from its contact form become customers and tasks."],
       ["Your files", "Attach PDFs, photos, Word, Excel and CSV files, and work from what's in them."],
       ["Earlier versions", "Every change is kept, so you can go back."],
       ["Honest gaps", "Where a fact is missing you'll see a [placeholder], not an invention."],
-      ["Pictures and your own domain", "Planned."],
+      ["Pictures", "Planned."],
     ],
   },
   {

@@ -43,17 +43,39 @@ export type Account = {
   pay_details: string;
   timezone: string;
   email_updates: boolean;
+  pay_account_id: string | null;
+  pay_ready: boolean;
+  pay_on: boolean;
+  booking_slug: string | null;
+  booking_on: boolean;
+  booking_blocked: boolean;
+  booking_timezone: string;
+  booking_hours: Record<string, [string, string][]>;
+  booking_notice_hours: number;
+  booking_days: number;
+  booking_intro: string;
 };
 export type Session = { user: { id: string; email: string; interest?: string }; account: Account; role: "owner" | "member" };
+
+/** getUser has already checked that the token is real. */
+function signedInWithPassword(token: string) {
+  const { amr } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { amr?: { method: string }[] };
+  return Boolean(amr?.some((m) => m.method === "password"));
+}
 
 /** The signed-in person and their account, or null. */
 export const getSession = cache(async (): Promise<Session | null> => {
   if (!setup().data) return null;
-  const user = (await (await getSupabase())?.auth.getUser())?.data.user;
-  if (!user) return null;
+  const supabase = await getSupabase();
+  const user = (await supabase?.auth.getUser())?.data.user;
+  if (!user?.email || !supabase) return null;
+  // People only ever sign in with a link sent to their email. Supabase also accepts passwords from anyone who calls it
+  // directly, so a stranger could register someone else's address and wait for them to confirm it.
+  const token = (await supabase.auth.getSession()).data.session?.access_token;
+  if (!token || signedInWithPassword(token)) return null;
   const rows = await must(db().from("members").select("role, accounts(*)").eq("user_id", user.id).order("created_at").limit(1));
   const row = rows[0] as unknown as { role: "owner" | "member"; accounts: Account } | undefined;
-  return row ? { user: { id: user.id, email: user.email ?? "", interest: user.user_metadata?.plan_interest }, account: row.accounts, role: row.role } : null;
+  return row ? { user: { id: user.id, email: user.email, interest: user.user_metadata?.plan_interest }, account: row.accounts, role: row.role } : null;
 });
 
 /** A teammate can't use a workspace whose plan no longer includes a team. */

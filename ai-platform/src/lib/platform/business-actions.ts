@@ -6,8 +6,9 @@ import { z } from "zod";
 import { currencies } from "@/config/money";
 import { cash, invoiceName } from "@/config/money";
 import type { Result } from "./actions";
-import { contactInput, entryInput, invoiceFromQuote, invoiceInput, issueInvoice, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid } from "./business";
-import { db, lockedOut, logActivity, must, requireAccount } from "./db";
+import { contactInput, entryInput, invoiceFromQuote, invoiceInput, issueInvoice, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, voidInvoice } from "./business";
+import { db, lockedOut, logActivity, logError, must, requireAccount } from "./db";
+import { askForDomain, checkDomain, releaseDomains } from "./domains";
 import { deleteFile } from "./files";
 import { publish } from "./sites";
 
@@ -85,7 +86,7 @@ export async function changeInvoice(_: Result, f: FormData): Promise<Result> {
       await logActivity({ account_id: account.id, action: `${invoiceName(i)} was finished`, detail: `${i.customer_name}, ${cash(i.total_cents, i.currency)}`, outcome: "done" });
     } else if (to === "paid" || to === "unpaid") await setPaid(account, id, to === "paid", z.iso.date().safeParse(f.get("on")).data);
     else if (to === "invoice") next = (await invoiceFromQuote(account, id)).id;
-    else await must(db().from("invoices").update({ status: "void" }).eq("account_id", account.id).eq("id", id).in("status", ["sent", "accepted"]).select("id"));
+    else await voidInvoice(account, id);
   } catch (e) {
     return why(e, "That didn't work. Try again.");
   }
@@ -168,8 +169,36 @@ export async function publishSite(_: Result, f: FormData): Promise<Result> {
   return { ok: "Your website is online." };
 }
 
+export async function setDomain(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const id = uuid(f);
+  try {
+    if (f.get("do") === "ask") {
+      await askForDomain(account, id, text(f, "domain"));
+      refresh();
+      return { ok: "Now add the two records below." };
+    }
+    const missing = await checkDomain(account, id);
+    refresh();
+    return missing ? { error: missing } : { ok: "Your domain works." };
+  } catch (e) {
+    if (e instanceof Error && /answered|fetch|timeout/i.test(e.message)) {
+      await logError("domain", e, account.id);
+      return { error: "We couldn't check that just now. Try again in a minute." };
+    }
+    return why(e, "That didn't work. Try again.");
+  }
+}
+
+export async function removeDomain(f: FormData) {
+  const { account } = await member();
+  await releaseDomains(account.id, uuid(f));
+  refresh();
+}
+
 export async function unpublish(f: FormData) {
   const { account } = await member();
+  await releaseDomains(account.id, uuid(f));
   // A blocked site keeps its row, so that it can't simply be published again.
   const gone = await must(db().from("sites").delete().eq("account_id", account.id).eq("document_id", uuid(f)).eq("blocked", false).select("slug"));
   if (gone[0]) await logActivity({ account_id: account.id, action: "Took a website offline", detail: gone[0].slug, outcome: "done" });

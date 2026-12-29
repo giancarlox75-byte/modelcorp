@@ -4,11 +4,13 @@ import { z } from "zod";
 import { Confirm, Copy, Download, Form, Print, Submit } from "@/components/app/Forms";
 import { Md } from "@/components/app/Md";
 import { remove } from "@/lib/platform/actions";
-import { editDocument, publishSite, restoreVersion, unpublish } from "@/lib/platform/business-actions";
+import { editDocument, publishSite, removeDomain, restoreVersion, setDomain, unpublish } from "@/lib/platform/business-actions";
 import { previewPage, siteLink, toSlug, type Site } from "@/lib/platform/sites";
 import { setup } from "@/lib/platform/env";
 import { db, must, requireAccount } from "@/lib/platform/db";
 import { day } from "@/lib/platform/format";
+import { records } from "@/lib/platform/domains";
+import { getPlan } from "@/config/plans";
 
 export const metadata = { title: "Document" };
 
@@ -19,7 +21,7 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
   if (!d) notFound();
   const web = d.kind === "website";
   const [site, versions, preview] = await Promise.all([
-    web ? (must(db().from("sites").select("slug, html, views, blocked, updated_at").eq("account_id", account.id).eq("document_id", id).maybeSingle()) as Promise<(Site & { html: string }) | null>) : null,
+    web ? (must(db().from("sites").select("slug, html, views, blocked, updated_at, domain, domain_owned, domain_ready").eq("account_id", account.id).eq("document_id", id).maybeSingle()) as Promise<(Site & { html: string; domain: string | null; domain_owned: boolean; domain_ready: boolean }) | null>) : null,
     must(db().from("document_versions").select("version, created_at").eq("account_id", account.id).eq("document_id", id).order("version", { ascending: false })),
     web ? previewPage(account.id, d.content) : "",
   ]);
@@ -76,6 +78,68 @@ export default async function Doc({ params }: { params: Promise<{ id: string }> 
               <p className="empty">
                 Messages from its contact form become customers and tasks here{setup().email ? ", and we email you" : ""}.{account.plan === "starter" && " On Starter, a small line at the bottom says it was made with ModelCorp."}
               </p>
+              {site && setup().domains && (
+                <div className="domain">
+                  <h3>Your own domain</h3>
+                  {!getPlan(account.plan)!.limits.domains ? (
+                    <p className="empty">Use an address like www.your-business.com on the Pro and Business plans.{site.domain && ` ${site.domain} sends visitors to the address above until then.`}</p>
+                  ) : site.domain_ready ? (
+                    <p>
+                      <a href={`https://${site.domain}`} target="_blank" rel="noopener" className="textlink">
+                        {site.domain}
+                      </a>{" "}
+                      shows this website.
+                    </p>
+                  ) : site.domain ? (
+                    <>
+                      <p>Sign in where you bought {site.domain}, open its DNS settings and add these two records. Then come back and check.</p>
+                      <div className="md-table" tabIndex={0} role="region" aria-label="DNS records">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th scope="col">Type</th>
+                              <th scope="col">Name</th>
+                              <th scope="col">Value</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {records(account.id, site.domain).map((r) => (
+                              <tr key={r.type}>
+                                <td>{r.type}</td>
+                                <td>{r.name}</td>
+                                <td>{r.value}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="empty">Some sites add your domain to the name by themselves. Then type only the part before it. If a CNAME isn&rsquo;t allowed, use a name with www in front.</p>
+                      <Form action={setDomain}>
+                        <input type="hidden" name="id" value={id} />
+                        <input type="hidden" name="do" value="check" />
+                        <Submit kind="solid" wait="Checking">
+                          Check the records
+                        </Submit>
+                      </Form>
+                    </>
+                  ) : (
+                    <Form action={setDomain} className="inline">
+                      <input type="hidden" name="id" value={id} />
+                      <input type="hidden" name="do" value="ask" />
+                      <div className="field">
+                        <label htmlFor="domain">A domain you own, such as www.your-business.com</label>
+                        <input id="domain" name="domain" required maxLength={200} autoCapitalize="none" spellCheck={false} />
+                      </div>
+                      <Submit>Use this domain</Submit>
+                    </Form>
+                  )}
+                  {site.domain && (
+                    <Confirm action={removeDomain} fields={{ id }} sure={`Stop using ${site.domain}?`}>
+                      Remove domain
+                    </Confirm>
+                  )}
+                </div>
+              )}
               {site && (
                 <Confirm action={unpublish} fields={{ id }} sure="Take the website offline?">
                   Take offline

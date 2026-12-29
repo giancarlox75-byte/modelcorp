@@ -4,10 +4,12 @@ import { z } from "zod";
 import { Confirm, Copy, Form, Print, Submit } from "@/components/app/Forms";
 import { InvoiceForm } from "@/components/app/InvoiceForm";
 import { InvoicePaper } from "@/components/app/InvoicePaper";
-import { invoiceName } from "@/config/money";
-import { findContacts, getInvoice, invoiceLink, today } from "@/lib/platform/business";
+import { cash, invoiceName } from "@/config/money";
+import { findContacts, getInvoice, invoiceLink } from "@/lib/platform/business";
 import { changeInvoice, removeRecord } from "@/lib/platform/business-actions";
-import { requireAccount } from "@/lib/platform/db";
+import { db, must, requireAccount } from "@/lib/platform/db";
+import { today } from "@/lib/platform/clock";
+import { takesCards } from "@/lib/platform/payments";
 
 export const metadata = { title: "Quote or invoice" };
 
@@ -29,6 +31,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const link = invoiceLink(i);
   const name = invoiceName(i);
   const draft = i.status === "draft";
+  const paid = i.status === "paid" ? (await must(db().from("payments").select("amount_cents, refunded_cents").eq("account_id", account.id).eq("invoice_id", id).limit(1)))[0] : undefined;
   return (
     <div className="app-page">
       <p className="no-print back">
@@ -73,7 +76,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           ? "Only you can see this. Finishing it fixes the numbers and gives it a private link to send."
           : i.status === "void"
             ? "Cancelled. It stays in your records, and its link says so."
-            : `Whoever has the link can open it${i.kind === "quote" && i.status === "sent" ? " and accept it" : ""}.`}
+            : paid
+              ? `Paid by card, into your Stripe account.${paid.refunded_cents ? ` ${cash(paid.refunded_cents, i.currency)} was refunded.` : ""}`
+              : `Whoever has the link can open it${i.status !== "sent" ? "" : i.kind === "quote" ? " and accept it" : takesCards(account) ? " and pay by card" : ""}.`}
       </p>
       {!account.business_details && (
         <p className="notice no-print">
@@ -95,6 +100,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           <Confirm action={removeRecord} fields={{ table: "invoices", id }} sure="Delete this draft?">
             Delete draft
           </Confirm>
+        ) : paid ? (
+          <a href="https://dashboard.stripe.com/payments" target="_blank" rel="noopener" className="textlink">
+            Refund it in Stripe
+          </a>
         ) : i.status === "paid" ? (
           <Change id={id} to="unpaid" kind="text">
             It wasn&rsquo;t paid after all

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import type { Result } from "@/lib/platform/actions";
 
@@ -16,8 +16,19 @@ export function Submit({ children, kind = "line", wait = "Working", disabled }: 
 /** A form whose action reports back in words. */
 export function Form({ action, children, className }: { action: (s: Result, f: FormData) => Promise<Result>; children: ReactNode; className?: string }) {
   const [state, run] = useActionState(action, undefined);
+  // React empties a form once its action has run. After an error, keep what was typed.
+  // (React ignores its own onReset while it does that, so this listens directly.)
+  const form = useRef<HTMLFormElement>(null);
+  const failed = useRef(false);
+  failed.current = Boolean(state?.error);
+  useEffect(() => {
+    const f = form.current!;
+    const keep = (e: Event) => failed.current && e.preventDefault();
+    f.addEventListener("reset", keep);
+    return () => f.removeEventListener("reset", keep);
+  }, []);
   return (
-    <form action={run} className={className}>
+    <form action={run} className={className} ref={form}>
       {children}
       {state && (
         <p className="form-note" role={state.error ? "alert" : "status"}>

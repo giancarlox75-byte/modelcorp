@@ -15,3 +15,10 @@ export function totals(items: Item[], taxPercent: number) {
 export const invoiceName = (i: { kind: string; number: number }) => `${i.kind === "quote" ? "Quote" : "Invoice"} ${String(i.number).padStart(4, "0")}`;
 export const stages = { lead: "Lead", customer: "Customer", past: "Past customer", other: "Other" } as const;
 export type Stage = keyof typeof stages;
+
+/** Where Stripe lets a business open its own account. It can't be changed afterwards. */
+const names = new Intl.DisplayNames("en", { type: "region" });
+export const payCountries = "AE AT AU BE BG BR CA CH CY CZ DE DK EE ES FI FR GB GI GR HK HR HU IE IT JP LI LT LU LV MT MX MY NL NO NZ PL PT RO SE SG SI SK TH US"
+  .split(" ")
+  .map((code) => ({ code, name: names.of(code)! }))
+  .sort((a, b) => a.name.localeCompare(b.name));

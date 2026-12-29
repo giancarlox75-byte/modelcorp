@@ -1,8 +1,10 @@
 import "server-only";
 import { z } from "zod";
 import { cash, invoiceName, toCents, totals, type Item } from "@/config/money";
+import { today } from "./clock";
 import { db, logActivity, must, type Account } from "./db";
 import { siteUrl } from "./env";
+import { closeCheckout } from "./payments";
 
 /** Customers, tasks, quotes, invoices and money. Used by the pages and by the AI's tools, so both follow the same rules. */
 
@@ -11,7 +13,7 @@ export type Task = { id: string; title: string; notes: string; due_on: string | 
 export type Invoice = {
   id: string; account_id: string; contact_id: string | null; kind: "quote" | "invoice"; number: number; status: "draft" | "sent" | "accepted" | "paid" | "void";
   customer_name: string; customer_email: string; customer_address: string; currency: string; items: Item[]; tax_percent: number; total_cents: number;
-  note: string; issued_on: string | null; due_on: string | null; token: string; created_at: string;
+  note: string; issued_on: string | null; due_on: string | null; token: string; created_at: string; checkout_id: string | null;
 };
 export type Report = { in_cents: number; out_cents: number; months: { month: string; in_cents: number; out_cents: number }[]; categories: { kind: "in" | "out"; category: string; cents: number }[] };
 export type Summary = {
@@ -23,16 +25,6 @@ export type Summary = {
   open_quotes: Pick<Invoice, "id" | "number" | "customer_name" | "total_cents" | "currency" | "issued_on">[];
   this_month: Report;
 };
-
-/** Today's date where the customer is. */
-export function today(account: Pick<Account, "timezone">, plusDays = 0) {
-  const now = Date.now() + plusDays * 864e5;
-  try {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: account.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  } catch {
-    return new Date(now).toISOString().slice(0, 10);
-  }
-}
 
 export const summary = async (a: Account) => (await must(db().rpc("business_summary", { account: a.id, today: today(a) }))) as Summary;
 export const report = async (a: Account, from: string, to: string) => (await must(db().rpc("money_report", { account: a.id, from_day: from, to_day: to }))) as Report;
@@ -147,7 +139,17 @@ export async function issueInvoice(a: Account, id: string) {
 }
 
 export async function setPaid(a: Account, id: string, paid: boolean, on = today(a)) {
-  if (!(await must(db().rpc("pay_invoice", { account: a.id, invoice: id, paid, on_day: on })))) throw new Error(paid ? "Only a sent invoice can be marked paid." : "That invoice isn't marked paid.");
+  const i = await getInvoice(a.id, id);
+  if (paid && i?.status === "sent") await closeCheckout(a, i);
+  if (!(await must(db().rpc("pay_invoice", { account: a.id, invoice: id, paid, on_day: on })))) throw new Error(paid ? "Only a sent invoice can be marked paid." : "That invoice isn't marked paid, or it was paid by card. A card payment is taken back with a refund in Stripe.");
+}
+
+/** Cancels a quote or invoice. It stays in the records. */
+export async function voidInvoice(a: Account, id: string) {
+  const i = await getInvoice(a.id, id);
+  if (!i || !["sent", "accepted"].includes(i.status)) throw new Error("Only a sent quote or invoice can be cancelled.");
+  await closeCheckout(a, i);
+  await must(db().from("invoices").update({ status: "void" }).eq("account_id", a.id).eq("id", id).in("status", ["sent", "accepted"]).select("id"));
 }
 
 /** The invoice that follows a quote, as a draft with the same lines. */
