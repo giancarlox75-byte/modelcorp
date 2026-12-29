@@ -38,3 +38,4 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - Never invent customers, numbers, certifications, integrations or competitor claims. Samples are labelled as samples.
 - Name an app as connectable only if it's in `src/config/connectors.ts`. Others are "planned".
 - Plain words, short sentences. Motion respects `prefers-reduced-motion`.
+- The live database is the Supabase project `modelcorp` (ref `tnwhbvcsqitjnhcmzxfh`). It used to be the remodeling app's, was empty, and was replaced on 2026-12-29 with migrations 0001 to 0004. Never run the repository root's migrations against it. Apply new ones in `supabase/migrations/` in order.
