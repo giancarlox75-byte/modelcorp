@@ -30,9 +30,9 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 ## Rules for the site
 
 - Line: "Say what you want done. ModelCorp does it."
-- The home page is short: the line and the chat on the first screen, then one sideways row of what it offers (`Offers.tsx`). Don't add sections to it; they belong on other pages.
+- The home page is the app itself (`home/Start.tsx`): the sidebar, the chat and one sideways row of what it offers. It shares its frame, message box and styles with the signed-in app (`app/Side.tsx`, `globals.css`), so change both together. Don't add sections to it; they belong on other pages.
 - Black (#0a0a0a) and white only. Space Grotesk. No accent colour, gradients or glow.
-- The look: black pages with soft off-white (#ececec) text, never large white areas. Only documents, invoices and approvals look like paper. Fine engraved lines (`src/components/Engraving.tsx`), like a banknote, flow around one large ask box. Corners are soft: 14px buttons, 24px panels.
+- The look: black pages with soft off-white (#ececec) text, never large white areas. Only documents, invoices and approvals look like paper. The app frame is quiet: a sidebar with line icons, plain text answers, the person's own words in a small grey bubble, one message box at the bottom. Fine engraved lines sit behind small pictures only. Corners are soft: 14px buttons, 24px panels.
 - Name an AI model as usable only if it's in `aiModels` in `src/config/models.ts`. Others are "planned".
 - State is shown by pattern: solid = built or done, hatched = in progress, outline = planned or queued, dashed = vision.
 - Never invent customers, numbers, certifications, integrations or competitor claims. Samples are labelled as samples.

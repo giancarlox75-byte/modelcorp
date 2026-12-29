@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { Icon } from "./Icon";
 
 export type Attached = { id: string; name: string; type: string };
 export const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.csv,.txt,.md";
@@ -33,12 +34,12 @@ export async function upload(f: File): Promise<Attached> {
   return out;
 }
 
-export function PickFiles({ onPick, busy, children }: { onPick: (f: File[]) => void; busy?: boolean; children: string }) {
+export function PickFiles({ onPick, busy, icon, children }: { icon?: boolean; onPick: (f: File[]) => void; busy?: boolean; children: string }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="textbtn attach" disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? "Adding" : children}
+      <button type="button" className={icon ? "tool" : "textbtn attach"} aria-label={icon ? (busy ? "Adding" : children) : undefined} disabled={busy} onClick={() => input.current?.click()}>
+        {icon ? <Icon name="chat" /> : busy ? "Adding" : children}
       </button>
       <input
         ref={input}

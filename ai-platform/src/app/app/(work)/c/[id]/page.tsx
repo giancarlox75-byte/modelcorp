@@ -31,20 +31,23 @@ export default async function ChatPage({ params, searchParams }: Props) {
   if (!found) notFound();
   const { account, role, chat } = found;
   const project = chat.projects as unknown as { id: string; name: string } | null;
+  const welcome = (await searchParams).new && (
+        <p className="notice" role="status">
+          <b>Your account is ready.</b> This is the chat you started. You have {getPlan(account.plan)!.limits.credits.toLocaleString("en-US")} credits this month, and ModelCorp can now search the web, save your work and use your apps. <Link href="/app/settings" className="textlink">Tell it about your business</Link>
+        </p>
+      );
   return (
     <>
       <div className="chat-bar">
-        {project ? <Link href={`/app/projects/${project.id}`}>{project.name}</Link> : <span>No project</span>}
+        <span>
+          <b>{chat.title}</b>
+          {project && <Link href={`/app/projects/${project.id}`}>{project.name}</Link>}
+        </span>
         <Confirm action={deleteChat} fields={{ id: chat.id }} sure="Delete this chat for good?">
           Delete chat
         </Confirm>
       </div>
-      {(await searchParams).new && (
-        <p className="notice" role="status">
-          <b>Your account is ready.</b> This is the chat you started. You have {getPlan(account.plan)!.limits.credits.toLocaleString("en-US")} credits this month, and ModelCorp can now search the web, save your work and use your apps. <Link href="/app/settings" className="textlink">Tell it about your business</Link>
-        </p>
-      )}
-      <Chat models={modelOptions(account.plan)} id={chat.id} initial={await loadMessages(account.id, chat.id)} busy={Boolean(chat.busy_until && new Date(chat.busy_until) > new Date())} labels={toolLabels} blocked={await blockedReason(account)} upgrade={<Upgrade account={account} role={role} />} />
+      <Chat models={modelOptions(account.plan)} id={chat.id} initial={await loadMessages(account.id, chat.id)} busy={Boolean(chat.busy_until && new Date(chat.busy_until) > new Date())} labels={toolLabels} blocked={await blockedReason(account)} upgrade={<>{welcome}<Upgrade account={account} role={role} /></>} />
     </>
   );
 }

@@ -1,0 +1,23 @@
+const paths = {
+  chat: "M10 4v12M4 10h12",
+  today: "M4 5h12v11H4zM4 8.500h12M7.500 3v3M12.500 3v3",
+  customers: "M10 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM4 17c.4-3.400 2.700-5 6-5s5.600 1.600 6 5",
+  bookings: "M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM10 6v4l3 2",
+  money: "M5 3h10v14l-2.500-1.500L10 17l-2.500-1.500L5 17zM8 7h4M8 10.500h4",
+  projects: "M3 5.500h5l1.500 2H17V16H3z",
+  documents: "M5 3h6.500L15 6.500V17H5zM11 3v4h4M8 10.500h4M8 13.500h4",
+  connections: "M8 12 12 8M9 5.500l1.500-1.500a3.500 3.500 0 0 1 5 5L14 10.500M11 14.500 9.500 16a3.500 3.500 0 0 1-5-5L6 9.500",
+  research: "M9 14.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11ZM13 13l4 4",
+  activity: "M3 10h3.500L9 4.500l3 11 2-5.500h3",
+  settings: "M3 6.500h7M14 6.500h3M12 4.500v4M3 13.500h3M10 13.500h7M8 11.500v4",
+  admin: "M4 16V9.500M10 16V4M16 16v-4",
+  up: "M10 16.500v-13M4.500 9 10 3.500 15.500 9",
+  stop: "M6 6h8v8H6z",
+};
+export type IconName = keyof typeof paths;
+
+export const Icon = ({ name }: { name: IconName }) => (
+  <svg className="icon" width="20" height="20" viewBox="0 0 20 20" fill={name === "stop" ? "currentColor" : "none"} stroke="currentColor" strokeWidth={name === "up" ? 2 : 1.4} strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+    <path d={paths[name]} />
+  </svg>
+);

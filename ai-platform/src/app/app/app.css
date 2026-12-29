@@ -1,52 +1,13 @@
 /* ─── The product ────────────────────────────────────────────────────── */
-.app { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100dvh; }
-.app-main { padding: 0 clamp(20px, 4vw, 56px); font-size: 16px; }
 .app-alone, .welcome { max-width: 760px; margin: 0 auto; padding: clamp(40px, 9vw, 110px) 24px 80px; }
 .app-alone h1, .welcome h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: 28px; }
 .app-alone p { color: var(--fg-2); margin-bottom: 28px; }
 .app textarea, .welcome textarea, .public-page textarea { width: 100%; padding: 14px 16px; background: transparent; border: 1px solid var(--line-2); border-radius: 14px; font: inherit; color: inherit; resize: vertical; }
 .app textarea:focus, .welcome textarea:focus, .public-page textarea:focus { outline: 2px solid var(--fg); outline-offset: -1px; }
 
-.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; border-right: 1px solid var(--line); font-size: 15px; }
-.side-top { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 14px; }
-.side-toggle { display: none; }
-.side-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; padding: 4px 12px 16px; }
-.side-body > .btn { margin: 0 8px; }
-.side nav a { display: block; padding: 9px 8px; border-radius: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-2); }
-.side nav a:hover, .side nav a[aria-current] { color: var(--fg); background: var(--raise); }
-.side nav:first-of-type a { color: var(--fg); }
-.side-chats { flex: 1; min-height: 60px; overflow-y: auto; }
-.side-chats h2 { font-size: 15px; letter-spacing: -0.01em; padding: 9px 8px; border-top: 1px solid var(--line); }
-.side-chats p { padding: 0 8px; color: var(--fg-2); }
-.side-credits { display: grid; gap: 7px; padding: 14px 8px 0; border-top: 1px solid var(--line); color: var(--fg-2); font-size: 14px; }
-.side-credits span:first-child { color: var(--fg); }
-.meter { display: block; height: 6px; border: 1px solid var(--line-2); }
-.meter i { display: block; height: 100%; background: var(--fg); }
-
 .paused { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 0; padding: 12px 16px; border: 1px dashed var(--fg); }
 
-.chat, .newchat { max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; }
-.newchat { min-height: 100dvh; justify-content: center; padding: 60px 0; }
-.newchat h1 { font-size: clamp(2.1rem, 4.6vw, 3.6rem); margin-bottom: 28px; overflow-wrap: anywhere; }
-.chat { min-height: calc(100dvh - 53px); }
-.chat-bar { display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--fg-2); }
-.chat-bar .textbtn { font-size: 14px; }
-.turns { display: grid; gap: 30px; padding: 32px 0 20px; }
-.turn { min-width: 0; }
-.turn-assistant { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.said { width: fit-content; max-width: 88%; margin-left: auto; padding: 12px 18px; background: var(--raise); border-radius: 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.working { min-height: 26px; color: var(--fg-2); padding: 0 0 12px; }
-.app-main > .working { padding-top: 40px; }
 
-.composer { position: sticky; bottom: 0; margin-top: auto; padding: 8px 0 20px; background: var(--bg); }
-.newchat .composer { position: static; margin: 0; padding: 0; }
-.composer-box { padding: 10px; border: 1px solid var(--line-2); border-radius: 22px; }
-.composer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.composer-box:focus-within { border-color: var(--fg); }
-.composer-box textarea { display: block; padding: 8px 12px; border: 0; resize: none; field-sizing: content; min-height: 44px; max-height: 38dvh; }
-.composer-box textarea:focus { outline: 0; }
-.composer-box textarea::placeholder { color: var(--fg-2); opacity: 1; }
-.composer-note { padding: 10px 0; }
 .starters { margin-top: 24px; }
 .starters button { width: 100%; min-height: 48px; padding: 11px 0; border-top: 1px solid var(--line); color: var(--fg-2); }
 .starters button:hover { color: var(--fg); }
@@ -78,7 +39,6 @@
 .sources { font-size: 15px; }
 .sources ol { counter-reset: s; }
 .sources li { padding: 5px 0; overflow-wrap: anywhere; }
-
 
 .app-page { max-width: 860px; padding: clamp(36px, 6vw, 72px) 0 90px; }
 .app-page h1 { font-size: clamp(2.2rem, 4.4vw, 3.4rem); margin-bottom: 16px; overflow-wrap: anywhere; }
@@ -161,17 +121,6 @@
 .tip { display: none; position: absolute; bottom: 100%; padding: 4px 9px; background: var(--white); color: var(--black); font-size: 13px; white-space: nowrap; z-index: 2; }
 .bars li:hover .tip, .bars li:focus .tip { display: block; }
 
-@media (max-width: 860px) {
-  .app { display: block; }
-  .side { position: sticky; z-index: 20; height: auto; background: var(--bg); border-right: 0; border-bottom: 1px solid var(--line); }
-  .side[data-open] { height: 100dvh; }
-  .side-top { padding: 6px 20px; }
-  .side-toggle { display: block; }
-  .side:not([data-open]) .side-body { display: none; }
-  .side nav a { padding: 11px 8px; }
-  .newchat { min-height: calc(100dvh - 58px); }
-  .chat { min-height: calc(100dvh - 112px); }
-}
 @media (max-width: 620px) {
   .conns > li, .upgrades li, .uses button { grid-template-columns: minmax(0, 1fr); }
   .conn-actions { width: auto; }
@@ -264,9 +213,6 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
 .public-page .btns { margin: 26px 0; }
 .public-page footer { margin-top: 64px; font-size: 14px; color: var(--fg-2); }
 
-.composer-tools { display: flex; align-items: center; gap: 4px 16px; min-width: 0; }
-.composer-tools .attach { padding-left: 12px; font-size: 15px; }
-.composer-tools { gap: 2px; }
 .attached { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 4px 8px; }
 .attached li { display: flex; align-items: center; gap: 12px; max-width: 100%; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 12px; font-size: 14px; }
 .attached span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -298,12 +244,3 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
 .upgrade h2 { font-size: 1.5rem; }
 .upgrade > p { margin-top: 10px; color: var(--fg-2); }
 .upgrade .upgrades { margin-top: 18px; }
-
-/* The chat looks like the one on the home page. */
-.said { background: #343434; border-radius: 22px 22px 6px; }
-.turn-assistant { position: relative; padding-left: 50px; }
-.turn-assistant::before { content: "m" / ""; position: absolute; left: 0; top: -3px; display: grid; place-items: center; width: 36px; height: 36px; padding-bottom: 3px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: 20px; font-weight: 500; line-height: 1; letter-spacing: -0.06em; }
-@media (max-width: 699px) {
-  .turn-assistant { padding-left: 0; }
-  .turn-assistant::before { display: none; }
-}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Hero } from "@/components/home/Hero";
+import { Start } from "@/components/home/Start";
 import { site } from "@/config/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -16,7 +16,7 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <Hero />
+      <Start />
     </>
   );
 }

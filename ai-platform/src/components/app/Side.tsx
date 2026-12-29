@@ -2,7 +2,8 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
 
 /** Shows that a page is on its way. A loading.tsx here makes Next 15 drop some form updates, so don't add one. */
 function Label({ children }: { children: string }) {
@@ -10,15 +11,17 @@ function Label({ children }: { children: string }) {
   return <span className={pending ? "opening" : undefined}>{children}</span>;
 }
 
-export function Side({ chats, admin, credits, plan }: { chats: { id: string; title: string }[]; admin: boolean; credits: { used: number; limit: number }; plan: string }) {
+export type SideLink = [label: string, href: string, icon: IconName];
+
+/** The bar on the left, the same before and after signing in. On a phone it opens from "Menu". */
+export function SideFrame({ home, start, links, chats, children }: { home: string; start: (close: () => void) => ReactNode; links: SideLink[]; chats: ReactNode; children: ReactNode }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
-  const on = (href: string) => (path === href || path.startsWith(href + "/") ? "page" : undefined);
   return (
     <header className="side" data-open={open || undefined}>
       <div className="side-top">
-        <Link href="/app" className="wordmark">
+        <Link href={home} className="wordmark" aria-label="ModelCorp home">
           modelcorp
         </Link>
         <button type="button" className="textbtn side-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -26,51 +29,74 @@ export function Side({ chats, admin, credits, plan }: { chats: { id: string; tit
         </button>
       </div>
       <div className="side-body">
-        <Link href="/app" className="btn btn-solid btn-sm">
-          New chat
-        </Link>
+        <div className="side-start">{start(() => setOpen(false))}</div>
         <nav aria-label="Workspace">
-          {[
-            ["Today", "/app/today"],
-            ["Customers", "/app/customers"],
-            ["Bookings", "/app/bookings"],
-            ["Money", "/app/money"],
-            ["Projects", "/app/projects"],
-            ["Documents", "/app/documents"],
-            ["Connections", "/app/connections"],
-            ["Activity", "/app/activity"],
-            ["Settings", "/app/settings"],
-            ...(admin ? [["Admin", "/app/admin"]] : []),
-          ].map(([l, h]) => (
-            <Link key={h} href={h} aria-current={on(h)}>
-              <Label>{l}</Label>
+          {links.map(([label, href, icon]) => (
+            <Link key={label} href={href} aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}>
+              <Icon name={icon} />
+              <Label>{label}</Label>
             </Link>
           ))}
         </nav>
         <nav aria-label="Chats" className="side-chats">
           <h2>Chats</h2>
+          {chats}
+        </nav>
+        {children}
+      </div>
+    </header>
+  );
+}
+
+const links: SideLink[] = [
+  ["Today", "/app/today", "today"],
+  ["Customers", "/app/customers", "customers"],
+  ["Bookings", "/app/bookings", "bookings"],
+  ["Money", "/app/money", "money"],
+  ["Projects", "/app/projects", "projects"],
+  ["Documents", "/app/documents", "documents"],
+  ["Connections", "/app/connections", "connections"],
+  ["Activity", "/app/activity", "activity"],
+  ["Settings", "/app/settings", "settings"],
+];
+
+export function Side({ chats, admin, credits, plan }: { chats: { id: string; title: string }[]; admin: boolean; credits: { used: number; limit: number }; plan: string }) {
+  const path = usePathname();
+  return (
+    <SideFrame
+      home="/app"
+      start={() => (
+        <Link href="/app" className="side-new">
+          <Icon name="chat" />
+          New chat
+        </Link>
+      )}
+      links={admin ? [...links, ["Admin", "/app/admin", "admin"]] : links}
+      chats={
+        <>
           {chats.length === 0 && <p>Your chats will be listed here.</p>}
           {chats.map((c) => (
-            <Link key={c.id} href={`/app/c/${c.id}`} aria-current={on(`/app/c/${c.id}`)}>
+            <Link key={c.id} href={`/app/c/${c.id}`} aria-current={path === `/app/c/${c.id}` ? "page" : undefined}>
               <Label>{c.title}</Label>
             </Link>
           ))}
           {chats.length >= 40 && (
-            <Link href="/app/chats" aria-current={on("/app/chats")}>
+            <Link href="/app/chats" aria-current={path === "/app/chats" ? "page" : undefined}>
               <Label>All chats</Label>
             </Link>
           )}
-        </nav>
-        <Link href="/app/settings#plan" className="side-credits">
-          <span>{plan} plan</span>
-          <span className="meter" aria-hidden>
-            <i style={{ width: `${(credits.used / credits.limit) * 100}%` }} />
-          </span>
-          <span>
-            {(credits.limit - credits.used).toLocaleString("en-US")} of {credits.limit.toLocaleString("en-US")} credits left
-          </span>
-        </Link>
-      </div>
-    </header>
+        </>
+      }
+    >
+      <Link href="/app/settings#plan" className="side-credits">
+        <span>{plan} plan</span>
+        <span className="meter" aria-hidden>
+          <i style={{ width: `${(credits.used / credits.limit) * 100}%` }} />
+        </span>
+        <span>
+          {(credits.limit - credits.used).toLocaleString("en-US")} of {credits.limit.toLocaleString("en-US")} credits left
+        </span>
+      </Link>
+    </SideFrame>
   );
 }

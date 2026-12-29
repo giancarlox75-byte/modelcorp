@@ -156,9 +156,9 @@ try {
   await p.waitForSelector("text=word word word");
   const busy = await p.evaluate(async (id) => (await fetch("/api/chat", { method: "POST", body: JSON.stringify({ chatId: id, timezone: "Not/AZone", ask: { text: "second" } }) })).status, chat);
   ok("one reply at a time in a chat", busy === 409, String(busy));
-  await p.click(".composer >> text=Stop");
+  await p.click(".composer button[aria-label=Stop]");
   const t0 = Date.now();
-  await p.waitForSelector(".composer >> text=Send");
+  await p.waitForSelector(".composer button[aria-label=Send]");
   ok("Stop works within a few seconds", Date.now() - t0 < 9000, String(Date.now() - t0));
   await until(() => sql("select count(*) from usage where purpose='stopped'") === "1");
   ok("a stopped reply is kept and still counted", sql("select count(*) from usage where purpose='stopped'") === "1" && sql(`select parts::text from messages where chat_id='${chat}' order by seq desc limit 1`).includes("word word"));
@@ -170,8 +170,8 @@ try {
   ok("closing the page doesn't stop the work", sql(`select busy_until > now() from chats where id='${chat}'`) === "t");
   await p.goto(`${BASE}/app/c/${chat}`);
   ok("coming back shows it still working", (await p.innerText(".chat .working")) === "Working");
-  await p.click(".composer >> text=Stop");
-  await p.waitForSelector(".composer >> text=Send");
+  await p.click(".composer button[aria-label=Stop]");
+  await p.waitForSelector(".composer button[aria-label=Send]");
   ai.delay = 0;
 
   ai.status = 529;
@@ -375,12 +375,12 @@ try {
       const card = await p.innerText(".approve");
       await p.click(`.approve >> text=${approve ? "Approve" : "Decline"}`);
       await until(async () => (await p.locator(".approve").count()) === 0);
-      await p.waitForSelector(".composer >> text=Send");
+      await p.waitForSelector(".composer button[aria-label=Send]");
       await settled(p);
       return card;
     }
     await until(async () => (await p.locator(".turn-assistant").count()) > n);
-    await p.waitForSelector(".composer >> text=Send");
+    await p.waitForSelector(".composer button[aria-label=Send]");
     await settled(p);
   };
   const result = () => JSON.stringify(last().messages.at(-1));
@@ -850,8 +850,8 @@ try {
     v.setDefaultTimeout(15000);
     v.on("pageerror", (e) => problems.push(`visitor ${v.url()}: ${e.message}`));
     v.on("console", (m) => m.type() === "error" && !/status of [45]\d\d/.test(m.text()) && problems.push(`visitor ${v.url()}: ${m.text()}`));
-    const ask = async (t) => { await v.fill("#ask-hero", t); await v.press("#ask-hero", "Enter"); };
-    const replies = (n) => until(async () => (await v.locator(".talk-assistant").count()) === n && (await v.textContent(".talk-state")) === "");
+    const ask = async (t) => { await v.fill("#ask", t); await v.press("#ask", "Enter"); };
+    const replies = (n) => until(async () => (await v.locator(".turn-assistant").count()) === n && (await v.textContent(".working")) === "");
     const before = ai.reply;
     const spent = () => sql("select coalesce(sum(cost_micros),0) from usage");
     const usage = spent();
@@ -859,8 +859,8 @@ try {
     await shot(v, "home");
     ai.reply = () => ({ text: "Here's a **quote** you can send Ana.\n\n| Item | Price |\n|---|---|\n| Two oak shelves | $480 |" });
     await ask("Write Ana a quote for two shelves");
-    ok("a visitor gets an answer without an account", (await replies(1)) && (await v.innerText(".talk-assistant")).includes("$480") && (await v.waitForSelector(".talk-assistant strong").then(() => true)));
-    ok("and sees how many messages are left", (await v.innerText(".room-left")).includes("2 of 3 free messages left"));
+    ok("a visitor gets an answer without an account", (await replies(1)) && (await v.innerText(".turn-assistant")).includes("$480") && (await v.waitForSelector(".turn-assistant strong").then(() => true)));
+    ok("and sees how many messages are left", (await v.innerText(".free-left")).includes("2 of 3 free messages left"));
     await shot(v, "home-chat");
     const call = log.ai.filter((x) => x.at === "anthropic").at(-1);
     ok("the visitor chat has no tools, a short limit and its own rules", !call.tools?.length && call.max_tokens <= 2000 && JSON.stringify(call.system).includes("doesn't have an account"), JSON.stringify(call).slice(0, 400));
@@ -870,9 +870,9 @@ try {
 
     ai.status = 529;
     await ask("Make it shorter");
-    await v.waitForSelector(".ask-error", { timeout: 40000 }).catch(() => {});
-    const backup = (await v.locator(".talk-assistant").count()) === 2;
-    ok("when the first AI is down, the backup answers", backup, await v.innerText(".hero"));
+    await v.waitForSelector(".composer-note", { timeout: 40000 }).catch(() => {});
+    const backup = (await v.locator(".turn-assistant").count()) === 2;
+    ok("when the first AI is down, the backup answers", backup, await v.innerText(".chat"));
     ai.status = 0;
     await v.reload();
     ok("a reload keeps the conversation", await replies(2));
@@ -880,7 +880,7 @@ try {
     await ask("Now add delivery");
     await v.waitForSelector(".gate");
     ok("the AI remembers the conversation", JSON.stringify(log.ai[count].messages).includes("two shelves"));
-    ok("after three messages it asks for a free account, with the price of more", /free/i.test(await v.innerText(".gate")) && (await v.innerText(".gate")).includes("$29") && !(await v.locator("#ask-hero").count()));
+    ok("after three messages it asks for a free account, with the price of more", /free/i.test(await v.innerText(".gate")) && (await v.innerText(".gate")).includes("$29") && !(await v.locator("#ask").count()));
     await shot(v, "home-gate");
     const post = (o = {}, body = { text: "More" }) => v.evaluate(([o, b]) => fetch("/api/try", { method: "POST", body: JSON.stringify(b), ...o }).then(async (r) => [r.status, (await r.json().catch(() => ({}))).reason]), [o, body]);
     ok("the server keeps the limit too", String(await post()) === "429,visitor");

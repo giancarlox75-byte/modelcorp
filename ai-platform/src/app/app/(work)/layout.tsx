@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Side } from "@/components/app/Side";
 import { Submit } from "@/components/app/Forms";
+import { Slot } from "@/components/Slot";
 import { getPlan } from "@/config/plans";
 import { setPaused } from "@/lib/platform/actions";
 import { db, isAdmin, must, requireAccount } from "@/lib/platform/db";
@@ -21,7 +22,7 @@ export default async function WorkLayout({ children }: { children: React.ReactNo
             <Submit>Resume</Submit>
           </form>
         )}
-        {children}
+        <Slot>{children}</Slot>
       </main>
     </div>
   );

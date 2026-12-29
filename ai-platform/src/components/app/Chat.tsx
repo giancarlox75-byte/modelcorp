@@ -9,8 +9,10 @@ import { pickedModel } from "@/config/models";
 import { ModelPicker, type ModelOption } from "../ModelPicker";
 import { newChat } from "@/lib/platform/actions";
 import type { ChatMessage } from "@/lib/platform/run";
+import { Icon } from "./Icon";
 import { Md } from "./Md";
 import { PickFiles, upload, type Attached } from "./Upload";
+import { Working } from "./Working";
 
 const starters: Record<string, string[]> = {
   individual: ["Help me plan my week around what matters most.", "Research this for me and tell me what you'd do: ", "Turn my rough notes into something I can send: "],
@@ -156,18 +158,18 @@ function Composer({ attach, models, text, setText, onSend, onStop, working, busy
         />
         <div className="composer-row">
           <div className="composer-tools">
-            <PickFiles busy={attach.busy} onPick={attach.add}>
-              Attach
+            <PickFiles busy={attach.busy} onPick={attach.add} icon>
+              Add files
             </PickFiles>
             <ModelPicker options={models} />
           </div>
           {working ? (
-            <button type="button" className="btn btn-line btn-sm" onClick={onStop}>
-              Stop
+            <button type="button" className="go" aria-label="Stop" onClick={onStop}>
+              <Icon name="stop" />
             </button>
           ) : (
-            <button type="submit" className="btn btn-solid btn-sm" disabled={!can}>
-              {busy ? "Starting" : "Send"}
+            <button type="submit" className="go" disabled={!can} aria-label="Send">
+              <Icon name="up" />
             </button>
           )}
         </div>
@@ -260,9 +262,9 @@ export function Chat({ models, id, initial, busy, labels: known, blocked, upgrad
           </li>
         ))}
       </ol>
-      <p className="working" role="status">
+      <Working on={working}>
         {working ? (stopping ? "Stopping" : "Working") : waiting ? `Waiting for your decision on ${waiting === 1 ? "one action" : `${waiting} actions`}` : ""}
-      </p>
+      </Working>
       {upgrade}
       <Composer
         attach={attach}

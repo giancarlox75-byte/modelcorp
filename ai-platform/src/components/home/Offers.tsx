@@ -104,7 +104,7 @@ export function Offers({ onAsk }: { onAsk?: (text: string) => void }) {
   const pro = getPlan("pro")!;
   return (
     <section className="offers" aria-labelledby="offers">
-      <div className="wrap offers-head">
+      <div className="offers-head">
         <h2 id="offers">What it does for you</h2>
         <div>
           <button type="button" className="btn btn-line" aria-label="Back" onClick={() => move(-1)}>
@@ -135,7 +135,7 @@ export function Offers({ onAsk }: { onAsk?: (text: string) => void }) {
           </li>
         ))}
       </ul>
-      <p className="wrap offers-end">
+      <p className="offers-end">
         Free to start, no card. {pro.name} is {usd(pro.price.monthly)} a month when you need more. <Link href="/pricing" className="textlink">See prices</Link>
         <span>Pictures show made-up examples.</span>
       </p>

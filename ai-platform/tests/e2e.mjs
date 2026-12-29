@@ -12,8 +12,8 @@ const browser = await chromium.launch();
 async function open(path, { w = 1440, h = 900, ...opts } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, ...opts });
   const page = await ctx.newPage();
-  page.on("console", (m) => m.type() === "error" && !/404|503/.test(m.text()) && problems.push(`${path}: ${m.text()}`));
-  page.on("pageerror", (e) => problems.push(`${path}: ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && !/404|503/.test(m.text()) && problems.push(`${page.url()} (opened on ${path}): ${m.text()}`));
+  page.on("pageerror", (e) => problems.push(`${page.url()} (opened on ${path}): ${e.message}`));
   await page.goto(BASE + path);
   return page;
 }
@@ -72,7 +72,7 @@ async function crawl() {
 }
 
 async function header() {
-  const p = await open("/");
+  const p = await open("/platform");
   const btn = p.getByRole("button", { name: "Platform" });
   // React has to take over the page before a key press can count.
   await btn.evaluate(async (e) => { while (!Object.keys(e).some((k) => k.startsWith("__react"))) await new Promise((r) => setTimeout(r, 20)); });
@@ -90,7 +90,7 @@ async function header() {
   ok("dropdown link navigates and closes", !(await p.locator(".dropdown").count()));
   await p.context().close();
 
-  const m = await open("/", { w: 390, h: 844, hasTouch: true });
+  const m = await open("/pricing", { w: 390, h: 844, hasTouch: true });
   await m.getByRole("button", { name: "Open menu" }).tap();
   ok("mobile menu opens", await m.locator("#mobile-menu").isVisible());
   await m.locator("#mobile-menu summary", { hasText: "Platform" }).tap();
@@ -108,16 +108,25 @@ async function hero() {
     ok(`the home page is under two ${w}x${h} screens`, tall <= 0, `${tall}px too tall`);
     await v.context().close();
   }
+  const m = await open("/", { w: 390, h: 844, hasTouch: true });
+  await m.getByRole("button", { name: "Menu" }).tap();
+  ok("on a phone the sidebar opens from Menu", await m.getByRole("link", { name: "Sign in" }).isVisible());
+  await m.getByRole("button", { name: "New chat" }).tap();
+  ok("and New chat puts you in the box", await m.locator("#ask").evaluate((e) => e === document.activeElement));
+  await m.context().close();
   const p = await open("/");
   await p.locator(".offers button[aria-label=More]").click();
   ok("the offers move sideways", await p.waitForFunction(() => document.querySelector(".offers-row").scrollLeft > 200).then(() => true));
   await p.locator(".offers-row button").first().click();
-  ok("an offer starts a request in the chat", (await p.locator("#ask-hero").inputValue()) === "Write a quote for a customer: ");
-  ok("the background is drawn", await p.waitForSelector(".engraving[data-on]").then(() => true));
+  ok("an offer starts a request in the chat", (await p.locator("#ask").inputValue()) === "Write a quote for a customer: ");
+  await p.getByRole("button", { name: "Add files" }).click();
+  ok("adding a file asks for an account and leaves the chat open", (await p.innerText(".gate h2")).includes("files") && (await p.locator("#ask").isVisible()));
+  await p.getByRole("button", { name: "Not now" }).click();
+  ok("which can be put away", !(await p.locator(".gate").count()));
   await p.getByRole("button", { name: "Write my website" }).click();
-  ok("an example fills the box", (await p.locator("#ask-hero").inputValue()) === "Write my website: ");
-  await p.locator("#ask-hero").pressSequentially("a bakery");
-  await p.locator("#ask-hero").press("Enter");
+  ok("an example fills the box", (await p.locator("#ask").inputValue()) === "Write my website: ");
+  await p.locator("#ask").pressSequentially("a bakery");
+  await p.locator("#ask").press("Enter");
   await p.waitForURL("**/signup");
   ok("while the AI is off, a request leads to sign-up and is kept", (await p.evaluate(() => localStorage.getItem("mc-ask"))) === "Write my website: a bakery");
   const sent = await p.evaluate(() => JSON.stringify(window.dataLayer));
