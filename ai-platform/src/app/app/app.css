@@ -244,3 +244,22 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
 .upgrade h2 { font-size: 1.5rem; }
 .upgrade > p { margin-top: 10px; color: var(--fg-2); }
 .upgrade .upgrades { margin-top: 18px; }
+
+/* Check-up */
+.checkup-again { margin-left: 20px; }
+.findings { display: grid; }
+.findings > li { padding: 22px 0; border-top: 1px solid var(--line); max-width: 760px; }
+.findings h3 { font-size: 1.125rem; overflow-wrap: anywhere; }
+.findings p { margin-top: 6px; color: var(--fg-2); overflow-wrap: anywhere; }
+.findings dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 20px; margin-top: 14px; }
+.findings dt { color: var(--fg-2); }
+.findings dd { margin: 0; overflow-wrap: anywhere; }
+.finding-tags { display: block; margin-bottom: 4px; color: var(--fg-2); font-size: 0.875rem; }
+.finding-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 16px; }
+@media (max-width: 600px) {
+  .findings dl { grid-template-columns: 1fr; gap: 2px; }
+  .findings dd { margin-bottom: 8px; }
+}
+.more { width: 100%; }
+.more summary { cursor: pointer; min-height: 44px; padding: 10px 0; text-decoration: underline; text-underline-offset: 5px; }
+.more .stack { margin-top: 12px; }

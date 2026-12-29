@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Analytics } from "@/components/Analytics";
 import { Connect, connectResult } from "@/components/app/Connect";
 import { Submit } from "@/components/app/Forms";
+import { ProfileFields } from "@/components/app/ProfileFields";
 import { Registered } from "@/components/app/Registered";
 import { finishSetup, saveGoals, saveUse } from "@/lib/platform/actions";
 import { requireAccount } from "@/lib/platform/db";
@@ -55,6 +56,14 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
             <label htmlFor="goals">What you do, and what you want to be true in a few months</label>
             <textarea id="goals" name="goals" rows={6} defaultValue={account.goals} maxLength={2000} />
           </div>
+          {account.use_case !== "individual" && (
+            <details className="more">
+              <summary>Tell it more about the business (optional)</summary>
+              <div className="stack">
+                <ProfileFields profile={account.profile} />
+              </div>
+            </details>
+          )}
           <Submit kind="solid">Continue</Submit>
         </form>
       )}
@@ -85,6 +94,12 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
             <label htmlFor="goal">What does success look like?</label>
             <textarea id="goal" name="goal" rows={3} maxLength={1000} />
           </div>
+          {account.use_case !== "individual" && (
+            <label className="tick">
+              <input type="checkbox" name="next" value="assessment" defaultChecked />
+              Start with a business assessment
+            </label>
+          )}
           <Submit kind="solid">Open ModelCorp</Submit>
         </form>
       )}

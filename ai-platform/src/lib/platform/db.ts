@@ -1,4 +1,5 @@
 import "server-only";
+import type { Profile } from "@/config/checkup";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { redirect } from "next/navigation";
@@ -28,6 +29,7 @@ export type Account = {
   name: string;
   use_case: string | null;
   goals: string;
+  profile: Profile;
   onboarded_at: string | null;
   paused: boolean;
   plan: PlanId;

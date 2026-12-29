@@ -57,6 +57,9 @@ try {
   await p.click("button[value=business]");
   await p.fill("#name", "Acme Kitchens");
   await p.fill("#goals", "Remodel kitchens. Win more of the quotes we send.");
+  await p.click("details.more summary");
+  await p.fill("#competitors", "Birch & Co");
+  await shot(p, "setup-2");
   await p.click("text=Continue");
   await p.waitForURL(/step=3/);
   await p.click("button:has-text('Connect Gmail')");
@@ -505,6 +508,41 @@ try {
   await until(() => sql("select done from tasks where title='Call Cy'") === "t");
   ok("a task is finished in one click", sql("select done from tasks where title='Call Cy'") === "t");
 
+  console.log("Check-up");
+  await p.goto(work);
+  const found = (title, more = {}) => ({ title, happened: "Two quotes sat for weeks.", evidence: "Quote 0001, sent in March.", matters: "It's priced already.", importance: "low", basis: "verified", action: "Chase them", request: "Write the messages for my quiet quotes.", ...more });
+  await turn("Do my assessment", tools({ name: "save_findings", input: { findings: [found("Prices are lower than nearby shops", { basis: "estimate" }), found("Two people are waiting", { importance: "high", metric: "waiting_leads" })] } }));
+  ok("the AI knows what the owner said during setup", JSON.stringify(last().system).includes("Birch & Co"));
+  ok("findings are saved with today's number", sql("select count(*) from findings where metric='waiting_leads' and baseline is not null and chat_id is not null") === "1" && sql("select count(*) from findings") === "2", result());
+  sql("update findings set baseline=5 where metric='waiting_leads'");
+  sql(`update contacts set next_contact_on='2020-01-02' where name='Cy Diaz'`);
+  const waiting = sql("select business_numbers(account_id, current_date)->>'waiting_leads' from contacts where name='Cy Diaz'");
+  await p.click(".side a:has-text('Check-up')");
+  await p.waitForSelector(".findings");
+  const page = await p.innerText(".app-page");
+  ok("plain counting notices who is waiting", /waiting to hear from you/.test(page) && Number(waiting) >= 1, page);
+  ok("findings are listed most important first, with evidence and how sure", page.indexOf("Two people are waiting") < page.indexOf("Prices are lower") && page.includes("Quote 0001") && page.includes("An estimate"), page);
+  await shot(p, "checkup");
+  await p.locator(".findings li", { hasText: "Two people are waiting" }).locator("button", { hasText: "Chase them" }).click();
+  await p.waitForURL(/\/app\?ask=/);
+  ok("its button opens the next step in a chat", (await p.inputValue(".composer textarea")).startsWith("Write the messages for my quiet quotes."));
+  ok("and marks it under way", sql("select status from findings where metric='waiting_leads'") === "working");
+  await p.goto(`${BASE}/app/checkup`);
+  const after = (await p.innerText(".app-page")).split("Did it help?")[1] ?? "";
+  ok("then and now are shown side by side", after.includes("5 on") && after.includes(`${waiting} now`) && after.includes("Better"), after);
+  await p.locator(".findings li", { hasText: "Prices are lower" }).locator("button", { hasText: "Not useful" }).click();
+  ok("one that isn't useful goes away", await until(async () => !(await p.innerText(".app-page")).includes("Prices are lower")));
+  await p.goto(work);
+  await turn("Is it working?", tools({ name: "business_overview", input: {} }));
+  ok("the AI can compare then with now", result().includes("baseline") && result().includes("watched_numbers"), result().slice(0, 900));
+  const mineToo = sql("select id from findings where metric='waiting_leads'");
+  sql("update findings set account_id=(select account_id from members where email='stranger@example.com')");
+  await turn("Close it", tools({ name: "update_finding", input: { id: mineToo, status: "done" } }));
+  ok("nobody can change another account's finding", sql("select status from findings where metric='waiting_leads'") === "working", result());
+  await p.goto(`${BASE}/app/checkup`);
+  ok("or see it", !(await p.innerText(".app-page")).includes("Two people are waiting"));
+  sql(`update findings set account_id='${acct}'`);
+
   console.log("Card payments");
   const connectEvent = async (type, object, { account = "acct_1", secret = "whsec_connect", livemode = false } = {}) => {
     const body = JSON.stringify({ id: "evt", object: "event", type, account, livemode, data: { object } });
@@ -926,7 +964,7 @@ try {
 
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/", "/platform", "/pricing", "/signup", "/app", `/app/c/${chat}`, "/app/today", "/app/customers", `/app/customers/${bo}`, "/app/bookings", "/book/acme-visits", formUrl.slice(BASE.length), `/booking/${bk.token}`, `/i/${card4.token}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
+    const pages = ["/", "/platform", "/pricing", "/signup", "/app", `/app/c/${chat}`, "/app/today", "/app/checkup", "/app/customers", `/app/customers/${bo}`, "/app/bookings", "/book/acme-visits", formUrl.slice(BASE.length), `/booking/${bk.token}`, `/i/${card4.token}`, "/app/money", "/app/money/new?kind=quote", `/app/money/${q}`, `/i/${token}`, "/app/chats", "/app/projects", "/app/documents", `/app/documents/${site}`, "/app/connections", "/app/activity", "/app/settings", "/app/admin"];
     await Promise.all(
       [1440, 390, 320].map(async (w) => {
         const v = await p.context().newPage();

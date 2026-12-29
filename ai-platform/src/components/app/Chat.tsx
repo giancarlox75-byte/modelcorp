@@ -34,11 +34,12 @@ export function NewChat({ models, projectId, project, use, blocked, upgrade, ask
   // Typed on the home page before signing up.
   useEffect(() => {
     try {
+      if (ask) return; // They chose something else. What they typed waits for the next new chat.
       const saved = localStorage.getItem("mc-ask");
       localStorage.removeItem("mc-ask");
       if (saved) setText(saved);
     } catch {}
-  }, []);
+  }, [ask]);
   const send = async () => {
     setBusy(true);
     try {

@@ -57,7 +57,7 @@ export const modules: Module[] = [
     name: "Model Business Intelligence",
     status: "available",
     line: "Finds what you're missing.",
-    summary: "Ask it to look at your business. It searches your records, the apps you connected and the web, then tells you what's slipping, what to do first and how sure it is.",
+    summary: "Ask it to look at your business. It searches your records, the apps you connected and the web, then lists what's slipping on your Check-up page: the evidence, how sure it is, and a button to start fixing it.",
     ask: "Look at my business and find what I'm missing.",
     why: "A dashboard shows you numbers and leaves the thinking to you. ModelCorp does the reading, then hands you a short list and offers to do the first item.",
     capabilities: [
@@ -65,6 +65,7 @@ export const modules: Module[] = [
       ["Money", "Late invoices, rising costs and subscriptions you forgot."],
       ["Customers", "Who might buy again, and who is drifting away."],
       ["Competitors", "What they offer and charge, from public pages."],
+      ["Did it work?", "The number when a problem was found, next to the number now."],
       ["Blind spots", "What it can't see from here, said out loud."],
     ],
   },

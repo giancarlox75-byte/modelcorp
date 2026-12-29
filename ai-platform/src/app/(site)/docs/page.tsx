@@ -18,6 +18,8 @@ export default function DocsPage() {
         </ol>
         <h2 id="chat">Chats and projects</h2>
         <p>A project keeps a goal together with its chats, documents and memory. ModelCorp remembers lasting facts, such as what you sell or when you deliver. You can read them and delete any of them in Settings.</p>
+        <h2 id="checkup">Check-up</h2>
+        <p>Ask for a business assessment and ModelCorp looks at your records, your connected apps and the web, then saves a report. What it finds goes on your Check-up page, most important first, with the evidence, how sure it is, and a button that starts the next step. The same page watches your own records for late invoices, quiet quotes and waiting leads without using credits. Once you start on something that can be counted, it shows the number then and now.</p>
         <h2 id="files">Files</h2>
         <p>Press Attach, or drop files on the chat box. ModelCorp reads PDFs, photos, Word, Excel, CSV and text files, up to 10 MB each. They&rsquo;re kept in Documents, so you can use them again.</p>
         <h2 id="business">Customers, tasks and money</h2>

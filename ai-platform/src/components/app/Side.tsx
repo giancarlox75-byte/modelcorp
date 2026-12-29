@@ -50,6 +50,7 @@ export function SideFrame({ home, start, links, chats, children }: { home: strin
 
 const links: SideLink[] = [
   ["Today", "/app/today", "today"],
+  ["Check-up", "/app/checkup", "checkup"],
   ["Customers", "/app/customers", "customers"],
   ["Bookings", "/app/bookings", "bookings"],
   ["Money", "/app/money", "money"],

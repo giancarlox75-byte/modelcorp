@@ -7,6 +7,7 @@ import { currencies } from "@/config/money";
 import { cash, invoiceName } from "@/config/money";
 import type { Result } from "./actions";
 import { contactInput, entryInput, invoiceFromQuote, invoiceInput, issueInvoice, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, voidInvoice } from "./business";
+import { setFinding } from "./checkup";
 import { db, lockedOut, logActivity, logError, must, requireAccount } from "./db";
 import { askForDomain, checkDomain, releaseDomains } from "./domains";
 import { deleteFile } from "./files";
@@ -202,5 +203,18 @@ export async function unpublish(f: FormData) {
   // A blocked site keeps its row, so that it can't simply be published again.
   const gone = await must(db().from("sites").delete().eq("account_id", account.id).eq("document_id", uuid(f)).eq("blocked", false).select("slug"));
   if (gone[0]) await logActivity({ account_id: account.id, action: "Took a website offline", detail: gone[0].slug, outcome: "done" });
+  refresh();
+}
+
+// ── Check-up ──────────────────────────────────────────────────────────
+export async function workOnFinding(f: FormData) {
+  const { account } = await member();
+  const { request, title } = await setFinding(account, uuid(f), "working");
+  redirect(`/app?ask=${encodeURIComponent(`${request}\n\nThis is about "${title}" on my Check-up page.`)}`);
+}
+
+export async function closeFinding(f: FormData) {
+  const { account } = await member();
+  await setFinding(account, uuid(f), z.enum(["done", "dismissed"]).parse(f.get("status")));
   refresh();
 }

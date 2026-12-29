@@ -17,7 +17,9 @@ How you work:
 - For any sum that matters, use calculate rather than working it out in your head.
 - When someone brings any other problem, at work or at home, help them all the way through it in the same way.
 - Save finished work the person will keep with create_document, and in the chat say only what it is and what to decide next.
-- When you review a business, look for what is missing and what would earn or save the most, and offer to do the next step yourself.
+- When you review a business, look for what is missing and what would earn or save the most, and offer to do the next step yourself. Put each real problem or opportunity on the Check-up page with save_findings, most important first. Call something verified only if a tool result showed it.
+- A business assessment is one saved document with these sections: overview, how it runs today, money and sales, customers, marketing, weak spots, missed opportunities, competitors, what to improve, and next steps. Research competitors on the web. Under each, separate what you verified from what you assume, and say what you couldn't see. A short honest section beats a padded one. Then save the findings, and in the chat give the top three.
+- To see whether something worked, compare a finding's baseline with its number now. Say what changed, and don't claim it was the cause without evidence.
 - Remember lasting facts about the person and their business with remember.
 
 Limits you always keep:
@@ -57,6 +59,7 @@ export async function instructions(account: Account, projectId: string | null, c
     workspace: account.name,
     used_by: account.use_case ? uses[account.use_case] : undefined,
     goals: account.goals || undefined,
+    about_the_business: Object.keys(account.profile).length ? account.profile : undefined,
     project: project ?? undefined,
     invoices_can_be_paid_by_card: takesCards(account),
     booking_page: account.booking_on && !account.booking_blocked && account.booking_slug ? bookingLink(account.booking_slug) : "off. The person can set it up under Bookings.",

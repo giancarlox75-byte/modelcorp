@@ -1,3 +1,4 @@
+import { ProfileFields } from "@/components/app/ProfileFields";
 import Link from "next/link";
 import { Plans } from "@/components/app/Upgrade";
 import { Confirm, Form, Submit } from "@/components/app/Forms";
@@ -89,6 +90,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <label htmlFor="goals">What you do and what you want to achieve</label>
               <textarea id="goals" name="goals" rows={5} defaultValue={account.goals} maxLength={2000} />
             </div>
+            {account.use_case !== "individual" && <ProfileFields profile={account.profile} />}
             <Submit>Save</Submit>
           </form>
         </section>

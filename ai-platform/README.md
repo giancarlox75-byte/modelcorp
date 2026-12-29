@@ -14,7 +14,7 @@ With no settings filled in, the site works and the forms say accounts aren't ope
 
 Do these in order. Each one switches on as soon as its settings are present.
 
-1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` then `0002_business.sql`, `0003_selling.sql` and `0004_try.sql` in its SQL editor, in that order. The second also makes the private storage space for files. Keep *Confirm email* switched on: people sign in with an emailed link, and sessions made with a password are refused. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
+1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` then `0002_business.sql`, `0003_selling.sql`, `0004_try.sql` and `0005_checkup.sql` in its SQL editor, in that order. The second also makes the private storage space for files. Keep *Confirm email* switched on: people sign in with an emailed link, and sessions made with a password are refused. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour.
 2. **AI.** Add an Anthropic API key, and set a monthly spending limit in the Anthropic console. Add OpenAI or Gemini as a backup if you like. The default Claude model requires the provider's standard 30-day data retention.
    Visitors can send three messages on the home page before opening an account. That costs you money, so it stops for the day at `TRY_DAILY_DOLLARS` (5 if blank). `/app/admin` shows how many tried it and how many opened an account.
 3. **Billing.** In Stripe, create the Pro and Business products with a monthly and an annual price each, matching `src/config/plans.ts`. Point a webhook at `<site>/api/stripe` for `customer.subscription.created`, `.updated` and `.deleted`. In the customer portal settings, allow switching between the four prices and cancelling at the end of the period.
@@ -56,6 +56,7 @@ Do these in order. Each one switches on as soon as its settings are present.
 - `src/lib/platform/prompt.ts`: how the AI behaves
 - `src/lib/platform/models.ts`: AI models and what they cost
 - `src/lib/platform/business.ts`: rules for customers, tasks, quotes, invoices and money
+- `src/config/checkup.ts`: what the Check-up page notices by itself, the numbers it watches and the assessment request
 - `src/lib/platform/files.ts`, `sites.ts`: files and live websites
 - `src/lib/platform/payments.ts`, `domains.ts`, `booking.ts`: card payments, own domains and online booking
 - `src/lib/platform/tools.ts`: what the AI can do, and what needs approval

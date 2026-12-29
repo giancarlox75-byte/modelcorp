@@ -5,6 +5,7 @@ import { cash, invoiceName } from "@/config/money";
 import { contactInput, entryInput, findContacts, getInvoice, invoiceInput, invoiceLink, issueInvoice, report, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, summary, taskInput, type Invoice } from "./business";
 import { addBusy, bookingsBetween } from "./booking";
 import { calculate } from "./calc";
+import { findingInput, findings, numbers, saveFindings, setFinding } from "./checkup";
 import { addDays, local, moment, today } from "./clock";
 import { db, must, type Account } from "./db";
 import { readFileText, saveFile } from "./files";
@@ -36,6 +37,8 @@ export const toolLabels: Record<string, string> = {
   calculate: "Calculate",
   create_picture: "Make a picture",
   business_overview: "Check your business",
+  save_findings: "Add to your Check-up page",
+  update_finding: "Update your Check-up page",
   find_customers: "Look up customers",
   save_customers: "Save customers",
   save_tasks: "Save tasks",
@@ -140,7 +143,7 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
       },
     }),
   };
-  Object.assign(own, businessTools(account));
+  Object.assign(own, businessTools(account, chatId));
   const image = imageModel();
   if (image)
     own.create_picture = tool({
@@ -166,7 +169,7 @@ export async function buildTools({ account, chatId, projectId, signal }: Ctx) {
 }
 
 /** The customer's own records. Saving them needs no approval; anything other people will see does. */
-function businessTools(account: Account): ToolSet {
+function businessTools(account: Account, chatId: string): ToolSet {
   const id = z.uuid().optional().describe("Only to change an existing one");
   const some = (o: z.ZodRawShape, required: string[]) => z.object(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, required.includes(k) ? v : (v as z.ZodType).optional()])));
   const show = (i: Invoice) => ({ id: i.id, title: invoiceName(i), kind: i.kind, status: i.status, customer: i.customer_name, email: i.customer_email || undefined, total: cash(i.total_cents, i.currency), issued_on: i.issued_on, due_on: i.due_on, ...(i.status === "draft" ? {} : { link: invoiceLink(i) }) });
@@ -189,9 +192,25 @@ function businessTools(account: Account): ToolSet {
         }),
     }),
     business_overview: tool({
-      description: "What needs attention now in the customer's own records: open tasks, people to get back to, unpaid invoices, open quotes, customer counts and this month's money. Amounts end in _cents.",
+      description: "What needs attention now in the customer's own records: open tasks, people to get back to, unpaid invoices, open quotes, customer counts and this month's money. Also the numbers the Check-up page watches (sales_30_days, costs_30_days and overdue_money are in cents), and each finding already on that page with its number when found (baseline) and now. Amounts end in _cents.",
       inputSchema: z.object({}),
-      execute: () => summary(account),
+      execute: async () => {
+        const [s, now, list] = await Promise.all([summary(account), numbers(account), findings(account)]);
+        return { ...s, watched_numbers: now, findings: list.slice(0, 40).map((f) => ({ id: f.id, title: f.title, status: f.status, importance: f.importance, found_on: f.created_at.slice(0, 10), ...(f.metric && { metric: f.metric, baseline: f.baseline, now: now[f.metric] }) })) };
+      },
+    }),
+    save_findings: tool({
+      description: "Put problems and opportunities you found on the customer's Check-up page, each with its evidence and a button for the next step. Check business_overview first so nothing is listed twice.",
+      inputSchema: z.object({ findings: z.array(findingInput).min(1).max(12) }),
+      execute: async ({ findings }) => ({ saved: await saveFindings(account, chatId, findings) }),
+    }),
+    update_finding: tool({
+      description: "Change where a finding on the Check-up page stands: working when you start on it, done once it is fixed, dismissed if it turned out not to matter.",
+      inputSchema: z.object({ id: z.uuid(), status: z.enum(["working", "done", "dismissed"]) }),
+      execute: async ({ id, status }) => {
+        const { request: _r, ...f } = await setFinding(account, id, status);
+        return f;
+      },
     }),
     find_customers: tool({
       description: "Find people in the customer list by part of a name, email, company, phone or note. Leave search empty for the most recent.",

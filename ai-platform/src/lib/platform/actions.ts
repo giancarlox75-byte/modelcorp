@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { ASSESSMENT, profileFields } from "@/config/checkup";
 import { connectors } from "@/config/connectors";
 import { getPlan } from "@/config/plans";
 import { getSupabase } from "@/lib/supabase";
@@ -41,9 +42,12 @@ export async function saveUse(f: FormData) {
   redirect("/app/welcome?step=2");
 }
 
+/** Forms without these questions leave the answers alone. */
+const profile = (f: FormData) => (f.has("industry") ? { profile: Object.fromEntries(profileFields.map(([k]) => [k, text(f, k, 300)]).filter(([, v]) => v)) } : {});
+
 export async function saveGoals(f: FormData) {
   const { account } = await owner();
-  await must(db().from("accounts").update({ name: text(f, "name", 80) || "My workspace", goals: text(f, "goals", 2000) }).eq("id", account.id).select("id"));
+  await must(db().from("accounts").update({ name: text(f, "name", 80) || "My workspace", goals: text(f, "goals", 2000), ...profile(f) }).eq("id", account.id).select("id"));
   if (f.get("from") === "settings") return revalidatePath("/app/settings");
   redirect("/app/welcome?step=3");
 }
@@ -55,7 +59,8 @@ export async function finishSetup(f: FormData) {
   await must(db().from("accounts").update({ onboarded_at: new Date().toISOString() }).eq("id", account.id).select("id"));
   // They picked a paid plan on the pricing page: take them to it.
   if (setup().billing && getPlan(user.interest)?.price.monthly) redirect("/app/settings#plan");
-  redirect(project ? `/app?project=${project.id}` : "/app");
+  const q = new URLSearchParams({ ...(project && { project: project.id }), ...(f.get("next") === "assessment" && { ask: ASSESSMENT }) });
+  redirect(q.size ? `/app?${q}` : "/app");
 }
 
 // ── Chats, projects, documents, memory ────────────────────────────────
