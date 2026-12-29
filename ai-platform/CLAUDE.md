@@ -30,7 +30,7 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 ## Rules for the site
 
 - Line: "Say what you want done. ModelCorp does it."
-- The home page is one screen: the line, the chat box, a few examples. Don't add sections to it; they belong on other pages.
+- The home page is short: the line and the chat on the first screen, then one sideways row of what it offers (`Offers.tsx`). Don't add sections to it; they belong on other pages.
 - Black (#0a0a0a) and white only. Space Grotesk. No accent colour, gradients or glow.
 - The look: black pages with soft off-white (#ececec) text, never large white areas. Only documents, invoices and approvals look like paper. Fine engraved lines (`src/components/Engraving.tsx`), like a banknote, flow around one large ask box. Corners are soft: 14px buttons, 24px panels.
 - Name an AI model as usable only if it's in `aiModels` in `src/config/models.ts`. Others are "planned".

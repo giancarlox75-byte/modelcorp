@@ -298,3 +298,12 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
 .upgrade h2 { font-size: 1.5rem; }
 .upgrade > p { margin-top: 10px; color: var(--fg-2); }
 .upgrade .upgrades { margin-top: 18px; }
+
+/* The chat looks like the one on the home page. */
+.said { background: #343434; border-radius: 22px 22px 6px; }
+.turn-assistant { position: relative; padding-left: 50px; }
+.turn-assistant::before { content: "m" / ""; position: absolute; left: 0; top: -3px; display: grid; place-items: center; width: 36px; height: 36px; padding-bottom: 3px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: 20px; font-weight: 500; line-height: 1; letter-spacing: -0.06em; }
+@media (max-width: 699px) {
+  .turn-assistant { padding-left: 0; }
+  .turn-assistant::before { display: none; }
+}

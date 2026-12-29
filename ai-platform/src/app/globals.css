@@ -467,7 +467,7 @@ details[open] > summary svg {
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  min-height: calc(100svh - var(--header) - 62px);
+  min-height: calc(100svh - var(--header) - 110px);
   padding: 32px 0;
   overflow: clip;
 }
@@ -580,54 +580,190 @@ details[open] > summary svg {
   border-color: var(--fg);
 }
 
-/* Once someone sends a message, the page becomes the conversation. */
-.hero[data-talking] {
-  padding: 40px 0 0;
+.ask-box .btn {
+  flex: none;
+  width: 50px;
+  min-height: 50px;
+  padding: 0;
 }
-.hero[data-talking] > .wrap {
-  justify-content: flex-start;
+.room {
+  width: 100%;
+  max-width: 760px;
+}
+
+/* Once someone sends a message, the box opens into a chat window. */
+.hero[data-talking] {
+  min-height: 0;
+  padding: 24px 0;
+}
+.hero[data-talking] .room {
+  display: flex;
+  flex-direction: column;
+  max-width: 880px;
+  height: calc(100dvh - var(--header) - 96px);
+  min-height: 440px;
+  border: 1px solid var(--line-2);
+  border-radius: 28px;
+  background: #0e0e0e;
   text-align: left;
+  overflow: clip;
+  animation: open-room 0.45s var(--out);
+}
+@keyframes open-room {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+}
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding-bottom: 3px;
+  border-radius: 50%;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.room-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raise);
+  line-height: 1.3;
+}
+.room-head p > b,
+.room-head p > span {
+  display: block;
+}
+.room-head p > span {
+  font-size: 14px;
+  color: var(--fg-2);
+}
+.room-head .room-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--fg-2);
+}
+.room-left > span {
+  display: flex !important;
+  gap: 5px;
+}
+.room-left i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--fg-2);
+  border-radius: 50%;
+}
+.room-left i[data-on] {
+  background: var(--fg);
+  border-color: var(--fg);
+}
+.room-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 24px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.room-scroll:focus-visible {
+  outline-offset: -3px;
 }
 .talk {
   display: grid;
-  gap: 28px;
-  width: 100%;
-  max-width: 760px;
+  gap: 18px;
 }
 .talk > li {
+  display: flex;
+  align-items: end;
+  gap: 10px;
   min-width: 0;
+  animation: say 0.35s var(--out);
 }
-.talk-user p {
-  width: fit-content;
-  max-width: 88%;
-  margin-left: auto;
+@keyframes say {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.talk-user {
+  justify-content: flex-end;
+}
+.bubble {
+  min-width: 0;
+  max-width: min(84%, 620px);
   padding: 12px 18px;
-  background: #1e1e1e;
-  border-radius: 18px;
-  white-space: pre-wrap;
+  border-radius: 22px;
   overflow-wrap: anywhere;
 }
-.talk-state {
-  width: 100%;
-  max-width: 760px;
-  min-height: 26px;
-  margin-top: 14px;
-  color: var(--fg-2);
+.talk-user .bubble {
+  background: #343434;
+  border-bottom-right-radius: 6px;
+  white-space: pre-wrap;
+}
+.talk-assistant .bubble {
+  background: #1b1b1b;
+  border-bottom-left-radius: 6px;
+}
+.typing {
+  display: flex;
+  gap: 6px;
+  padding: 19px 20px;
+}
+.typing i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fg-2);
+  animation: typing 1.2s infinite;
+}
+.typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+}
+.room .asks {
+  justify-content: flex-start;
+  margin: 16px 0 0 46px;
 }
 .hero[data-talking] .ask {
-  margin-top: auto;
-  padding: 14px 0 18px;
+  max-width: none;
+  margin: 0;
+  padding: 14px 16px 12px;
+  border-top: 1px solid var(--line);
 }
-.hero[data-talking] .ask:has(form > .ask-box) {
-  position: sticky;
-  bottom: 0;
-  background: var(--bg);
+.hero[data-talking] .ask[hidden] {
+  display: none;
 }
 .hero[data-talking] .ask-note {
+  margin-top: 9px;
   text-align: center;
 }
-.talk-end {
-  scroll-margin-bottom: 24px;
+.talk .gate {
+  flex: 1;
+  border-bottom-left-radius: 6px;
 }
 .gate {
   padding: clamp(22px, 3vw, 34px);
@@ -662,9 +798,38 @@ details[open] > summary svg {
   .gate form {
     grid-template-columns: 1fr;
   }
-  .hero {
-    min-height: calc(100svh - var(--header) - 102px);
+  .hero:not([data-talking]) {
+    min-height: calc(100svh - var(--header) - 90px);
     padding: 20px 0;
+  }
+  .hero[data-talking] {
+    padding: 0;
+  }
+  .hero[data-talking] > .wrap {
+    padding: 0;
+  }
+  .hero[data-talking] .room {
+    height: calc(100dvh - var(--header));
+    border: 0;
+    border-radius: 0;
+  }
+  .room-head {
+    padding: 11px 16px;
+  }
+  .room-left > span {
+    display: none !important;
+  }
+  .room-scroll {
+    padding: 18px 14px;
+  }
+  .talk .face {
+    display: none;
+  }
+  .bubble {
+    max-width: 90%;
+  }
+  .room .asks {
+    margin-left: 0;
   }
   .hero h1 span {
     display: inline;
@@ -673,8 +838,149 @@ details[open] > summary svg {
     padding: 12px 6px;
     font-size: 1.06rem;
   }
-  .ask-box .btn {
-    padding: 0 18px;
+}
+
+/* ─── What it offers: one row, moved sideways ────────────────────────── */
+.offers {
+  padding: 34px 0 44px;
+  border-top: 1px solid var(--line);
+}
+.offers-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.offers h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.3rem);
+}
+.offers-head > div {
+  display: flex;
+  gap: 8px;
+}
+.offers-head .btn {
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+.offers-row {
+  --side: max(clamp(20px, 3.4vw, 48px), calc((100vw - 1440px) / 2 + 48px));
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(300px, 78vw);
+  gap: 14px;
+  margin-top: 24px;
+  padding: 4px var(--side) 14px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--side);
+  scrollbar-width: none;
+}
+.offers-row::-webkit-scrollbar {
+  display: none;
+}
+.offers-row:focus-visible {
+  outline-offset: -2px;
+}
+.offers-row > li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 14px 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--raise);
+  scroll-snap-align: start;
+  transition: border-color 0.2s;
+}
+.offers-row > li:hover {
+  border-color: var(--line-2);
+}
+.offers-row h3 {
+  margin: 18px 6px 0;
+  font-size: 1.3rem;
+}
+.offers-row > li > p {
+  margin: 8px 6px 16px;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--fg-2);
+}
+.offers-row > li > .textlink {
+  margin: auto 6px 0;
+  font-size: 15px;
+}
+.offer-pic {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 158px;
+  padding: 18px;
+  border-radius: 14px;
+  background: repeating-linear-gradient(172deg, transparent 0 7px, #262626 7px 8px), var(--black);
+  font-size: 14px;
+  line-height: 1.3;
+}
+.offer-pic p {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #1f1f1f;
+}
+.offer-pic p span {
+  color: #c4c4c4;
+}
+.offer-pic i,
+.offer-pic em,
+.offer-pic s {
+  font-style: normal;
+  text-decoration: none;
+}
+.offer-pic div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.offer-pic s {
+  width: fit-content;
+  padding: 5px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--black);
+}
+.offer-pic s[data-on],
+.offer-pic em {
+  border-color: var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+}
+.offer-pic em {
+  padding: 9px;
+  border-radius: 9px;
+  text-align: center;
+  font-weight: 500;
+}
+.offer-pic strong {
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+.offers-end {
+  margin-top: 14px;
+  font-size: 15px;
+}
+.offers-end > span {
+  float: right;
+  color: var(--fg-2);
+}
+@media (max-width: 799px) {
+  .offers-end > span {
+    display: block;
+    float: none;
+    margin-top: 6px;
   }
 }
 

@@ -104,11 +104,15 @@ async function header() {
 async function hero() {
   for (const [w, h] of [[1440, 900], [1280, 720], [390, 844]]) {
     const v = await open("/", { w, h });
-    const tall = await v.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-    ok(`the home page fits one ${w}x${h} screen`, tall <= 0, `${tall}px too tall`);
+    const tall = await v.evaluate(() => document.documentElement.scrollHeight - innerHeight * 2);
+    ok(`the home page is under two ${w}x${h} screens`, tall <= 0, `${tall}px too tall`);
     await v.context().close();
   }
   const p = await open("/");
+  await p.locator(".offers button[aria-label=More]").click();
+  ok("the offers move sideways", await p.waitForFunction(() => document.querySelector(".offers-row").scrollLeft > 200).then(() => true));
+  await p.locator(".offers-row button").first().click();
+  ok("an offer starts a request in the chat", (await p.locator("#ask-hero").inputValue()) === "Write a quote for a customer: ");
   ok("the background is drawn", await p.waitForSelector(".engraving[data-on]").then(() => true));
   await p.getByRole("button", { name: "Write my website" }).click();
   ok("an example fills the box", (await p.locator("#ask-hero").inputValue()) === "Write my website: ");

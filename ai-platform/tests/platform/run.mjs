@@ -851,7 +851,7 @@ try {
     v.on("pageerror", (e) => problems.push(`visitor ${v.url()}: ${e.message}`));
     v.on("console", (m) => m.type() === "error" && !/status of [45]\d\d/.test(m.text()) && problems.push(`visitor ${v.url()}: ${m.text()}`));
     const ask = async (t) => { await v.fill("#ask-hero", t); await v.press("#ask-hero", "Enter"); };
-    const replies = (n) => until(async () => (await v.locator(".talk-assistant").count()) === n && (await v.innerText(".talk-state")) === "");
+    const replies = (n) => until(async () => (await v.locator(".talk-assistant").count()) === n && (await v.textContent(".talk-state")) === "");
     const before = ai.reply;
     const spent = () => sql("select coalesce(sum(cost_micros),0) from usage");
     const usage = spent();
@@ -860,7 +860,7 @@ try {
     ai.reply = () => ({ text: "Here's a **quote** you can send Ana.\n\n| Item | Price |\n|---|---|\n| Two oak shelves | $480 |" });
     await ask("Write Ana a quote for two shelves");
     ok("a visitor gets an answer without an account", (await replies(1)) && (await v.innerText(".talk-assistant")).includes("$480") && (await v.waitForSelector(".talk-assistant strong").then(() => true)));
-    ok("and sees how many messages are left", (await v.innerText(".ask-note")).includes("2 free messages left"));
+    ok("and sees how many messages are left", (await v.innerText(".room-left")).includes("2 of 3 free messages left"));
     await shot(v, "home-chat");
     const call = log.ai.filter((x) => x.at === "anthropic").at(-1);
     ok("the visitor chat has no tools, a short limit and its own rules", !call.tools?.length && call.max_tokens <= 2000 && JSON.stringify(call.system).includes("doesn't have an account"), JSON.stringify(call).slice(0, 400));
@@ -880,7 +880,7 @@ try {
     await ask("Now add delivery");
     await v.waitForSelector(".gate");
     ok("the AI remembers the conversation", JSON.stringify(log.ai[count].messages).includes("two shelves"));
-    ok("after three messages it asks for a free account, with the price of more", /free/i.test(await v.innerText(".gate")) && (await v.innerText(".gate")).includes("$29") && (await v.locator("#ask-hero").count()) === 0);
+    ok("after three messages it asks for a free account, with the price of more", /free/i.test(await v.innerText(".gate")) && (await v.innerText(".gate")).includes("$29") && !(await v.locator("#ask-hero").count()));
     await shot(v, "home-gate");
     const post = (o = {}, body = { text: "More" }) => v.evaluate(([o, b]) => fetch("/api/try", { method: "POST", body: JSON.stringify(b), ...o }).then(async (r) => [r.status, (await r.json().catch(() => ({}))).reason]), [o, body]);
     ok("the server keeps the limit too", String(await post()) === "429,visitor");
