@@ -10,6 +10,8 @@ import type { Result } from "./actions";
 import { canAutomate, repeatInvoice } from "./automation";
 import { contactInput, entryInput, invoiceFromQuote, invoiceInput, issueInvoice, saveContacts, saveEntries, saveInvoice, saveTasks, setPaid, voidInvoice } from "./business";
 import { setFinding } from "./checkup";
+import { competitorInput, saveCompetitors } from "./competitors";
+import { reportEvery, reportHours, type ReportEvery } from "@/config/report";
 import { db, lockedOut, logActivity, logError, must, requireAccount } from "./db";
 import { askForDomain, checkDomain, releaseDomains } from "./domains";
 import { deleteFile } from "./files";
@@ -218,6 +220,35 @@ export async function workOnFinding(f: FormData) {
 export async function closeFinding(f: FormData) {
   const { account } = await member();
   await setFinding(account, uuid(f), z.enum(["done", "dismissed"]).parse(f.get("status")));
+  refresh();
+}
+
+// ── The regular report and competitors ────────────────────────────────
+export async function saveReportTime(_: Result, f: FormData): Promise<Result> {
+  const { account, role } = await member();
+  if (role !== "owner") return { error: "Only the owner can change this." };
+  const d = z.object({ report_every: z.enum(Object.keys(reportEvery) as [ReportEvery]), report_hour: z.coerce.number().refine((h) => reportHours.includes(h)) }).safeParse({ report_every: f.get("every"), report_hour: f.get("hour") });
+  if (!d.success) return { error: "Choose how often and what time." };
+  await must(db().from("accounts").update(d.data).eq("id", account.id).select("id"));
+  refresh();
+  return { ok: d.data.report_every === "off" ? "It's off." : "Saved." };
+}
+
+export async function addCompetitor(_: Result, f: FormData): Promise<Result> {
+  const { account } = await member();
+  const site = text(f, "website", 500);
+  try {
+    await saveCompetitors(account, [competitorInput.parse({ name: text(f, "name", 120), website: site && !/^https?:\/\//i.test(site) ? `https://${site}` : site, notes: "" })].map(({ notes: _n, ...c }) => c));
+  } catch (e) {
+    return why(e, "Check the name and the web address.");
+  }
+  refresh();
+  return { ok: "Saved." };
+}
+
+export async function removeCompetitor(f: FormData) {
+  const { account } = await member();
+  await must(db().from("competitors").delete().eq("account_id", account.id).eq("id", uuid(f)).select("id"));
   refresh();
 }
 

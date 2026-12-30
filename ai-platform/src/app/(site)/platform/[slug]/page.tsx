@@ -30,7 +30,7 @@ export default async function ModulePage({ params }: Props) {
       <PageBody>
         {m.slug === "agents" ? (
           <>
-            <h2>Five specialists. One chat in charge.</h2>
+            <h2>Eleven specialists. One chat in charge.</h2>
             <p style={{ margin: "20px 0 28px" }}>{m.why}</p>
             <AgentsTable />
           </>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Form, Submit } from "@/components/app/Forms";
 import { cash, invoiceName } from "@/config/money";
 import { lasts } from "@/config/products";
+import { reportNames } from "@/config/report";
 import { products } from "@/lib/platform/products";
 import { summary } from "@/lib/platform/business";
 import { addTask, finishTask } from "@/lib/platform/business-actions";
@@ -26,6 +27,9 @@ export default async function Today() {
       <p className="lead">What needs you, from your tasks, customers and invoices.</p>
       <Link href={`/app?ask=${encodeURIComponent("Look at my business today. What should I do first, and what can you do for me?")}`} className="btn btn-solid btn-sm">
         Ask what to do first
+      </Link>
+      <Link href="/app/today/report" className="textlink checkup-again">
+        {account.report_every === "off" ? "Get a morning report" : reportNames[account.report_every]}
       </Link>
 
       {bookings.length > 0 && (

@@ -64,7 +64,9 @@ export const modules: Module[] = [
       ["Sales and follow-up", "Quotes, inquiries and conversations that went quiet."],
       ["Money", "Late invoices, rising costs and subscriptions you forgot."],
       ["Customers", "Who might buy again, and who is drifting away."],
-      ["Competitors", "What they offer and charge, from public pages."],
+      ["Competitors", "Save the ones that matter. It records what changed, with the date and a link."],
+      ["Morning report", "What's new, what's on today and what to do first, made from your records. It uses no credits."],
+      ["Results", "Money that came in after a reminder, and from people who found you through your website, kept apart from money that's only possible."],
       ["Did it work?", "The number when a problem was found, next to the number now."],
       ["Blind spots", "What it can't see from here, said out loud."],
     ],
@@ -117,6 +119,7 @@ export const modules: Module[] = [
     ask: "Research this industry and tell me whether it's worth entering.",
     why: "A specialist with one job and a clear brief does better work than one assistant juggling all of it. None of them can touch your apps, so you never have to wonder which one sent the email.",
     capabilities: [
+      ["Only when it helps", "A small question gets a straight answer. Specialists join when the work needs them."],
       ["Clear briefs", "Each specialist gets one job, and only what it needs to know."],
       ["Side by side", "Independent pieces of work run at the same time."],
       ["A second look", "A reviewer can check the work for errors before you see it."],
@@ -215,6 +218,12 @@ export const agents: Agent[] = [
   { name: "Analyst", does: "Works through numbers and options, and shows the calculation.", uses: "Its brief and the web", never: "Hides an assumption" },
   { name: "Strategist", does: "Recommends one course, says why, and lists the first steps.", uses: "Its brief and the web", never: "Hands you a menu and walks away" },
   { name: "Writer", does: "Writes clear copy in your voice.", uses: "Its brief and the web", never: "Invents quotes, reviews or figures" },
+  { name: "Sales", does: "Plans follow-ups and gets quotes answered.", uses: "Its brief and the web", never: "Contacts anyone itself" },
+  { name: "Marketing", does: "Plans campaigns for small budgets, with the number that shows if they worked.", uses: "Its brief and the web", never: "Makes up results or reviews" },
+  { name: "Finance", does: "Looks at cash, prices, margins and costs, and shows every sum.", uses: "Its brief and the web", never: "Replaces your accountant" },
+  { name: "Customers", does: "Works out who is going quiet, why, and what to say.", uses: "Its brief and the web", never: "Guesses about a person" },
+  { name: "Operations", does: "Finds a simpler way to run the work.", uses: "Its brief and the web", never: "Starts with the hardest change" },
+  { name: "Technology", does: "Compares software, with current prices and what it takes to switch.", uses: "Its brief and the web", never: "Sells you more than you need" },
   { name: "Reviewer", does: "Looks for errors, unsupported claims and gaps.", uses: "Its brief and the web", never: "Rewrites the work instead of checking it" },
 ];
 

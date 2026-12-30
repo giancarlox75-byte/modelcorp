@@ -1,6 +1,6 @@
 // What both test files share: a browser, people with accounts, and checks.
 import { createRequire } from "node:module";
-import { log, PORT, server } from "./services.mjs";
+import { jwt, log, PORT, server, sql } from "./services.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 export const BASE = `http://localhost:${process.env.APP_PORT || 3101}`;
@@ -41,6 +41,35 @@ export const last = () => log.ai.filter((x) => x.at === "anthropic" && !x.model.
 export async function say(p, text) {
   await p.fill(".composer textarea", text);
   await p.click(".composer button[type=submit]");
+}
+
+/** Tries to reach every table of every other account, straight at the database, as a signed-in customer and as nobody. */
+export async function apart(email, least) {
+  const uid = sql(`select id from auth.users where email='${email}'`);
+  const own = sql(`select account_id from members where email='${email}'`);
+  const tables = sql("select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where nspname='public' and relkind in ('r','p','v','m') order by 1").split("\n");
+  const call = (path, init, token) => fetch(`http://localhost:${PORT}/rest/v1/${path}`, { ...init, headers: { "Content-Type": "application/json", Prefer: "return=representation", ...(token && { Authorization: `Bearer ${token}` }) } });
+  const token = jwt({ sub: uid, role: "authenticated" });
+  const leaks = [];
+  let full = 0;
+  for (const t of tables) {
+    const col = t === "accounts" ? "id" : sql(`select count(*) from information_schema.columns where table_schema='public' and table_name='${t}' and column_name='account_id'`) === "1" ? "account_id" : null;
+    if (sql(col ? `select exists(select 1 from ${t} where ${col} <> '${own}')` : `select exists(select 1 from ${t})`) === "t") full++;
+    const read = await call(`${t}?select=${col ?? "*"}`, {}, token);
+    if (read.ok) {
+      const rows = await read.json();
+      if (!col || rows.some((r) => r[col] !== own)) leaks.push(`${t}: a customer read ${rows.length} rows`);
+    } else if (read.status !== 403) leaks.push(`${t}: read gave ${read.status}`);
+    const nobody = await call(`${t}?select=*`, {});
+    if (![401, 403].includes(nobody.status)) leaks.push(`${t}: anyone can read (${nobody.status})`);
+    for (const method of ["POST", "PATCH", "DELETE"]) {
+      const s = (await call(t, { method, ...(method !== "DELETE" && { body: JSON.stringify(col ? { [col]: own } : {}) }) }, token)).status;
+      if (s !== 403) leaks.push(`${t}: ${method} gave ${s}`);
+    }
+  }
+  const open = sql("select string_agg(p.proname, ', ') from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname='public' and p.proname <> 'my_accounts' and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))");
+  ok(`no table lets one customer reach another (${tables.length} tried, ${full} with others' rows in them)`, !leaks.length && full >= least, leaks.join(" | ") || `only ${full} had rows`);
+  ok("no function that skips the rules is open to customers", !open, open);
 }
 
 /** Chat turns in the page `p`, where the "model" does what the test says. */

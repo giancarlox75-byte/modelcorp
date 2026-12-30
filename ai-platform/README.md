@@ -14,7 +14,7 @@ With no settings filled in, the site works and the forms say accounts aren't ope
 
 Do these in order. Each one switches on as soon as its settings are present.
 
-1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` then `0002_business.sql`, `0003_selling.sql`, `0004_try.sql`, `0005_checkup.sql`, `0006_apps.sql`, `0007_growth.sql`, `0008_products.sql` and `0009_assistant.sql` in its SQL editor, in that order. The second also makes the private storage space for files. Keep *Confirm email* switched on: people sign in with an emailed link, and sessions made with a password are refused. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour. In the *Magic link* and *Confirm signup* email templates, also show the code with `{{ .Token }}`, for people who read the email on another device.
+1. **Database.** Create a *new* Supabase project. Run `supabase/migrations/0001_platform.sql` then `0002_business.sql`, `0003_selling.sql`, `0004_try.sql`, `0005_checkup.sql`, `0006_apps.sql`, `0007_growth.sql`, `0008_products.sql`, `0009_assistant.sql` and `0010_measure.sql` in its SQL editor, in that order. The second also makes the private storage space for files. Keep *Confirm email* switched on: people sign in with an emailed link, and sessions made with a password are refused. Under Authentication, set the site address and add `<site>/auth/callback` to the redirect URLs. Connect your own email sender (SMTP) there: Supabase's built-in one only sends a few messages an hour. In the *Magic link* and *Confirm signup* email templates, also show the code with `{{ .Token }}`, for people who read the email on another device.
    **Continue with Google** (optional): in Google Cloud, create a separate OAuth web client whose redirect address is the callback URL Supabase shows under Authentication, Providers, Google. Paste its id and secret there, then set `NEXT_PUBLIC_GOOGLE_SIGNIN=true` and rebuild. It only asks for name and email, so it doesn't need the review that Gmail access does.
 2. **AI.** Add an Anthropic API key, and set a monthly spending limit in the Anthropic console. Add OpenAI or Gemini as a backup if you like; customers can then choose them in the chat. Once you've tried them, list them in `NEXT_PUBLIC_MODELS` so the site says so. The default Claude model requires the provider's standard 30-day data retention.
    Visitors can send three messages on the home page before opening an account. That costs you money, so it stops for the day at `TRY_DAILY_DOLLARS` (5 if blank). `/app/admin` shows how many tried it and how many opened an account.
@@ -67,6 +67,8 @@ monday.com needs nothing from you, but the customer's own admin may have to allo
 ## What to know about running it
 
 - **Costs are capped by credits.** One credit pays for one US cent of AI. A free account can cost up to about $1 a month, Pro up to $15 and Business up to $50, before hosting and payment fees. A reply already under way can go slightly over.
+- **Free accounts share a daily limit** of $25 of AI, so nobody can run up a bill with throwaway accounts. Change it with `FREE_DAILY_DOLLARS`. You're emailed (at `ADMIN_EMAILS`) when it's reached, and when AI spending passes $20 a day and three times the usual (`ALERT_DAILY_DOLLARS`), errors pile up, payments fail, sign-ups jump or an app stops working for several accounts. It doesn't detect break-ins.
+- **Back up the database.** Supabase's free plan makes no backups and pauses projects nobody uses. Move to a paid plan before the first paying customer.
 - **Anyone can make a free account.** Turn on Supabase's CAPTCHA and rate limits before you advertise.
 - **Customers' websites** are served from your own address, under `/s/`. They can't run scripts or collect anything except messages to their owner. Someone could still publish a scam, so read reports and use *Take down a website or booking page* on the admin page.
 - **Invoices** are simple ones. Some countries require more, such as registered e-invoicing.
@@ -84,6 +86,7 @@ monday.com needs nothing from you, but the customer's own admin may have to allo
 - `src/lib/platform/models.ts`: AI models and what they cost
 - `src/lib/platform/business.ts`: rules for customers, tasks, quotes, invoices and money
 - `src/config/checkup.ts`: what the Check-up page notices by itself, the numbers it watches and the assessment request
+- `src/config/report.ts`, `src/lib/platform/report.ts`: the morning report. `results.ts`: the Results page. `competitors.ts`: saved competitors. `watch.ts`: the free plan's daily limit and your alerts
 - `src/lib/platform/files.ts`, `sites.ts`: files and live websites
 - `src/lib/platform/payments.ts`, `domains.ts`, `booking.ts`: card payments, own domains and online booking
 - `src/lib/platform/tools.ts`: what the AI can do, and what needs approval

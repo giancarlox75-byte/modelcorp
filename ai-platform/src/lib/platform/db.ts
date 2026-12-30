@@ -1,5 +1,6 @@
 import "server-only";
 import type { Profile } from "@/config/checkup";
+import type { ReportEvery } from "@/config/report";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 import { redirect } from "next/navigation";
@@ -62,6 +63,9 @@ export type Account = {
   review_since: string | null;
   text_reminders: boolean;
   invite_code: string | null;
+  report_every: ReportEvery;
+  report_hour: number;
+  credits_warned: string;
 };
 export type Session = { user: { id: string; email: string; interest?: string }; account: Account; role: "owner" | "member" };
 

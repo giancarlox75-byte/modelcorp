@@ -1,3 +1,4 @@
+import { calendarDay } from "../lib/platform/format";
 import { cash } from "./money";
 
 /** Numbers a finding can be measured by. Each comes from business_numbers() in the database. */
@@ -28,7 +29,7 @@ export const profileFields = [
 export type Profile = Partial<Record<(typeof profileFields)[number][0], string>>;
 
 export const ASSESSMENT = "Do my business assessment. Look at my records, my connected apps and the web, then save it as a document and put what you find on my Check-up page.";
-export const WEEKLY = "Every week, check my business again: compare it with last time, add anything new to my Check-up page, and tell me whether what we changed is working.";
+export const WEEKLY = "Every week, check my business again, including my connected apps: compare it with last time, add anything new to my Check-up page, and tell me whether what we changed is working.";
 
 /** Problems plain counting can find, with no AI and no credits. */
 export function noticed(n: Numbers, currency: string) {
@@ -37,7 +38,7 @@ export function noticed(n: Numbers, currency: string) {
   if (n.overdue_invoices)
     out.push({
       title: `${many(n.overdue_invoices, "invoice is", "invoices are")} overdue`,
-      evidence: `${n.overdue_money ? `${cash(n.overdue_money, currency)} is late. ` : ""}The oldest was due on ${n.oldest_overdue}.`,
+      evidence: `${n.overdue_money ? `${cash(n.overdue_money, currency)} is late. ` : ""}The oldest was due on ${calendarDay(n.oldest_overdue!)}.`,
       matters: "It's money you've already earned.",
       action: "Write the reminders",
       request: "Look at my overdue invoices and write a friendly reminder for each one, ready for me to approve.",

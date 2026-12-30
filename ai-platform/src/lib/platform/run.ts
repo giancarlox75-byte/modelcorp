@@ -6,7 +6,8 @@ import { fileIdIn, filesForModel } from "./files";
 import { modelOptions, modelsFor, options, searchTool, type Choice } from "./models";
 import { instructions } from "./prompt";
 import { buildTools } from "./tools";
-import { credits, record } from "./usage";
+import { credits, record, warnIfLow } from "./usage";
+import { freeIsSpent } from "./watch";
 
 export type Meta = { labels?: Record<string, string>; model?: string };
 export type ChatMessage = UIMessage<Meta>;
@@ -90,6 +91,7 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
   const plan = getPlan(account.plan)!;
   const c = await credits(account);
   if (c.leftMicros <= 0) throw new Problem(`You've used this month's ${c.limit.toLocaleString("en-US")} credits. They renew on ${new Date(c.renews).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}, or you can upgrade in Settings.`, 402);
+  if (account.plan === "starter" && (await freeIsSpent())) throw new Problem("Free accounts have used up what they share for today. Starter works again after midnight UTC, or upgrade in Settings to carry on now.", 429);
   const own = pick ? modelOptions(account.plan).find((m) => m.id === pick) : undefined;
   if (own?.locked) throw new Problem(`${own.name} is on Pro and Business. Choose another model, or upgrade in Settings.`, 402);
   const choices = modelsFor("main", own?.id);
@@ -196,6 +198,7 @@ export async function startRun(account: Account, chatId: string, ask: Ask, { rou
       await close();
       await titling;
       await release();
+      await warnIfLow(account).catch((e) => logError("credit warning", e, account.id));
       finished();
     };
 

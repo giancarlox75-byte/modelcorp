@@ -4,7 +4,7 @@ import { calculate } from "../../src/lib/platform/calc.ts";
 import * as clock from "../../src/lib/platform/clock.ts";
 import { request } from "node:http";
 import { ai, apps, jwt, log, meta, PNG, PORT, server, sql, stored, stripeState, web } from "./services.mjs";
-import { BASE, browser, failed, finish, last, lastText, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
+import { apart, BASE, browser, failed, finish, last, lastText, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
 
 try {
   console.log("Setting up");
@@ -572,7 +572,7 @@ try {
 
   console.log("Check-up");
   await p.goto(work);
-  const found = (title, more = {}) => ({ title, happened: "Two quotes sat for weeks.", evidence: "Quote 0001, sent in March.", matters: "It's priced already.", importance: "low", basis: "verified", action: "Chase them", request: "Write the messages for my quiet quotes.", ...more });
+  const found = (title, more = {}) => ({ title, happened: "Two quotes sat for weeks.", evidence: "Quote 0001, sent in March.", matters: "It's priced already.", importance: "low", basis: "verified", action: "Chase them", request: "Write the messages for my quiet quotes.", source: "Your quotes", ...more });
   await turn("Do my assessment", tools({ name: "save_findings", input: { findings: [found("Prices are lower than nearby shops", { basis: "estimate" }), found("Two people are waiting", { importance: "high", metric: "waiting_leads" })] } }));
   ok("the AI knows what the owner said during setup", JSON.stringify(last().system).includes("Birch & Co"));
   ok("findings are saved with today's number", sql("select count(*) from findings where metric='waiting_leads' and baseline is not null and chat_id is not null") === "1" && sql("select count(*) from findings") === "2", result());
@@ -1046,6 +1046,9 @@ try {
       }),
     );
   }
+
+  console.log("Every table, from another account");
+  await apart("stranger@example.com", 18);
 
   console.log("Leaving");
   await p.goto(`${BASE}/app/settings`);

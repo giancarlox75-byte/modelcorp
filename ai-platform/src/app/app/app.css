@@ -366,3 +366,16 @@ textarea.code { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace !importa
   .slides li { break-after: page; break-inside: avoid; }
   .slide { border-radius: 0; }
 }
+
+/* Pages inside Check-up, and the regular report. */
+.tabs, .spans { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0; }
+.tabs a, .spans a { padding: 9px 14px; border-radius: 12px; color: var(--fg-2); text-decoration: none; }
+.tabs a:hover, .spans a:hover { background: var(--raise); color: var(--fg); }
+.tabs a[aria-current], .spans a[aria-current] { background: var(--raise-2); color: var(--fg); }
+.report { display: grid; gap: 22px; }
+.report h3 { font-size: 1.0625rem; margin-bottom: 8px; }
+.report-first { padding: 20px 22px; background: var(--raise); border: 1px solid var(--line); border-radius: 18px; }
+.report-first p { margin: 0 0 14px; color: var(--fg-2); }
+.earlier { margin-top: 10px; }
+.earlier summary { padding: 12px 0; cursor: pointer; }
+.earlier .report { padding: 6px 0 18px; }

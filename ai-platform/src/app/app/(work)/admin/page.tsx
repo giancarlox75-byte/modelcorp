@@ -22,6 +22,9 @@ type Summary = {
   feedback: { id: number; message: string; page: string; created_at: string }[];
 };
 
+type Growth = { started_30d: number; stopped_30d: number; active_30d: number; highest_cost: number; free_cost_30d: number; uses: [string, number][]; alerts: { kind: string; day: string; detail: string }[] };
+const share = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "Not enough yet");
+
 function Bars({ title, days, value, format }: { title: string; days: Summary["days"]; value: (d: Summary["days"][number]) => number; format: (n: number) => string }) {
   const max = Math.max(...days.map(value), 0);
   return (
@@ -54,9 +57,12 @@ export default async function Admin() {
   const start = Date.now();
   const s = (await must(db().rpc("admin_summary"))) as Summary;
   const speed = Date.now() - start;
-  const t = await trialStats();
+  const [t, g] = await Promise.all([trialStats(), must(db().rpc("admin_growth")) as Promise<Growth>]);
   const paying = s.plans.filter((p) => p.plan !== "starter");
   const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
+  const customers = paying.reduce((t, p) => t + p.count, 0);
+  const before = customers + g.stopped_30d - g.started_30d;
+  const costs = s.cost_30d / 1e6 + mrr * 0.029 + customers * 0.3;
   const on = setup();
   const parts: [string, boolean][] = [["Accounts and data", on.data], ["AI", on.ai], ["Billing", on.billing], ["Google connection", on.google], ["Routines", on.routines], ["Emails from ModelCorp", on.email], ["Card payments on invoices", on.cards], ["Customers' own domains", on.domains], ["Making pictures", on.pictures], ...connectors.filter((c) => c.register).map((c): [string, boolean] => [`${c.name} connection${canConnect(c, true) && !isOpen(c) ? " (admins only for now)" : ""}`, canConnect(c, true)])];
   return (
@@ -68,6 +74,11 @@ export default async function Admin() {
           ["Paying customers", String(paying.reduce((t, p) => t + p.count, 0)), `${s.cancelling} cancelling, ${s.past_due} with a failed payment`],
           ["Accounts", String(s.accounts), `${s.new_7d} new this week, ${s.onboarded} finished setup`],
           ["AI cost, 30 days", dollars(s.cost_30d), `Accounts active this week: ${s.active_7d}`],
+          ["Yearly revenue", usd(Math.round(mrr * 12)), "Monthly revenue times twelve"],
+          ["Left after AI and card fees", usd(Math.round(mrr - costs)), `${share(mrr - costs, mrr)} of revenue. An estimate, before hosting, email and tax`],
+          ["Free to paid", share(customers, s.accounts), `${g.started_30d} started paying in 30 days`],
+          ["Cancelled, 30 days", String(g.stopped_30d), before > 0 ? `${share(g.stopped_30d, before)} of those paying 30 days ago` : "Nobody was paying 30 days ago"],
+          ["AI cost per active account", dollars(g.active_30d ? s.cost_30d / g.active_30d : 0), `Highest: ${dollars(g.highest_cost)}. Free accounts together: ${dollars(g.free_cost_30d)}`],
           ["Tried the home page chat", String(t.visitors), `Last 7 days. ${t.opened} opened an account. ${t.messages} messages cost ${dollars(t.cost)}`],
         ].map(([l, v, n]) => (
           <div key={l}>
@@ -117,6 +128,8 @@ export default async function Admin() {
           <Submit>Apply</Submit>
         </Form>
       </section>
+      <Table title="Alerts" head={["Day", "About", "What"]} rows={g.alerts.map((a) => [a.day, a.kind, a.detail])} />
+      <Table title="What accounts use" head={["Part", "Accounts"]} rows={g.uses} />
       <Table title="Subscriptions" head={["Plan", "Billing", "Accounts"]} rows={plans.flatMap((p) => s.plans.filter((x) => x.plan === p.id).map((x) => [p.name, x.billing_period ?? "Free", x.count]))} />
       <Table title="AI models, 30 days" head={["Model", "Calls", "Cost"]} rows={s.models.map((m) => [m.model, m.calls.toLocaleString("en-US"), dollars(m.cost)])} />
       <Table title="Actions, 30 days" head={["Outcome", "Actions"]} rows={s.outcomes.map((o) => [o.outcome, o.count])} />

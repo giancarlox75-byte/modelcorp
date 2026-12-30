@@ -136,7 +136,7 @@ export const pricingFaq: { q: string; a: string }[] = [
   },
   {
     q: "What happens when I run out?",
-    a: "New work waits until your credits renew or you upgrade. There are no automatic extra charges. Unused credits don't carry over.",
+    a: "New work waits until your credits renew or you upgrade. You get an email when most of them are used. There are no automatic extra charges. Unused credits don't carry over.",
   },
   { q: "Do you take a share of card payments?", a: "No. Your customers pay into your own Stripe account, and Stripe charges you its usual fee for each payment. ModelCorp adds nothing." },
   { q: "Can I choose the AI model?", a: "Yes, in any chat. Claude Opus, Sonnet and Haiku are on every plan, and Claude Fable is on Pro and Business. Stronger models use more credits. If you don't choose, ModelCorp does." },

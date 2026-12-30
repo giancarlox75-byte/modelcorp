@@ -1,3 +1,4 @@
+import { CheckupTabs } from "@/components/app/CheckupTabs";
 import Link from "next/link";
 import { Submit } from "@/components/app/Forms";
 import { ASSESSMENT, bases, importances, metrics, noticed, WEEKLY } from "@/config/checkup";
@@ -19,7 +20,7 @@ export default async function Checkup() {
   const [now, all, stock] = await Promise.all([numbers(account), findings(account), products(account)]);
   const seen = [...noticedProducts(stock, today(account), (c) => cash(c, account.currency)), ...noticed(now, account.currency)];
   const open = all.filter((f) => f.status !== "done");
-  const measured = all.filter((f) => f.metric && f.baseline !== null && f.status !== "open");
+  const measured = all.filter((f) => f.result || (f.metric && f.baseline !== null && f.status !== "open"));
   const day = (f: Finding) => calendarDay(local(Date.parse(f.created_at), account.timezone).day);
   const show = (f: Finding, n: number) => (metrics[f.metric!].money ? cash(n, account.currency) : n.toLocaleString("en-US"));
   const moved = (f: Finding) => {
@@ -30,6 +31,7 @@ export default async function Checkup() {
     <div className="app-page">
       <h1>Check-up</h1>
       <p className="lead">What needs attention in your business, what to do about it, and whether it helped.</p>
+      <CheckupTabs />
       <Link href={ask(all.length ? WEEKLY : ASSESSMENT)} className="btn btn-solid btn-sm">
         {all.length ? "Check every week" : "Get my business assessment"}
       </Link>
@@ -72,6 +74,23 @@ export default async function Checkup() {
               <dl>
                 <dt>Evidence</dt>
                 <dd>{f.evidence}</dd>
+                {f.source && (
+                  <>
+                    <dt>From</dt>
+                    <dd>
+                      {f.source}
+                      {f.period && `, ${f.period}`}
+                    </dd>
+                  </>
+                )}
+                {f.impact_cents !== null && (
+                  <>
+                    <dt>Worth about</dt>
+                    <dd>
+                      <b>{cash(f.impact_cents, account.currency)}</b> {f.impact_how}
+                    </dd>
+                  </>
+                )}
                 <dt>Why it matters</dt>
                 <dd>{f.matters}</dd>
                 <dt>How sure</dt>
@@ -112,10 +131,16 @@ export default async function Checkup() {
                 <span>
                   <b>{f.title}</b>
                   <span className="task-notes">
-                    {metrics[f.metric!].label}: {show(f, f.baseline!)} on {day(f)}, {show(f, now[f.metric!])} now
+                    {f.metric && f.baseline !== null && `${metrics[f.metric].label}: ${show(f, f.baseline)} on ${day(f)}, ${show(f, now[f.metric])} now`}
                   </span>
+                  {f.result && (
+                    <span className="task-notes">
+                      {f.result}
+                      {f.result_on && ` (${f.source || "Checked"}, ${calendarDay(f.result_on)})`}
+                    </span>
+                  )}
                 </span>
-                <span>{moved(f)}</span>
+                <span>{f.metric && f.baseline !== null && moved(f)}</span>
               </li>
             ))}
           </ul>

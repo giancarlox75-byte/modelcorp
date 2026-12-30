@@ -17,15 +17,22 @@ import { googleTools } from "./google";
 import { mcpTools } from "./mcp";
 import { imageModel, modelsFor, options, searchTool } from "./models";
 import { assistantOf, assistReport, works } from "./assistant";
+import { changeInput, competitorInput, competitors, saveChanges, saveCompetitors } from "./competitors";
 import { productInput, products, saveProducts, told } from "./products";
 import { publish } from "./sites";
 import { credits, record, recordFlat } from "./usage";
 
 const specialists = {
-  researcher: "You research questions on the web. Prefer primary and recent sources. Give each fact its source link and date. Say what you could not find.",
+  researcher: "You research questions, markets and competitors on the web. Prefer primary and recent sources. Give each fact its source link and date. Say what you could not find.",
   analyst: "You analyse numbers and options. Show the calculation, state every assumption, and separate facts from estimates.",
   strategist: "You plan. Recommend one course, say why it beats the alternatives, and list the first steps with a rough cost and time for each.",
   writer: `You write clear, specific copy in the customer's voice, with no invented facts, quotes or numbers. ${writing}`,
+  sales: `You help win work: follow-up plans, quotes that get answered, objections, pricing talks. Say who to contact first and why. ${writing}`,
+  marketing: `You plan and write marketing for small budgets. Say who it's for, where it goes, what it costs and which number shows it worked. No invented results or reviews. ${writing}`,
+  finance: "You look at cash flow, margins, prices and costs. Show every sum, use only the figures you were given, and say which are missing. You don't give tax or investment advice: say when an accountant should check.",
+  customers: `You keep customers coming back: what they complain about, who is going quiet, and what to say to them. Use only what the brief shows about each person. ${writing}`,
+  operations: "You make work run better: schedules, steps, checklists, who does what, and where time or material is lost. Give the simplest change first.",
+  technology: "You advise on software and automation for small businesses. Prefer what they already have. Give current prices with links, and say what it takes to switch and to leave.",
   critic: "You check work before it reaches the customer. List errors, unsupported claims and gaps, most serious first. Don't rewrite it.",
 } as const;
 
@@ -46,6 +53,9 @@ export const toolLabels: Record<string, string> = {
   website_assistant: "Check your website assistant",
   save_findings: "Add to your Check-up page",
   update_finding: "Update your Check-up page",
+  find_competitors: "Look up your competitors",
+  save_competitors: "Save competitors",
+  save_competitor_changes: "Record what changed at competitors",
   find_products: "Look up products",
   save_products: "Save products",
   find_customers: "Look up customers",
@@ -213,7 +223,7 @@ function businessTools(account: Account, chatId: string): ToolSet {
       inputSchema: z.object({}),
       execute: async () => {
         const [s, now, list] = await Promise.all([summary(account), numbers(account), findings(account)]);
-        return { ...s, watched_numbers: now, findings: list.slice(0, 40).map((f) => ({ id: f.id, title: f.title, status: f.status, importance: f.importance, found_on: f.created_at.slice(0, 10), ...(f.metric && { metric: f.metric, baseline: f.baseline, now: now[f.metric] }) })) };
+        return { ...s, watched_numbers: now, findings: list.slice(0, 40).map((f) => ({ id: f.id, title: f.title, status: f.status, importance: f.importance, evidence: f.evidence, ...(f.source && { source: f.source }), ...(f.period && { period: f.period }), ...(f.result && { last_result: f.result }), found_on: f.created_at.slice(0, 10), ...(f.metric && { metric: f.metric, baseline: f.baseline, now: now[f.metric] }) })) };
       },
     }),
     website_assistant: tool({
@@ -230,12 +240,30 @@ function businessTools(account: Account, chatId: string): ToolSet {
       execute: async ({ findings }) => ({ saved: await saveFindings(account, chatId, findings) }),
     }),
     update_finding: tool({
-      description: "Change where a finding on the Check-up page stands: working when you start on it, done once it is fixed, dismissed if it turned out not to matter.",
-      inputSchema: z.object({ id: z.uuid(), status: z.enum(["working", "done", "dismissed"]) }),
-      execute: async ({ id, status }) => {
-        const { request: _r, ...f } = await setFinding(account, id, status);
+      description: "Change where a finding on the Check-up page stands: working when you start on it, done once it is fixed, dismissed if it turned out not to matter. When you look again later, put what the same source shows now in result.",
+      inputSchema: z.object({ id: z.uuid(), status: z.enum(["working", "done", "dismissed"]), result: z.string().trim().max(400).optional().describe("Then and now, from the same source, with figures and dates. Only what a tool result shows") }),
+      execute: async ({ id, status, result }) => {
+        const { request: _r, ...f } = await setFinding(account, id, status, result);
         return f;
       },
+    }),
+    find_competitors: tool({
+      description: "The competitors the customer saved, when each was last looked at, and the changes already recorded.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const { list, changes } = await competitors(account);
+        return list.map((c) => ({ ...c, changes: changes.filter((x) => x.competitor_id === c.id).slice(0, 15).map(({ id: _i, competitor_id: _c, ...x }) => x) }));
+      },
+    }),
+    save_competitors: tool({
+      description: "Save or update competitors. Only real businesses you found on the web or the customer named.",
+      inputSchema: z.object({ competitors: z.array(some({ id, ...competitorInput.shape }, [])).min(1).max(10) }),
+      execute: async ({ competitors }) => saveCompetitors(account, competitors as Parameters<typeof saveCompetitors>[1]),
+    }),
+    save_competitor_changes: tool({
+      description: "After looking at saved competitors' public pages: list every competitor you looked at, and any change that matters, each with the page it's on. No changes is a fine answer. Never record a guess, or a fact you only read in search results.",
+      inputSchema: z.object({ looked_at: z.array(z.uuid()).min(1).max(20).describe("Ids of all competitors whose pages you read"), changes: z.array(changeInput).max(30) }),
+      execute: ({ looked_at, changes }) => saveChanges(account, looked_at, changes),
     }),
     find_products: tool({
       description: `The products the customer sells or is considering, on Amazon (FBA) or elsewhere, with the sums done: profit on one sale, margin, when stock runs out, by when to reorder and about how many. Amounts are in ${account.currency}.`,

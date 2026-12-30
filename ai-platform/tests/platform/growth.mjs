@@ -2,7 +2,7 @@
 import * as clock from "../../src/lib/platform/clock.ts";
 import { earns, lasts, noticedProducts } from "../../src/config/products.ts";
 import { check } from "../../src/lib/platform/craft.ts";
-import { BASE, browser, failed, finish, last, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
+import { apart, BASE, browser, failed, finish, last, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
 import { ai, log, sql, stripeState } from "./services.mjs";
 import { createHmac } from "node:crypto";
 import http from "node:http";
@@ -543,6 +543,137 @@ document.body.dataset.broke=r.join()||"nothing"})();
   await p.reload();
   ok("and the higher limit counts", (await p.innerText("#plan")).includes("1,700"), await p.innerText("#plan"));
 
+  console.log("The regular report");
+  await p.goto(`${BASE}/app/today/report`);
+  const nowReport = await p.innerText(".app-page");
+  ok("the report says what to do first, and where it looked", nowReport.includes("Do this first") && nowReport.includes("From your"), nowReport);
+  await p.selectOption("#every", "day");
+  await p.selectOption("#hour", "7");
+  await p.click("button:has-text('Save')");
+  await p.waitForSelector("text=Saved.");
+  sql(`insert into contacts (account_id, name, source) values ('${acct}', 'Fresh Lead', 'website')`);
+  // Someone with nothing going on, and someone who paused.
+  const calm = sql("select account_id from members where email='nosy@example.com'");
+  sql(`update accounts set report_every='day', timezone='${zoneAt(12)}' where id='${calm}'`);
+  sql(`update accounts set report_every='day', paused=true, timezone='${zoneAt(12)}' where id='${friend}'`);
+  await Promise.all([cron(), cron()]);
+  await until(() => mails("owner@example.com", "Morning report").length);
+  await sleep(600);
+  await cron();
+  await sleep(600);
+  const morning = mails("owner@example.com", "Morning report");
+  ok("it comes once a day, by email", morning.length === 1 && morning[0].text.includes("new lead") && morning[0].text.includes("/app/today/report"), JSON.stringify(morning));
+  ok("and is kept", sql(`select count(*) from reports where account_id='${acct}'`) === "1");
+  ok("nobody is emailed to hear that nothing happened", sql(`select content->>'quiet' from reports where account_id='${calm}'`) === "true" && !mails("nosy@example.com", "report").length);
+  ok("a paused workspace gets none", sql(`select count(*) from reports where account_id='${friend}'`) === "0");
+  sql(`update accounts set paused=false, report_every='off' where id='${friend}'`);
+  await p.reload();
+  ok("earlier reports can be read again", (await p.locator(".earlier").count()) === 1);
+  // Mondays only, and only after the hour they chose.
+  sql(`update accounts set report_every='week', reported_on=null, report_hour=20 where id='${acct}'`);
+  ok("it waits for the hour", !sql("select claim_reports(9)").includes(acct));
+  sql(`update accounts set report_hour=7 where id='${acct}'`);
+  ok("a weekly one comes on Monday", sql("select claim_reports(9)").includes(acct) === (sql(`select extract(isodow from wall('${zoneAt(12)}'))`) === "1"));
+
+  console.log("Results");
+  const cus = sql(`insert into contacts (account_id, name, email, stage, source) values ('${acct}', 'Web Person', 'web@example.com', 'customer', 'assistant') returning id`);
+  const old = JSON.parse(sql(`select results('${acct}', now() - interval '30 days')`));
+  const chasedOne = makeInvoice("web@example.com", { cents: 33300, due: "current_date - 3" });
+  const plainOne = makeInvoice("web@example.com", { cents: 1100 });
+  const lateOne = makeInvoice("web@example.com", { cents: 7700, due: "current_date - 3" });
+  sql(`update invoices set contact_id='${cus}' where id in ('${chasedOne}', '${plainOne}')`);
+  sql(`update invoices set reminders=1, reminded_at=now() - interval '2 days' where id='${chasedOne}'`);
+  sql(`update invoices set reminders=1, reminded_at=now() - interval '40 days' where id='${lateOne}'`);
+  for (const i of [chasedOne, plainOne, lateOne]) sql(`select pay_invoice('${acct}', '${i}', true, current_date)`);
+  const fresh = JSON.parse(sql(`select results('${acct}', now() - interval '30 days')`));
+  ok("money after a reminder counts only what was reminded, and paid soon after", fresh.chased - old.chased === 1 && fresh.chased_cents - old.chased_cents === 33300, JSON.stringify([old, fresh]));
+  ok("money from new people counts only those we brought", fresh.found - old.found === 2 && fresh.found_cents - old.found_cents === 34400, JSON.stringify([old, fresh]));
+  await p.goto(`${BASE}/app/checkup/results`);
+  const res = await p.innerText(".app-page");
+  ok("results keep what came in apart from what might", res.includes("Paid after a reminder") && res.indexOf("Money that came in") < res.indexOf("Still possible") && res.includes("Some might have come anyway"), res);
+
+  console.log("Findings with their source, and competitors");
+  await p.goto(`${BASE}/app`);
+  await say(p, "Check my books");
+  await p.waitForURL(/\/app\/c\//);
+  await settled(p);
+  const turn = async (text, reply) => {
+    ai.reply = reply;
+    await say(p, text);
+    await sleep(300);
+    await settled(p);
+    ai.reply = () => ({ text: "Fine." });
+  };
+  const f1 = { title: "Materials cost more", happened: "Up a fifth.", evidence: "QuickBooks profit and loss.", matters: "It eats the margin.", importance: "high", basis: "verified", action: "Compare suppliers", request: "Compare my suppliers.", source: "QuickBooks", period: "Nov against Oct", impact: 412.5 };
+  await turn("Save it", tools({ name: "save_findings", input: { findings: [f1] } }));
+  ok("an amount without its sum is refused", sql("select count(*) from findings where source='QuickBooks'") === "0", result());
+  await turn("Save it properly", tools({ name: "save_findings", input: { findings: [{ ...f1, impact_how: "November costs minus October costs" }] } }));
+  await turn("Look again", (b) => (JSON.stringify(b.messages.at(-1)).includes("tool_result") ? { text: "Looked." } : { tools: [{ name: "update_finding", input: { id: sql("select id from findings where source='QuickBooks'"), status: "working", result: "$2,100 in November, $1,800 in December." } }] }));
+  const spot = p.url();
+  await p.goto(`${BASE}/app/checkup`);
+  const cu = await p.innerText(".app-page");
+  ok("a finding shows its source, days and worth", cu.includes("QuickBooks, Nov against Oct") && cu.includes("$412.50") && cu.includes("November costs minus October"), cu);
+  ok("and what the same source showed later", (cu.split("Did it help?")[1] ?? "").includes("$1,800 in December"), cu);
+
+  await p.goto(spot);
+  await turn("Find my competitors", tools({ name: "save_competitors", input: { competitors: [{ name: "Sparkle Co", website: "https://sparkle.example/", notes: "From $90." }] } }));
+  await turn("Again", tools({ name: "save_competitors", input: { competitors: [{ name: "sparkle co", notes: "From $95." }] } }));
+  ok("the same competitor isn't saved twice", sql("select count(*) || ' ' || max(notes) from competitors") === "1 From $95.", result());
+  const rival = sql("select id from competitors");
+  const change = { competitor_id: rival, kind: "price", what: "Weekly clean went from $90 to $95", matters: "You are now cheaper.", link: "https://sparkle.example/prices" };
+  await turn("Watch", tools({ name: "save_competitor_changes", input: { looked_at: [rival], changes: [change] } }));
+  await turn("Watch again", tools({ name: "save_competitor_changes", input: { looked_at: [rival], changes: [change] } }));
+  ok("a change is recorded once", sql("select count(*) from competitor_changes") === "1" && sql("select checked_at is not null from competitors") === "t", result());
+  await turn("No link", tools({ name: "save_competitor_changes", input: { looked_at: [rival], changes: [{ ...change, what: "Closing down", link: "javascript:alert(1)" }] } }));
+  ok("nothing is recorded without a real link", sql("select count(*) from competitor_changes") === "1", result());
+  sql(`update competitors set account_id='${calm}'`);
+  await turn("Someone else's", tools({ name: "save_competitor_changes", input: { looked_at: [rival], changes: [{ ...change, what: "Mine now" }] } }));
+  ok("another account's competitor can't be touched", sql("select count(*) from competitor_changes") === "1", result());
+  sql(`update competitors set account_id='${acct}'`);
+  await p.goto(`${BASE}/app/checkup/competitors`);
+  ok("the page shows what changed, when and where", (await p.innerText(".findings")).includes("sparkle.example") && (await p.innerText(".findings")).includes("Weekly clean"));
+  await p.fill("#name", "Mop Bros");
+  await p.fill("#website", "mopbros.example");
+  await p.click("button:has-text('Add')");
+  ok("one can be added by hand", await until(() => sql("select website from competitors where name='Mop Bros'") === "https://mopbros.example"));
+
+  console.log("Warnings and limits");
+  const limit = 1700;
+  const used = Number(sql(`select spent_micros('${acct}', now() - interval '1 day')`)) / 10000;
+  sql(`insert into usage (account_id, purpose, model, cost_micros) values ('${acct}', 'chat', 'x', ${Math.round((limit * 0.85 - used) * 10000)})`);
+  await p.goto(spot);
+  await turn("Hello", () => ({ text: "Hello to you." }));
+  await until(() => mails("owner@example.com", "Most of your").length);
+  await turn("Hello again", () => ({ text: "Hello to you." }));
+  await sleep(400);
+  ok("one warning when most credits are gone", mails("owner@example.com", "Most of your").length === 1 && !mails("owner@example.com", "used up").length);
+  sql(`insert into usage (account_id, purpose, model, cost_micros) values ('${calm}', 'chat', 'x', 26000000)`);
+  sql(`update accounts set onboarded_at=now() where id='${calm}'`);
+  // Another free account, with credits of its own left.
+  const guest = await person("free@example.com");
+  await guest.goto(`${BASE}/app`);
+  sql("update accounts set onboarded_at=now() where id=(select account_id from members where email='free@example.com')");
+  await guest.goto(`${BASE}/app`);
+  await say(guest, "Hello");
+  ok("free accounts together can't run up a bill", await until(async () => (await guest.innerText("body")).includes("used up what they share for today")), await guest.innerText("body"));
+  const askedBefore = log.ai.length;
+  await turn("Paid still works", () => ({ text: "Hello to you." }));
+  ok("paying customers carry on", log.ai.length > askedBefore);
+  await Promise.all([cron(), cron()]);
+  await until(() => mails("owner@example.com", "needs a look").length);
+  await cron();
+  await sleep(500);
+  const looks = mails("owner@example.com", "needs a look");
+  ok("the founder hears about it once", looks.length === 1 && looks[0].text.includes("AI spending") && looks[0].text.includes("Free accounts"), JSON.stringify(looks));
+  await p.goto(`${BASE}/app/admin`);
+  const adm = await p.innerText(".app-page");
+  ok("the founder's page shows alerts, yearly revenue and what accounts use", ["Yearly revenue", "Cancelled, 30 days", "AI spending", "Saved competitors"].every((x) => adm.includes(x)), adm.slice(0, 1500));
+  ok("changes of plan are kept", Number(sql(`select count(*) from plan_changes where account_id='${friend}' and was='starter' and became='pro'`)) >= 1);
+  await guest.context().close();
+
+  console.log("Every table, from another account");
+  await apart("free@example.com", 16);
+
   console.log("Phone app, blog and speech");
   const manifest = await (await fetch(`${BASE}/manifest.webmanifest`)).json();
   ok("it can be put on a phone's home screen", manifest.display === "standalone" && (await Promise.all(manifest.icons.map(async (i) => (await fetch(BASE + i.src)).status))).every((s) => s === 200));
@@ -556,7 +687,7 @@ document.body.dataset.broke=r.join()||"nothing"})();
 
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/signup", "/login", "/blog", "/blog/how-to-chase-a-late-invoice", "/amazon-fba", "/website-assistant", "/app/assistant", `/app/assistant/${sql("select id from assist_chats where outcome='lead' limit 1")}`, `/assist/${sql("select key from assistants limit 1")}`, "/app/products", `/app/products/${sql("select id from products")}`, "/app/settings", `/app/money/${late}`, "/app/money", `/app/documents/${sql("select id from documents where kind='presentation'")}`, `/app/documents/${app}`, `/stop/${token}`, "/s/counter"];
+    const pages = ["/signup", "/login", "/blog", "/blog/how-to-chase-a-late-invoice", "/amazon-fba", "/website-assistant", "/app/assistant", `/app/assistant/${sql("select id from assist_chats where outcome='lead' limit 1")}`, `/assist/${sql("select key from assistants limit 1")}`, "/app/checkup", "/app/checkup/results", "/app/checkup/competitors", "/app/today/report", "/app/admin", "/platform/agents", "/app/products", `/app/products/${sql("select id from products")}`, "/app/settings", `/app/money/${late}`, "/app/money", `/app/documents/${sql("select id from documents where kind='presentation'")}`, `/app/documents/${app}`, `/stop/${token}`, "/s/counter"];
     const axe = readFileSync(process.env.AXE, "utf8");
     await Promise.all([1440, 390, 320].map(async (w) => {
       const v = await p.context().newPage();

@@ -52,7 +52,7 @@ export function readStop(token: string) {
 }
 
 /** Where an answer goes: straight to the owner, not to us. */
-async function ownerEmail(account_id: string) {
+export async function ownerEmail(account_id: string) {
   const rows = await must(db().from("members").select("email").eq("account_id", account_id).eq("role", "owner").limit(1));
   return rows[0]?.email as string | undefined;
 }

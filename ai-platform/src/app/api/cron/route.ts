@@ -6,16 +6,20 @@ import { sendReminders } from "@/lib/platform/booking";
 import { db, logActivity, logError, must, type Account } from "@/lib/platform/db";
 import { notify } from "@/lib/platform/email";
 import { siteUrl } from "@/lib/platform/env";
+import { sendReports } from "@/lib/platform/report";
 import { Problem, startRun } from "@/lib/platform/run";
 import { forgetTrials } from "@/lib/platform/try";
+import { watchOver } from "@/lib/platform/watch";
 
 export const maxDuration = 800;
 
-/** Runs due routines, repeat invoices, follow-ups and booking reminders. Call every few minutes with "Authorization: Bearer <CRON_SECRET>". */
+/** Runs due routines, reports, repeat invoices, follow-ups, booking reminders and the founder's alerts. Call every few minutes with "Authorization: Bearer <CRON_SECRET>". */
 export async function POST(req: Request) {
   const given = Buffer.from(req.headers.get("authorization") ?? "");
   const wanted = Buffer.from(`Bearer ${process.env.CRON_SECRET}`);
   if (!process.env.CRON_SECRET || given.length !== wanted.length || !timingSafeEqual(given, wanted)) return new Response(null, { status: 401 });
+  after(sendReports().catch((e) => logError("reports", e)));
+  after(watchOver().catch((e) => logError("watch", e)));
   after(sendReminders().catch((e) => logError("reminders", e)));
   after(runAutomations().catch((e) => logError("automations", e)));
   after(forgetTrials().catch((e) => logError("trials", e)));
