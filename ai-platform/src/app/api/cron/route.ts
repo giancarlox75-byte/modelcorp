@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
+import { forgetAssistChats } from "@/lib/platform/assistant";
 import { runAutomations } from "@/lib/platform/automation";
 import { sendReminders } from "@/lib/platform/booking";
 import { db, logActivity, logError, must, type Account } from "@/lib/platform/db";
@@ -18,6 +19,7 @@ export async function POST(req: Request) {
   after(sendReminders().catch((e) => logError("reminders", e)));
   after(runAutomations().catch((e) => logError("automations", e)));
   after(forgetTrials().catch((e) => logError("trials", e)));
+  after(forgetAssistChats().catch((e) => logError("assistant", e)));
   const due = await must(db().rpc("claim_routines", { max_rows: 5 }));
   const work = (due as { id: string; account_id: string; chat_id: string; title: string; request: string }[]).map(async (r) => {
     try {

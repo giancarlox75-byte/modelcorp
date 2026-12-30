@@ -18,8 +18,10 @@ export default function PrivacyPage() {
           <li><b>Feedback</b> you send us.</li>
         </ul>
         <h2>Your customers&rsquo; information</h2>
-        <p>When you store details of your own customers, or your ModelCorp website or booking page collects them, you decide how they&rsquo;re used and we handle them only for you. Tell your customers what you do with them. If you&rsquo;re one of those customers, ask the business to see or delete your details.</p>
+        <p>When you store details of your own customers, or your ModelCorp website, booking page or website assistant collects them, you decide how they&rsquo;re used and we handle them only for you. Tell your customers what you do with them. If you&rsquo;re one of those customers, ask the business to see or delete your details.</p>
         <p>If a business switches it on, ModelCorp sends its invoices, reminders and review requests by email. Every such email has a link to stop them, and we keep that choice.</p>
+        <h2 id="assistant">Assistants on other websites</h2>
+        <p>Some businesses use a ModelCorp assistant to answer their visitors. If you write to one, your messages go to our AI provider so it can answer. The business can read the conversation and any contact details you give. We keep it for that business until 180 days after your last message, with a scrambled form of your network address that we only use to limit misuse. The business can delete it sooner, and it decides what happens to your details, so ask it first.</p>
         <h2 id="trying">Trying the chat without an account</h2>
         <p>When you use the chat on our home page, your messages go to our AI provider so it can answer. We keep the conversation for seven days, with a scrambled form of your network address that we only use to limit how much one connection can send. Then we delete both. If you open an account in the same browser before then, the conversation becomes your first chat. Please don&rsquo;t put private details in it.</p>
         <h2>How we use it</h2>

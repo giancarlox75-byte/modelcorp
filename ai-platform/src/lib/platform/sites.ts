@@ -1,5 +1,6 @@
 import "server-only";
 import { appHeaders, liveApp } from "./app-page";
+import { inkOn } from "@/config/assistant";
 import { getPlan } from "@/config/plans";
 import { db, must, type Account } from "./db";
 import { setup, siteUrl } from "./env";
@@ -52,8 +53,10 @@ const credit = (on: boolean) =>
 export const showApp = (base: string, s: Live) => new Response(liveApp({ base, slug: s.slug, title: s.app!, html: s.html.replace(PICTURE, `${base}/$1`), foot: credit(s.plan === "starter") }), { headers: appHeaders(base) });
 
 /** The published page. Its scripts never run, it can't read anything of ours, and its forms can only reach the owner's customer list. */
-export function livePage(base: string, html: string, free: boolean) {
-  const foot = credit(free);
+export function livePage(base: string, html: string, free: boolean, ask?: { link: string; color: string } | null) {
+  // Scripts never run here, so the assistant opens in its own tab.
+  const chat = ask ? `<a href="${ask.link}" target="_blank" rel="noopener" style="position:fixed;right:20px;bottom:20px;z-index:9999;padding:16px 22px;border-radius:26px;background:${ask.color};color:${inkOn(ask.color)};font:600 16px/1.2 sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.25)">Ask us</a>` : "";
+  const foot = chat + credit(free);
   // A page that sends its visitors straight elsewhere is only useful for scams.
   const page = html.replace(/<meta\b[^>]*\brefresh\b[^>]*>/gi, "").replace(PICTURE, `${base}/$1`).replace(/(\baction\s*=\s*["']?)mcform\b/gi, `$1${base}/lead`);
   const cut = page.toLowerCase().lastIndexOf("</body>");

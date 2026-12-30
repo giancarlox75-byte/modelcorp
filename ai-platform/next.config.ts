@@ -15,11 +15,12 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(self), geolocation=()" },
         ],
       },
+      // The website assistant is made to be framed. Its own rules say where (see app/assist).
+      { source: "/((?!assist/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
     ];
   },
 };

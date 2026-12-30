@@ -103,6 +103,7 @@ export const modules: Module[] = [
       ["Ready-made setups", "Pick your trade and start with things people can book, first tasks and ideas."],
       ["Card payments", "Customers can pay an invoice by card from its link. The money goes straight to your own Stripe account, and ModelCorp takes no share."],
       ["Online booking", "A page where people pick a free time. Each new person becomes a lead, and you both get an email."],
+      ["Website assistant", "On Pro and Business, it answers visitors on your own website, finds out what they need, and saves leads and bookings."],
       ["Money", "What came in and went out, by month and category. Attach receipts and have them recorded."],
       ["What it isn't", "It doesn't connect to your bank, run payroll or file your taxes."],
     ],

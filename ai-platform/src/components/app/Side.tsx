@@ -53,6 +53,7 @@ const links: SideLink[] = [
   ["Today", "/app/today", "today"],
   ["Check-up", "/app/checkup", "checkup"],
   ["Customers", "/app/customers", "customers"],
+  ["Assistant", "/app/assistant", "assistant"],
   ["Bookings", "/app/bookings", "bookings"],
   ["Money", "/app/money", "money"],
   ["Projects", "/app/projects", "projects"],

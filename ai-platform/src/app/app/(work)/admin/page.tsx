@@ -100,7 +100,7 @@ export default async function Admin() {
         </ul>
       </section>
       <section>
-        <h2>Take down a website or booking page</h2>
+        <h2>Take down a website, booking page or assistant</h2>
         <p className="empty">For pages that break the terms, such as scams. Paste the whole address.</p>
         <Form action={blockSite} className="inline">
           <div className="field">

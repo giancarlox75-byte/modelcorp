@@ -334,7 +334,7 @@ export async function deleteAccount(_: Result, f: FormData): Promise<Result> {
   redirect("/?deleted=1");
 }
 
-/** For the founder: takes down, or restores, a customer's website or booking page that breaks the terms. */
+/** For the founder: takes down, or restores, a customer's website, booking page or assistant that breaks the terms. */
 export async function blockSite(_: Result, f: FormData): Promise<Result> {
   const { user } = await requireAccount();
   if (!isAdmin(user.email)) redirect("/app");
@@ -342,7 +342,9 @@ export async function blockSite(_: Result, f: FormData): Promise<Result> {
   const slug = address.split("/").pop()!.toLowerCase();
   const blocked = f.get("blocked") === "true";
   const hit = await must(
-    /\/book\//.test(address)
+    /\/assist\//.test(address)
+      ? db().from("assistants").update({ blocked }).eq("key", z.uuid().catch("00000000-0000-0000-0000-000000000000").parse(slug)).select("slug:key")
+    : /\/book\//.test(address)
       ? db().from("accounts").update({ booking_blocked: blocked }).eq("booking_slug", slug).select("slug:booking_slug")
       : DOMAIN.test(slug)
         ? db().from("sites").update({ blocked }).eq("domain", slug).eq("domain_owned", true).select("slug")

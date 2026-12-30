@@ -11,6 +11,7 @@ const paths = {
   research: "M9 14.500a5.500 5.500 0 1 0 0-11 5.500 5.500 0 0 0 0 11ZM13 13l4 4",
   activity: "M3 10h3.500L9 4.500l3 11 2-5.500h3",
   checkup: "M5 3.500h10V17H5zM7.500 10.500l2 2 3.500-4.500",
+  assistant: "M4 4h12v9H9.500L6 16.500V13H4zM7.500 8.500h.01M10 8.500h.01M12.500 8.500h.01",
   settings: "M3 6.500h7M14 6.500h3M12 4.500v4M3 13.500h3M10 13.500h7M8 11.500v4",
   admin: "M4 16V9.500M10 16V4M16 16v-4",
   mic: "M10 3a2.500 2.500 0 0 0-2.500 2.500v4a2.500 2.500 0 0 0 5 0v-4A2.500 2.500 0 0 0 10 3ZM4.500 9.500a5.500 5.500 0 0 0 11 0M10 15v2.500",
@@ -39,6 +40,7 @@ export const hues: Partial<Record<IconName, string>> = {
   connections: "#4d9fff",
   research: "#3fcbf5",
   activity: "#ff8095",
+  assistant: "#5fe0d0",
   settings: "#aeb6c2",
   admin: "#8d9bff",
 };

@@ -60,7 +60,7 @@ export async function saveContacts(account_id: string, list: ContactInput[], sou
   for (const { id: given, ...c } of list) {
     if (given && !known.has(given)) throw new Error("There's no customer with that id.");
     const email = c.email?.toLowerCase();
-    const id = given ?? (email && byEmail.get(email)) ?? crypto.randomUUID();
+    const id = given ?? (email ? byEmail.get(email) : undefined) ?? crypto.randomUUID();
     const old = rows.get(id) ?? known.get(id);
     if (!old && !c.name) throw new Error("A new customer needs a name.");
     const changes = Object.fromEntries(Object.entries({ ...c, email }).filter(([, v]) => v !== undefined));

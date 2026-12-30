@@ -9,7 +9,7 @@ export PGDATABASE=postgres
 psql -qc "drop database if exists mctest with (force)" -c "create database mctest"
 for r in authenticator anon authenticated service_role; do psql -qc "drop role if exists $r" 2>/dev/null || true; done
 export PGDATABASE=mctest
-psql -qv ON_ERROR_STOP=1 -f tests/platform/stub.sql -f supabase/migrations/0001_platform.sql -f supabase/migrations/0002_business.sql -f supabase/migrations/0003_selling.sql -f supabase/migrations/0004_try.sql -f supabase/migrations/0005_checkup.sql -f supabase/migrations/0006_apps.sql -f supabase/migrations/0007_growth.sql -f supabase/migrations/0008_products.sql
+psql -qv ON_ERROR_STOP=1 -f tests/platform/stub.sql -f supabase/migrations/0001_platform.sql -f supabase/migrations/0002_business.sql -f supabase/migrations/0003_selling.sql -f supabase/migrations/0004_try.sql -f supabase/migrations/0005_checkup.sql -f supabase/migrations/0006_apps.sql -f supabase/migrations/0007_growth.sql -f supabase/migrations/0008_products.sql -f supabase/migrations/0009_assistant.sql
 
 SECRET=test-secret-that-is-at-least-32-characters
 PGRST_DB_URI="postgres://authenticator:test@$PGHOST:$PGPORT/mctest" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon \

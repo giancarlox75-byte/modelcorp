@@ -24,6 +24,19 @@ const offers: Offer[] = [
     ),
   },
   {
+    title: "Leads while you work",
+    hue: "assistant",
+    line: "An assistant on your website answers, asks and books.",
+    href: "/website-assistant",
+    pic: (
+      <>
+        <p><b>New lead</b><span>Ready now</span></p>
+        <p><span>Clean every two weeks</span></p>
+        <p><span>First visit</span><span>Thu 1:00</span></p>
+      </>
+    ),
+  },
+  {
     title: "Get paid by card",
     hue: "checkup",
     line: "Straight into your own Stripe account. We take no cut.",

@@ -122,6 +122,9 @@ async function hero() {
   ok("another film can be chosen", await p.waitForFunction(() => document.querySelector(".film video").currentSrc.endsWith("quote.mp4")).then(() => true, () => false));
   await p.getByRole("button", { name: "Close", exact: true }).click();
   ok("closing it stops the film", await p.waitForFunction(() => { const v = document.querySelector(".film video"); return v.paused && !v.closest("dialog").open; }, null, { timeout: 3000 }).then(() => true, () => false));
+  const wa = await open("/website-assistant");
+  ok("the website assistant page says what it can't do", (await wa.innerText("main")).includes("answer phone calls"));
+  await wa.context().close();
   const fba = await open("/amazon-fba");
   await fba.fill("#price_cents", "17.99");
   ok("the FBA calculator works out a sale", (await fba.innerText(".calc dl")).includes("$1.19"));

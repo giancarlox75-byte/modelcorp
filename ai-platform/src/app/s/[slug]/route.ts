@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { siteAssistant } from "@/lib/platform/assistant";
 import { db } from "@/lib/platform/db";
 import { findSite, liveHeaders, livePage, showApp, siteBase, siteLink } from "@/lib/platform/sites";
 
@@ -14,5 +15,6 @@ export async function GET(_: Request, { params }: Props) {
   after(async () => void (await db().rpc("count_view", { site: s.slug })));
   const base = siteBase(key);
   if (s.app) return showApp(base, s);
-  return new Response(livePage(base, s.html, s.plan === "starter"), { headers: { ...liveHeaders(base), ...(s.domain ? { Link: `<https://${s.domain}/>; rel="canonical"` } : {}) } });
+  const ask = await siteAssistant(s.account_id).catch(() => null);
+  return new Response(livePage(base, s.html, s.plan === "starter", ask), { headers: { ...liveHeaders(base), ...(s.domain ? { Link: `<https://${s.domain}/>; rel="canonical"` } : {}) } });
 }
