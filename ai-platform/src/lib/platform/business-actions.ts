@@ -123,7 +123,7 @@ export async function saveBusiness(f: FormData) {
   revalidatePath("/app/settings");
 }
 
-const places = { contacts: "/app/customers", tasks: "/app/today", entries: "/app/money", invoices: "/app/money", files: "/app/documents" } as const;
+const places = { contacts: "/app/customers", tasks: "/app/today", entries: "/app/money", invoices: "/app/money", files: "/app/documents", products: "/app/products" } as const;
 export async function removeRecord(f: FormData) {
   const { account } = await member();
   const table = z.enum(Object.keys(places) as [keyof typeof places]).parse(f.get("table"));

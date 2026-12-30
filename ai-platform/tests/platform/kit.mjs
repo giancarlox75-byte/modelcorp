@@ -20,7 +20,7 @@ await until(() => fetch(BASE + "/login").then((r) => r.ok, () => false), 30000);
 export const browser = await chromium.launch();
 export const problems = [];
 export async function person(email, plan = "", ask = "") {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.SCALE || 2), timezoneId: "America/New_York" });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.SCALE || 2), timezoneId: process.env.ZONE || "America/New_York" });
   const p = await ctx.newPage();
   p.setDefaultTimeout(15000);
   p.on("pageerror", (e) => problems.push(`${email} ${p.url()}: ${e.message}`));

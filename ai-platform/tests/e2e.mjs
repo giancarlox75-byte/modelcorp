@@ -122,6 +122,12 @@ async function hero() {
   ok("another film can be chosen", await p.waitForFunction(() => document.querySelector(".film video").currentSrc.endsWith("quote.mp4")).then(() => true, () => false));
   await p.getByRole("button", { name: "Close", exact: true }).click();
   ok("closing it stops the film", await p.waitForFunction(() => { const v = document.querySelector(".film video"); return v.paused && !v.closest("dialog").open; }, null, { timeout: 3000 }).then(() => true, () => false));
+  const fba = await open("/amazon-fba");
+  await fba.fill("#price_cents", "17.99");
+  ok("the FBA calculator works out a sale", (await fba.innerText(".calc dl")).includes("$1.19"));
+  await fba.fill("#fees_cents", "");
+  ok("and doesn't guess what's missing", (await fba.innerText(".calc dl")).includes("–"));
+  await fba.context().close();
   await p.locator(".offers button[aria-label=More]").click();
   ok("the offers move sideways", await p.waitForFunction(() => document.querySelector(".offers-row").scrollLeft > 200).then(() => true));
   await p.locator(".offers-row button").first().click();

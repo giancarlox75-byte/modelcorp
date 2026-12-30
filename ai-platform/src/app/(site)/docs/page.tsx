@@ -25,6 +25,9 @@ export default function DocsPage() {
         <h2 id="business">Customers, tasks and money</h2>
         <p>Say what happened: &ldquo;Ana wants two shelves, call her on Friday.&rdquo; ModelCorp adds the customer and the task. To bring in a list you already have, attach the spreadsheet and ask. You can also do all of it by hand in Today, Customers and Money.</p>
         <p>Quotes and invoices start as drafts. Finishing one fixes its numbers and gives it a private link for your customer, who can print it, or accept a quote. Put your address and how to pay you in Settings once, and they&rsquo;re printed on each. When money arrives, mark the invoice paid and it&rsquo;s added up for you.</p>
+        <h2 id="products">Products and Amazon FBA</h2>
+        <p>Choose the Amazon or online shop setup, or tell a chat about something you sell, and Products appears in the sidebar. Fill in the price, cost, shipping, fees and ads for one item to see what a sale leaves you. Add your stock, the last 30 days of sales and how long an order takes, and it works out when to reorder, with 14 days to spare. Products that need ordering or lose money also show on Today or your Check-up page.</p>
+        <p>Amazon Seller Central can&rsquo;t be connected yet. Download a report there, attach it to a chat, and ask ModelCorp to update your products. It matches them by your own code (SKU).</p>
         <h2 id="cards">Card payments</h2>
         <p>In Settings, choose your country and set up card payments. Stripe asks who you are and where to pay out, in an account that&rsquo;s yours. From then on, the link of every invoice has a Pay button, and a paid invoice is marked and recorded by itself. To give money back, refund it in Stripe.</p>
         <h2 id="bookings">Online booking</h2>

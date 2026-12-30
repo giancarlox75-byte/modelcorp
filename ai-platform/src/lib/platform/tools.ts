@@ -16,6 +16,7 @@ import { readFileText, saveFile } from "./files";
 import { googleTools } from "./google";
 import { mcpTools } from "./mcp";
 import { imageModel, modelsFor, options, searchTool } from "./models";
+import { productInput, products, saveProducts, told } from "./products";
 import { publish } from "./sites";
 import { credits, record, recordFlat } from "./usage";
 
@@ -43,6 +44,8 @@ export const toolLabels: Record<string, string> = {
   business_overview: "Check your business",
   save_findings: "Add to your Check-up page",
   update_finding: "Update your Check-up page",
+  find_products: "Look up products",
+  save_products: "Save products",
   find_customers: "Look up customers",
   save_customers: "Save customers",
   save_tasks: "Save tasks",
@@ -222,6 +225,23 @@ function businessTools(account: Account, chatId: string): ToolSet {
       execute: async ({ id, status }) => {
         const { request: _r, ...f } = await setFinding(account, id, status);
         return f;
+      },
+    }),
+    find_products: tool({
+      description: `The products the customer sells or is considering, on Amazon (FBA) or elsewhere, with the sums done: profit on one sale, margin, when stock runs out, by when to reorder and about how many. Amounts are in ${account.currency}.`,
+      inputSchema: z.object({ search: z.string().max(100).default("").describe("Part of a name or code; empty for all") }),
+      execute: async ({ search }) => {
+        const words = search.toLowerCase();
+        const list = (await products(account)).filter((p) => !words || `${p.name} ${p.sku} ${p.asin}`.toLowerCase().includes(words));
+        return { products: list.slice(0, 200).map((p) => told(account, p)), ...(list.length > 200 && { more: list.length - 200 }) };
+      },
+    }),
+    save_products: tool({
+      description: `Add or change products, up to 100 at once, matched by id or by the seller's own code (sku). Money is for one item, in ${account.currency}. Leave out what you don't know and never guess a cost or fee: null means not known, 0 means it really is nothing. Returns each with its profit and reorder date. Use it for ideas too (stage idea), so they can be compared.`,
+      inputSchema: z.object({ products: z.array(z.object({ id, ...some(productInput.shape, []).shape })).min(1).max(100) }),
+      execute: async ({ products: list }) => {
+        const r = await saveProducts(account, list);
+        return { added: r.added, changed: r.saved.length - r.added, products: r.saved.map((p) => told(account, p)) };
       },
     }),
     find_customers: tool({

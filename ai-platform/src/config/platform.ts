@@ -99,6 +99,7 @@ export const modules: Module[] = [
       ["Quotes and invoices", "Numbered, totaled and sent as a private link. Your customer can accept a quote with one click."],
       ["Repeat invoices", "For customers who pay regularly. Each one waits as a draft or, on Pro and Business, is emailed by itself."],
       ["Follow-ups", "On Pro and Business, reminders for late invoices and requests for reviews go out by themselves, once you switch them on."],
+      ["Products", "What each sale really earns and when to reorder, for Amazon FBA and other shops. Seller Central can't be connected yet, so you attach its reports."],
       ["Ready-made setups", "Pick your trade and start with things people can book, first tasks and ideas."],
       ["Card payments", "Customers can pay an invoice by card from its link. The money goes straight to your own Stripe account, and ModelCorp takes no share."],
       ["Online booking", "A page where people pick a free time. Each new person becomes a lead, and you both get an email."],

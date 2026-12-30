@@ -74,6 +74,19 @@ const offers: Offer[] = [
     ),
   },
   {
+    title: "Selling on Amazon",
+    hue: "products",
+    line: "Start with FBA, know your profit, and reorder in time.",
+    href: "/amazon-fba",
+    pic: (
+      <>
+        <p><b>Bamboo lunch box</b><span>Selling</span></p>
+        <p><span>Left from one sale</span><span>$8.19</span></p>
+        <p><span>Order more by</span><span>May 4</span></p>
+      </>
+    ),
+  },
+  {
     title: "Answers with sources",
     hue: "research",
     line: "Competitors, prices and ideas, looked up on the web.",

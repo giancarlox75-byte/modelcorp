@@ -3,6 +3,51 @@ export type Post = { slug: string; title: string; intro: string; date: string; b
 
 export const posts: Post[] = [
   {
+    slug: "how-to-start-amazon-fba",
+    title: "How to start selling on Amazon FBA without guessing",
+    intro: "What FBA is, the sum to do before you order anything, and the seven steps in the right order.",
+    date: "2026-12-30",
+    ask: "Help me start selling on Amazon with FBA. Ask me what you need to know, then make me a plan.",
+    body: `FBA stands for Fulfillment by Amazon. You send your products to Amazon's warehouse. When someone buys one, Amazon packs it, ships it and handles most returns. You pay for that with fees on every sale and for storage.
+
+It takes the packing off your hands. It doesn't choose a good product, and it doesn't make a bad one profitable. So do the sum first.
+
+## The sum that matters
+
+For one item:
+
+**Selling price − product cost − shipping to Amazon − Amazon's fees − ads = what's left**
+
+An example with made-up numbers: you sell a lunch box for $24.99. It costs $4.50 to make and $1.20 to get to Amazon. Fees are $8.10, and you spend $3.00 on ads for each sale. That leaves $8.19.
+
+Now change one thing. If you have to drop the price to $17.99, only $1.19 is left. That's why it pays to try the sum at a lower price before you order.
+
+Fees depend on the size, weight and kind of product, and Amazon changes them. Use the revenue calculator in Seller Central for the current figure.
+
+## Seven steps, in order
+
+1. **Set a budget you can afford to lose.** Include samples, the first order, shipping and ads.
+2. **List product ideas.** Small, light and hard to break is easier for a first product.
+3. **Check the rules.** Some kinds of product need Amazon's approval or safety papers. Look for brands and patents too.
+4. **Do the sum for each idea.** Drop the ones that only work at a perfect price.
+5. **Order samples from more than one supplier.** Use them yourself for a week.
+6. **Start with a small order.** The first one is for learning whether people buy it.
+7. **Write an honest listing.** Say what it is, what size it is and who it's for. Clear photos do more than clever words.
+
+## Once it sells: don't run out
+
+Take what you sold in the last 30 days and divide it by 30. That's your daily pace. Divide your stock by it, and you know how many days you have left.
+
+If a new order takes 45 days to arrive and you have 50 days of stock, it's nearly time to order. Leave two weeks to spare, because shipments run late.
+
+## What to be careful with
+
+- Anyone who promises you a certain income. Nobody can know that.
+- Paying for reviews. Amazon forbids it and can close your account.
+- Copying another seller's photos or text.
+- Counting sales instead of what's left after costs.`,
+  },
+  {
     slug: "how-to-chase-a-late-invoice",
     title: "How to chase a late invoice without losing the customer",
     intro: "Three short emails you can copy, when to send each one, and what to do if none of them works.",

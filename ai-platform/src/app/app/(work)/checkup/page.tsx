@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Submit } from "@/components/app/Forms";
 import { ASSESSMENT, bases, importances, metrics, noticed, WEEKLY } from "@/config/checkup";
 import { cash } from "@/config/money";
+import { noticedProducts } from "@/config/products";
 import { closeFinding, workOnFinding } from "@/lib/platform/business-actions";
 import { findings, numbers, type Finding } from "@/lib/platform/checkup";
-import { local } from "@/lib/platform/clock";
+import { local, today } from "@/lib/platform/clock";
 import { requireAccount } from "@/lib/platform/db";
+import { products } from "@/lib/platform/products";
 import { calendarDay } from "@/lib/platform/format";
 
 export const metadata = { title: "Check-up" };
@@ -14,8 +16,8 @@ const ask = (text: string) => `/app?ask=${encodeURIComponent(text)}`;
 
 export default async function Checkup() {
   const { account } = await requireAccount();
-  const [now, all] = await Promise.all([numbers(account), findings(account)]);
-  const seen = noticed(now, account.currency);
+  const [now, all, stock] = await Promise.all([numbers(account), findings(account), products(account)]);
+  const seen = [...noticedProducts(stock, today(account), (c) => cash(c, account.currency)), ...noticed(now, account.currency)];
   const open = all.filter((f) => f.status !== "done");
   const measured = all.filter((f) => f.metric && f.baseline !== null && f.status !== "open");
   const day = (f: Finding) => calendarDay(local(Date.parse(f.created_at), account.timezone).day);
@@ -53,7 +55,7 @@ export default async function Checkup() {
           ))}
         </ul>
       ) : (
-        <p className="empty">Nothing stands out. This only looks at the customers, tasks, quotes, invoices and money you keep here.</p>
+        <p className="empty">Nothing stands out. This only looks at the customers, tasks, products, quotes, invoices and money you keep here.</p>
       )}
 
       <h2>Found by ModelCorp</h2>

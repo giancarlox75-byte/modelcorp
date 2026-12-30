@@ -18,6 +18,7 @@ Standalone Next.js app: public site plus the product at `/app`. The repository r
 - Finishing a quote or invoice and publishing a website also need approval, and the server checks that what the card said is true. Saving to the customer's own records doesn't need approval. The AI can't delete records.
 - Money is kept in whole cents. A finished quote or invoice never changes.
 - What goes to a customer's customers by itself (`src/lib/platform/automation.ts`): only what the owner switched on, only on paid plans, only by day, with a stop link and a daily limit. Everyone who paid is asked for a review; never add a way to ask only happy people, because review sites and the FTC forbid it.
+- Products (`src/config/products.ts`): a cost nobody gave stays missing and is never counted as zero. Amazon Seller Central isn't connected; people attach its reports. Never promise income or demand.
 - Small apps run only inside a sandboxed frame without `allow-same-origin` (`src/lib/platform/app-page.ts`), and talk to us only through `mc.load`, `mc.save` and `mc.send`. Never give them more.
 - Published websites are served with a strict content policy: no scripts, no outside requests, and forms only to `/s/<address>/lead`. Don't loosen it: they share our address.
 - Card payments go straight to the customer's own Stripe account. ModelCorp takes no share and never holds money. Only what Stripe answers when asked counts as paid.

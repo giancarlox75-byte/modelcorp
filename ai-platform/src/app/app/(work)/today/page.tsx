@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Form, Submit } from "@/components/app/Forms";
 import { cash, invoiceName } from "@/config/money";
+import { lasts } from "@/config/products";
+import { products } from "@/lib/platform/products";
 import { summary } from "@/lib/platform/business";
 import { addTask, finishTask } from "@/lib/platform/business-actions";
 import { requireAccount } from "@/lib/platform/db";
@@ -14,8 +16,9 @@ export default async function Today() {
   const { account } = await requireAccount();
   const zone = account.booking_timezone;
   const day = local(Date.now(), zone).day;
-  const [s, bookings] = await Promise.all([summary(account), bookingsBetween(account, moment(day, "00:00", zone) ?? Date.now(), moment(addDays(day, 1), "00:00", zone) ?? Date.now() + 864e5)]);
+  const [s, stock, bookings] = await Promise.all([summary(account), products(account), bookingsBetween(account, moment(day, "00:00", zone) ?? Date.now(), moment(addDays(day, 1), "00:00", zone) ?? Date.now() + 864e5)]);
   const now = today(account);
+  const order = stock.filter((p) => lasts(p, now)?.now);
   const when = (d: string | null) => (!d ? "" : d < now ? `Late, ${calendarDay(d)}` : d === now ? "Today" : calendarDay(d));
   return (
     <div className="app-page">
@@ -83,6 +86,21 @@ export default async function Today() {
         <Submit>Add</Submit>
       </Form>
 
+      {order.length > 0 && (
+        <>
+          <h2>Time to reorder</h2>
+          <ul className="list">
+            {order.map((p) => (
+              <li key={p.id}>
+                <Link href={`/app/products/${p.id}`}>
+                  <b>{p.name}</b>
+                  <span>Lasts until about {calendarDay(lasts(p, now)!.out_on)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {s.get_back_to.length > 0 && (
         <>
           <h2>Get back to</h2>

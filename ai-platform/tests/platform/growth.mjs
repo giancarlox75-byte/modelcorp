@@ -1,5 +1,6 @@
 // Repeat invoices, follow-ups, texts, invitations, trade setups, apps, presentations and other ways to sign in.
 import * as clock from "../../src/lib/platform/clock.ts";
+import { earns, lasts, noticedProducts } from "../../src/config/products.ts";
 import { check } from "../../src/lib/platform/craft.ts";
 import { BASE, browser, failed, finish, last, ok, person, problems, result, say, settled, shot, sleep, tools, until } from "./kit.mjs";
 import { ai, log, sql, stripeState } from "./services.mjs";
@@ -14,6 +15,8 @@ const zoneAt = (hour) => {
   if (off < -12) off += 24;
   return `Etc/GMT${off > 0 ? "-" : "+"}${Math.abs(off)}`;
 };
+// The browser tells the app its time zone, and nothing is emailed to customers at night.
+process.env.ZONE = zoneAt(12);
 const mails = (to, has = "") => log.mail.filter((m) => m.to[0] === to && m.subject.includes(has));
 
 try {
@@ -195,6 +198,64 @@ try {
   ok("one text the day before, only to who asked", log.texts.length === 1 && log.texts[0].To === "+15550100199" && log.texts[0].Body.includes("STOP"), JSON.stringify(log.texts));
   ok("its cost comes out of the credits", sql("select cost_micros from usage where purpose='text message'") === "30000");
 
+  console.log("Products and Amazon FBA");
+  const box = { price_cents: 2499, cost_cents: 450, ship_cents: 120, fees_cents: 810, ads_cents: 300 };
+  ok("profit, share of the price and return on stock", earns(box).profit === 819 && earns(box).margin.toFixed(3) === "0.328" && earns(box).back.toFixed(2) === "1.44");
+  ok("a missing cost isn't counted as nothing", earns({ ...box, fees_cents: null }).profit === null && earns({ ...box, ads_cents: null }).missing.join() === "ads" && earns({ ...box, ads_cents: null }).profit === 1119);
+  const sells = { stage: "selling", stock: 300, inbound: 0, sold_30: 150, lead_days: 40, counted_on: "2026-12-01" };
+  const l1 = lasts(sells, "2026-12-01");
+  ok("when it runs out and when to order", l1.out_on === "2027-01-30" && l1.order_by === "2026-12-07" && !l1.now && l1.order === 270, JSON.stringify(l1));
+  ok("stock that's older counts what sold since", lasts(sells, "2026-12-11").now && lasts(sells, "2026-12-11").order === 320, JSON.stringify(lasts(sells, "2026-12-11")));
+  ok("no dates without sales, stock or a product on sale", !lasts({ ...sells, sold_30: 0 }, "2026-12-01") && !lasts({ ...sells, stock: null }, "2026-12-01") && !lasts({ ...sells, stage: "idea" }, "2026-12-01") && lasts({ ...sells, lead_days: null }, "2026-12-01").order_by === null);
+  ok("a loss is noticed", noticedProducts([{ ...sells, ...box, price_cents: 1200, name: "Mug", stock: 9000 }], "2026-12-01", (c) => `$${c / 100}`).map((f) => f.title).join() === "Mug loses money on every sale");
+  await p.goto(`${BASE}/app`);
+  ok("someone who doesn't sell things doesn't see Products", (await p.locator(".side nav a", { hasText: "Products" }).count()) === 0);
+  await p.goto(`${BASE}/app/settings`);
+  await p.selectOption("#trade", "amazon");
+  await p.locator("form:has(#trade) button[type=submit]").click();
+  await p.waitForSelector(".side nav a:has-text('Products')", { state: "attached" });
+  await p.goto(`${BASE}/app/products`);
+  await p.click("summary:has-text('Add a product')");
+  await p.fill("#name", "Bamboo lunch box");
+  await p.fill("#sku", "BOX-1");
+  await p.fill("#asin", "nope");
+  await p.click("button:has-text('Save')");
+  await p.waitForSelector("text=has 10 letters and numbers");
+  ok("a wrong Amazon code is explained, and what was typed stays", (await p.inputValue("#name")) === "Bamboo lunch box");
+  await p.fill("#asin", "b0abcdefgh");
+  await p.selectOption("#stage", "selling");
+  for (const [k, v] of Object.entries({ price: "$24.99", cost: "4.50", shipping: "1.20", fees: "8.10", ads: "3", stock: "100", sold_30_days: "150", lead_days: "40" })) await p.fill(`#${k}`, v);
+  await p.click("button:has-text('Save')");
+  await p.waitForURL(/products\/[0-9a-f-]{36}/);
+  await p.waitForSelector(".stats");
+  const seenP = await p.innerText(".app-page");
+  ok("a product's page shows what a sale leaves and that it's time to order", seenP.includes("$8.19") && seenP.includes("33%") && /Order about \d+ now/.test(seenP), seenP.slice(0, 400));
+  ok("and it opens at the top, where the profit is", await until(() => p.evaluate(() => document.querySelector(".stats").getBoundingClientRect().top > 0 && document.querySelector("h1").getBoundingClientRect().top >= 0)));
+  await shot(p, "g-product");
+  await p.goto(`${BASE}/app/products`);
+  ok("the list adds up the month", (await p.innerText(".stats")).includes("$1,228.50"));
+  await shot(p, "g-products");
+  await p.goto(`${BASE}/app/today`);
+  ok("Today says what to reorder", (await p.innerText(".app-page")).includes("Time to reorder"));
+  await p.goto(`${BASE}/app/checkup`);
+  ok("and so does the Check-up", (await p.innerText(".app-page")).includes("Time to order more Bamboo lunch box"));
+  await p.goto(work);
+  ai.reply = tools({ name: "save_products", input: { products: [{ sku: "box-1", stock: 900, sold_30_days: 120 }, { name: "Steel straw set", price: 12, stage: "idea" }] } });
+  await say(p, "Here's my Amazon report");
+  await until(() => sql(`select count(*) from products where account_id='${acct}'`) === "2");
+  await settled(p);
+  ok("the AI updates by the seller's code and leaves the rest alone", sql(`select stock||' '||sold_30||' '||price_cents||' '||name from products where sku='BOX-1'`) === "900 120 2499 Bamboo lunch box");
+  const back = JSON.stringify(last());
+  ok("it gets the sums, and what isn't known", back.includes("$8.19") && back.includes("not_known_yet") && back.includes("Selling on Amazon with FBA"));
+  const theirs = await person("other-seller@example.com");
+  const strange = await theirs.goto(`${BASE}/app/products/${sql("select id from products where sku='BOX-1'")}`);
+  ok("nobody else can open it", !(await theirs.innerText("body")).includes("Bamboo"), String(strange.status()));
+  await theirs.context().close();
+  await p.goto(`${BASE}/app/products/${sql("select id from products where name='Steel straw set'")}`);
+  await p.click(".doc-foot button");
+  await p.locator(".confirm button[type=submit]").click();
+  ok("a product can be deleted", await until(() => sql("select count(*) from products") === "1"));
+
   console.log("Work that isn't generic");
   const dull = `<!DOCTYPE html><html><head><style>body{font-family:Inter,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2)}a{outline:none}</style></head><body><h1>Welcome to our website</h1><p>🚀 ✨ 💡 Your trusted partner. Call [phone number].</p><img src="https://x.example/a.jpg"></body></html>`;
   const good = `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width"><style>body{font:18px/1.6 Rockwell,"Roboto Slab",serif;background:#f3efe6;color:#1c2b22}a:focus-visible{outline:3px solid}h1{font-size:clamp(36px,7vw,72px)}</style></head><body><h1>Oak shelves, fitted by Friday</h1><img src="mcfile:1" alt="A shelf in a kitchen"></body></html>`;
@@ -351,7 +412,7 @@ document.body.dataset.broke=r.join()||"nothing"})();
 
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/signup", "/login", "/blog", "/blog/how-to-chase-a-late-invoice", "/app/settings", `/app/money/${late}`, "/app/money", `/app/documents/${sql("select id from documents where kind='presentation'")}`, `/app/documents/${app}`, `/stop/${token}`, "/s/counter"];
+    const pages = ["/signup", "/login", "/blog", "/blog/how-to-chase-a-late-invoice", "/amazon-fba", "/app/products", `/app/products/${sql("select id from products")}`, "/app/settings", `/app/money/${late}`, "/app/money", `/app/documents/${sql("select id from documents where kind='presentation'")}`, `/app/documents/${app}`, `/stop/${token}`, "/s/counter"];
     const axe = readFileSync(process.env.AXE, "utf8");
     await Promise.all([1440, 390, 320].map(async (w) => {
       const v = await p.context().newPage();

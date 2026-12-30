@@ -62,8 +62,10 @@ const links: SideLink[] = [
   ["Settings", "/app/settings", "settings"],
 ];
 
-export function Side({ chats, admin, credits, plan }: { chats: { id: string; title: string }[]; admin: boolean; credits: { used: number; limit: number }; plan: string }) {
+export function Side({ chats, admin, credits, plan, sells }: { chats: { id: string; title: string }[]; admin: boolean; credits: { used: number; limit: number }; plan: string; sells: boolean }) {
   const path = usePathname();
+  // People who sell things get their products. For everyone else it would only be in the way.
+  const mine: SideLink[] = sells ? links.flatMap((l): SideLink[] => (l[2] === "money" ? [["Products", "/app/products", "products"], l] : [l])) : links;
   return (
     <SideFrame
       home="/app"
@@ -73,7 +75,7 @@ export function Side({ chats, admin, credits, plan }: { chats: { id: string; tit
           New chat
         </Link>
       )}
-      links={admin ? [...links, ["Admin", "/app/admin", "admin"]] : links}
+      links={admin ? [...mine, ["Admin", "/app/admin", "admin"]] : mine}
       chats={
         <>
           {chats.length === 0 && <p>Your chats will be listed here.</p>}

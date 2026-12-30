@@ -11,10 +11,10 @@ import { credits } from "@/lib/platform/usage";
 export default async function WorkLayout({ children }: { children: React.ReactNode }) {
   const { account, user } = await requireAccount();
   if (!account.onboarded_at) redirect("/app/welcome");
-  const [chats, c] = await Promise.all([must(db().from("chats").select("id, title").eq("account_id", account.id).order("updated_at", { ascending: false }).limit(40)), credits(account)]);
+  const [chats, c, first] = await Promise.all([must(db().from("chats").select("id, title").eq("account_id", account.id).order("updated_at", { ascending: false }).limit(40)), credits(account), must(db().from("products").select("id").eq("account_id", account.id).limit(1))]);
   return (
     <div className="app">
-      <Side chats={chats} admin={isAdmin(user.email)} credits={c} plan={getPlan(account.plan)!.name} />
+      <Side chats={chats} admin={isAdmin(user.email)} credits={c} plan={getPlan(account.plan)!.name} sells={first.length > 0 || ["amazon", "shop"].includes(account.trade ?? "")} />
       <main id="main" className="app-main">
         {account.paused && (
           <form action={setPaused} className="paused">

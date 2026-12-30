@@ -31,6 +31,13 @@ export const trades: Trade[] = [
     asks: ["Look at my shop and tell me what to fix first.", "Write product descriptions for these items: ", "Make a profit calculator for my products: price, cost, shipping and fees."],
   },
   {
+    id: "amazon",
+    name: "Selling on Amazon (FBA)",
+    services: [],
+    tasks: ["Decide what you can spend on your first order, including ads and samples", "Open an Amazon seller account and check which kinds of product need approval", "Pick three product ideas and work out the profit on each, under Products", "Order samples from at least two suppliers"],
+    asks: ["Help me start selling on Amazon with FBA. Ask me what you need to know, then make me a plan.", "Find me a product to sell on Amazon. My budget and interests are: ", "Update my products from the Amazon report I'm attaching, and tell me what to reorder."],
+  },
+  {
     id: "food",
     name: "Café, bakery or catering",
     services: [["Tasting", 45, "Try before you order for an event."], ["Event planning call", 20, "Date, number of guests, and what you'd like."]],

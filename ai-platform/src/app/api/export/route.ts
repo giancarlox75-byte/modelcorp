@@ -1,6 +1,6 @@
 import { db, getSession, must } from "@/lib/platform/db";
 
-const tables = ["projects", "chats", "messages", "memories", "documents", "routines", "activity", "usage", "contacts", "tasks", "invoices", "entries", "files", "sites", "document_versions", "payments", "services", "bookings", "findings", "repeats", "app_data", "outbox", "mail_stops", "referrals", "credit_grants"] as const;
+const tables = ["projects", "chats", "messages", "memories", "documents", "routines", "activity", "usage", "contacts", "products", "tasks", "invoices", "entries", "files", "sites", "document_versions", "payments", "services", "bookings", "findings", "repeats", "app_data", "outbox", "mail_stops", "referrals", "credit_grants"] as const;
 
 /** Everything the account holds, as one JSON file. */
 export async function GET() {
