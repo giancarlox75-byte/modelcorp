@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/space-grotesk/wght.css";
+import "@fontsource-variable/geist/wght.css";
 import "./globals.css";
 import { site } from "@/config/site";
 

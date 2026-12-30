@@ -1,4 +1,4 @@
-import { Mark } from "@/components/Wordmark";
+import { Mark, Word } from "@/components/Wordmark";
 
 /** The picture at the top of Connections: ModelCorp in the middle, with a lit line to each connected app. A phone shows only the middle, so the first four sit close to it. */
 export function Hub({ apps }: { apps: { id: string; on: boolean }[] }) {
@@ -22,7 +22,7 @@ export function Hub({ apps }: { apps: { id: string; on: boolean }[] }) {
       })}
       <rect className="hub-us" x="382" y="95" width="196" height="60" rx="18" />
       <Mark dot="#fff" x={398} y={111} width={38} height={28} />
-      <text x="446" y="132">modelcorp</text>
+      <Word x={445} y={112} width={118} height={38} />
     </svg>
   );
 }

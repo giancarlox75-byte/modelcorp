@@ -42,7 +42,7 @@ export default async function Customer({ params }: { params: Promise<{ id: strin
         <ul className="plain tasks">
           {tasks.map((t) => (
             <li key={t.id} data-done={t.done || undefined}>
-              <form action={finishTask}>
+              <form action={finishTask} className="done">
                 <input type="hidden" name="id" value={t.id} />
                 <input type="hidden" name="done" value={String(!t.done)} />
                 <Submit wait="Saving">{t.done ? "Reopen" : "Done"}</Submit>

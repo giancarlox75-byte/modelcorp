@@ -39,7 +39,7 @@ export function PickFiles({ onPick, busy, icon, children }: { icon?: boolean; on
   return (
     <>
       <button type="button" className={icon ? "tool" : "textbtn attach"} aria-label={icon ? (busy ? "Adding" : children) : undefined} disabled={busy} onClick={() => input.current?.click()}>
-        {icon ? <Icon name="chat" /> : busy ? "Adding" : children}
+        {icon ? <Icon name="add" /> : busy ? "Adding" : children}
       </button>
       <input
         ref={input}

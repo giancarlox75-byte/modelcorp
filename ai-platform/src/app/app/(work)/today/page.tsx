@@ -51,7 +51,7 @@ export default async function Today() {
         <ul className="plain tasks">
           {s.tasks.map((t) => (
             <li key={t.id}>
-              <form action={finishTask}>
+              <form action={finishTask} className="done">
                 <input type="hidden" name="id" value={t.id} />
                 <Submit wait="Saving">Done</Submit>
               </form>

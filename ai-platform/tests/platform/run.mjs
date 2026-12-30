@@ -1040,7 +1040,7 @@ try {
           await v.addScriptTag({ path: process.env.AXE });
           const bad = await v.evaluate(async () => (await window.axe.run()).violations.map((x) => `${x.id}: ${x.nodes[0].target}`));
           ok(`${name} passes axe at ${w}px`, !bad.length, bad.join(" | "));
-          if (w === 390) await shot(v, `m${name.replace(/\W+/g, "-")}`);
+          if (w !== 320) await shot(v, `${w === 390 ? "m" : "d"}${name.replace(/\W+/g, "-")}`);
         }
         await v.close();
       }),

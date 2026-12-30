@@ -203,7 +203,7 @@ export function Start() {
         <div className="composer-row">
           <div className="composer-tools">
             <button type="button" className="tool" aria-label="Add files" onClick={() => offer("files")}>
-              <Icon name="chat" />
+              <Icon name="add" />
             </button>
             <Talk text={text} setText={setText} onError={setError} />
             <span className="free-left">

@@ -1,3 +1,4 @@
+import { Word } from "./Wordmark";
 import Link from "next/link";
 import { footerNav } from "@/config/nav";
 import { site } from "@/config/site";
@@ -39,7 +40,7 @@ export function Footer() {
         )}
       </div>
       <div className="footer-mark" aria-hidden>
-        modelcorp
+        <Word />
       </div>
     </footer>
   );

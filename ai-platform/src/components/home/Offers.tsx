@@ -56,7 +56,7 @@ const offers: Offer[] = [
     pic: (
       <>
         <p><b>Thursday</b><span>Home visit</span></p>
-        <div><s>9:00</s><s>10:30</s><s data-on>1:00</s><s>2:30</s></div>
+        <div className="slots-pic"><s>9:00</s><s>10:30</s><s data-on>1:00</s><s>2:30</s></div>
       </>
     ),
   },
@@ -117,7 +117,7 @@ const offers: Offer[] = [
     hue: "connections",
     line: "Connect the ones you use and choose what each allows.",
     href: "/platform/connect",
-    pic: <div>{offered.slice(0, 6).map((c) => <Logo key={c.id} id={c.id} small />)}</div>,
+    pic: <div className="slots-pic">{offered.slice(0, 6).map((c) => <Logo key={c.id} id={c.id} small />)}</div>,
   },
   {
     title: "Nothing without your yes",
@@ -127,7 +127,7 @@ const offers: Offer[] = [
     pic: (
       <>
         <p><b>Send this email to Ana?</b></p>
-        <div><s data-on>Approve</s><s>Decline</s></div>
+        <div className="slots-pic"><s data-on>Approve</s><s>Decline</s></div>
       </>
     ),
   },
@@ -155,7 +155,7 @@ export function Offers({ onAsk }: { onAsk?: (text: string) => void }) {
         {offers.map((o) => (
           <li key={o.title} style={{ "--hue": hues[o.hue] } as CSSProperties}>
             <div className="offer-pic" aria-hidden>
-              {o.pic}
+              <div>{o.pic}</div>
             </div>
             <h3>{o.title}</h3>
             <p>{o.line}</p>

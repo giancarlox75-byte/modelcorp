@@ -572,7 +572,7 @@ document.body.dataset.broke=r.join()||"nothing"})();
           const bad = await v.evaluate(async () => (await window.axe.run({ exclude: [["iframe"]] })).violations.map((y) => `${y.id}: ${y.nodes[0].target}`));
           ok(`${name} passes axe at ${w}px`, !bad.length, bad.join(" | "));
         }
-        if (w === 390) await shot(v, `gm-${n}`);
+        if (w !== 320) await shot(v, `${w === 390 ? "gm" : "gd"}-${n}`);
       }
       await v.close();
     }));
