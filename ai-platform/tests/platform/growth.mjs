@@ -28,6 +28,17 @@ try {
   await p.selectOption("#trade", "cleaning");
   await p.click("text=Continue");
   await p.waitForURL(/step=3/);
+  await p.goto(`${BASE}/app/welcome?step=4`);
+  ok("setup ends with a first job for that trade", (await p.innerText(".firsts")).includes("Write a quote for a weekly clean") && (await p.locator(".firsts input:checked").count()) === 1);
+  await shot(p, "g-first-job");
+  await p.click("text=Make me a checklist app");
+  await p.click("text=Open ModelCorp");
+  await p.waitForURL(/ask=/);
+  ok("the job is waiting in the chat, not sent", (await p.inputValue(".composer textarea")).startsWith("Make me a checklist app") && log.ai.length === 0);
+  await p.goto(`${BASE}/app/today`);
+  const begin = await p.innerText(".first-steps");
+  ok("Today shows the first steps, none ticked by themselves", begin.includes("0 of 6 done") && begin.includes("Finish your first quote"), begin);
+  await shot(p, "g-first-steps");
   const acct = sql("select account_id from members where email='owner@example.com'");
   ok("choosing a trade adds things to book and first tasks", sql(`select count(*) from services where account_id='${acct}'`) === "3" && Number(sql(`select count(*) from tasks where account_id='${acct}'`)) >= 3 && sql(`select count(*) from services where price_cents is not null`) === "0");
   await p.goto(`${BASE}/app`);
@@ -260,14 +271,27 @@ try {
   console.log("The website assistant");
   const host = http.createServer((q, r) => r.writeHead(200, { "content-type": "text/html" }).end(`<!DOCTYPE html><title>Shop</title><h1>Acme</h1><script src="${BASE}/assist/${sql("select key from assistants")}/button.js" async></script>`)).listen(0).unref();
   const port = host.address().port;
-  sql(`update accounts set plan='starter' where id='${acct}'`);
+  sql(`update accounts set plan='starter', trade='salon' where id='${acct}'`);
   await p.goto(`${BASE}/app/assistant`);
   await p.fill("#about", "We clean homes in Leeds. A home clean is $120. We bring everything. Pets are fine.");
+  ok("the form starts with what that trade should ask, and the hours from the booking page", (await p.inputValue("#ask_for")).length > 10 && (await p.inputValue("#hand_over")).length > 10 && (await p.inputValue("#day1")) === "9:00-17:00" && (await p.inputValue("#reply_time")) === "");
+  for (const d of [0, 1, 2, 3, 4, 5, 6]) await p.fill(`#day${d}`, "");
   await p.fill("#ask_for", "How many bedrooms");
+  await p.fill("#hand_over", "Anything broken");
+  await p.fill("#urgent_phone", "call me");
+  await p.fill("#reply_time", "within two hours");
+  await p.selectOption("#tone", "brief");
+  await p.selectOption("#answers", "closed");
   await p.fill("#websites", "not a site!");
   await p.click("button:has-text('Save')");
   await p.waitForSelector("text=isn't a website address");
   await p.fill("#websites", `http://127.0.0.1:${port}/page`);
+  await p.click("button:has-text('Save')");
+  await p.waitForSelector("text=Fill in your opening hours first");
+  for (const d of [0, 1, 2, 3, 4, 5, 6]) await p.fill(`#day${d}`, "8:00-20:00");
+  await p.click("button:has-text('Save')");
+  await p.waitForSelector("text=Check the phone number for urgent calls");
+  await p.fill("#urgent_phone", "555 010 0142");
   await p.click("button:has-text('Save')");
   await p.waitForSelector("text=only you can try it");
   const key = sql("select key from assistants");
@@ -283,11 +307,23 @@ try {
   await mineFrame.locator(".them", { hasText: "All set" }).waitFor();
   ok("the owner can try it, and nothing is saved", (await mineFrame.locator(".test").count()) === 1 && sql("select count(*) from contacts where email='tess.trial@example.com'") === "0");
   const told2 = JSON.stringify(last());
-  ok("it's told about the business and what it may not do", told2.includes("A home clean is $120") && told2.includes("How many bedrooms") && told2.includes("Never make up a price") && !/bo@example|find_customers|web_search/.test(told2));
+  ok("it's told about the business and what it may not do", told2.includes("A home clean is $120") && told2.includes("How many bedrooms") && told2.includes("Never make up a price") && ["Open until 8:00 PM", "within two hours", "555 010 0142", "Anything broken", "busy tradesperson"].every((x) => told2.includes(x)) && !/bo@example|find_customers|web_search/.test(told2));
 
   sql(`update accounts set plan='pro', booking_on=true, booking_slug='acme-clean', booking_timezone=timezone, booking_notice_hours=0, booking_hours='{"0":[["00:00","23:30"]],"1":[["00:00","23:30"]],"2":[["00:00","23:30"]],"3":[["00:00","23:30"]],"4":[["00:00","23:30"]],"5":[["00:00","23:30"]],"6":[["00:00","23:30"]]}' where id='${acct}'`);
   await p.goto(`${BASE}/app/assistant`);
   await p.check("[name=is_on]");
+  await p.click("button:has-text('Save')");
+  await p.waitForSelector("text=when you're closed");
+  const calls = log.ai.length;
+  await v.goto(`${BASE}/assist/${key}`);
+  await v.waitForSelector("#lead:not([hidden])");
+  ok("in opening hours it can step back, and people leave a message", (await v.innerText("body")).includes("call 555 010 0142") && !(await v.isVisible("#ask")) && (await fetch(`${BASE}/api/assist`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key, text: "hi" }) })).status === 429 && log.ai.length === calls);
+  await shot(v, "g-assist-rest");
+  sql(`update assistants set hours='{"0":[["01:00","02:00"]],"1":[["01:00","02:00"]],"2":[["01:00","02:00"]],"3":[["01:00","02:00"]],"4":[["01:00","02:00"]],"5":[["01:00","02:00"]],"6":[["01:00","02:00"]]}'`);
+  await v.reload();
+  ok("and when it's closed, it answers", (await v.isVisible("#ask")) && !(await v.isVisible("#lead")));
+  await p.goto(`${BASE}/app/assistant`);
+  await p.selectOption("#answers", "always");
   await p.click("button:has-text('Save')");
   await p.waitForSelector("text=answering your visitors");
   await v.goto(`http://127.0.0.1:${port}/`);
@@ -309,6 +345,14 @@ try {
   await until(() => sql("select notes from tasks where title='Reply to Lena Fox'").includes("Now weekly"));
   ok("more details update the same lead, and it still asks for a person", sql("select needs_person from assist_chats where outcome='lead'") === "t" && sql("select count(*) from tasks where title='Reply to Lena Fox'") === "1" && JSON.stringify(last()).includes("Don't do it twice"));
   await until(() => sql("select jsonb_array_length(messages) from assist_chats where outcome='lead'") === "4");
+
+  ai.reply = tools({ name: "save_lead", input: { name: "Lena Fox", email: "lena@example.com", phone: "", wants: "Water is coming in", timing: "now", needs_person: true, urgent: true } });
+  await chat.locator("#text").fill("Water is coming in!");
+  await chat.locator("#text").press("Enter");
+  await until(() => mails("owner@example.com", "Urgent: Lena Fox").length);
+  await until(() => sql("select jsonb_array_length(messages) from assist_chats where outcome='lead'") === "6");
+  ok("if it turns urgent, the owner is told again, on the same lead", mails("owner@example.com", "Urgent: Lena Fox").length === 1 && sql("select urgent from assist_chats where outcome='lead'") === "t" && sql("select count(*) from tasks where title='Reply to Lena Fox'") === "1");
+  ok("outside its hours it knows when they open", JSON.stringify(last()).includes("Closed. Opens"));
 
   const svc = sql(`select name from services where account_id='${acct}' order by created_at limit 1`);
   let free;
@@ -364,7 +408,21 @@ try {
   sql("update assistants set monthly_credits=300");
 
   await p.goto(`${BASE}/app/assistant`);
+  const lena = sql("select id from contacts where email='lena@example.com'");
+  const old1 = makeInvoice("lena@example.com", { cents: 5000 });
+  const new1 = makeInvoice("lena@example.com", { cents: 24000 });
+  sql(`update invoices set contact_id='${lena}' where id in ('${old1}', '${new1}')`);
+  sql(`update invoices set created_at=now() - interval '3 days' where id='${old1}'`);
+  for (const i of [old1, new1]) sql(`select pay_invoice('${acct}', '${i}', true, current_date)`);
+  // Someone who was already a customer wrote too.
+  sql(`insert into assist_chats (account_id, who, used, outcome, contact_id, messages) select '${acct}', 'known', 1, 'lead', id, '[{"role":"user","text":"hi"}]' from contacts where account_id='${acct}' and created_at < now() - interval '1 second' and email='bo@example.com' limit 1`);
+  const fun = JSON.parse(sql(`select assist_funnel('${acct}', now() - interval '90 days')`));
+  ok("what became of its leads counts only new people, and only what came after", fun.people === 2 && fun.booked === 1 && fun.quoted === 1 && fun.won === 1 && fun.paid_cents === 24000 && fun.waiting >= 2, JSON.stringify(fun));
+  sql("delete from assist_chats where who='known'");
+  sql(`delete from invoices where id in ('${old1}', '${new1}')`);
+  await p.reload();
   const report = await p.innerText(".app-page");
+  ok("the page shows it, and who is waiting", report.includes("What became of them") && /leads are waiting for your answer/.test(report));
   ok("the owner sees leads, bookings and what it couldn't answer", report.includes("Lena Fox") && report.includes("Do you clean ovens?") && report.includes("Omar Day") && !report.includes("Tess"), report.slice(0, 600));
   await shot(p, "g-assistant");
   await p.click(".list a:has-text('Lena Fox')");
@@ -383,7 +441,7 @@ try {
   await p.goto(work);
   await say(p, "How is my assistant doing?");
   await settled(p);
-  ok("the AI can report on it", result().includes("Do you clean ovens?") && result().includes("every two weeks") === false && result().includes("Now weekly"));
+  ok("the AI can report on it", result().includes("Do you clean ovens?") && result().includes("every two weeks") === false && result().includes("Water is coming in") && result().includes("leads_not_answered_yet"));
   const form = new FormData();
   form.set("name", "Phone Only");
   form.set("phone", "555 010 0177");
@@ -543,6 +601,14 @@ document.body.dataset.broke=r.join()||"nothing"})();
   await p.reload();
   ok("and the higher limit counts", (await p.innerText("#plan")).includes("1,700"), await p.innerText("#plan"));
 
+  console.log("First steps");
+  await p.goto(`${BASE}/app/today`);
+  const steps6 = await p.innerText(".first-steps");
+  ok("steps tick themselves off from real records", steps6.includes("5 of 6 done") || steps6.includes("4 of 6 done"), steps6);
+  await p.click("text=Hide these");
+  ok("and can be put away", await until(async () => (await p.locator(".first-steps").count()) === 0) && sql(`select steps_hidden from accounts where id='${acct}'`) === "t");
+  sql(`update accounts set steps_hidden=false where id='${acct}'`);
+
   console.log("The regular report");
   await p.goto(`${BASE}/app/today/report`);
   const nowReport = await p.innerText(".app-page");
@@ -668,6 +734,7 @@ document.body.dataset.broke=r.join()||"nothing"})();
   await p.goto(`${BASE}/app/admin`);
   const adm = await p.innerText(".app-page");
   ok("the founder's page shows alerts, yearly revenue and what accounts use", ["Yearly revenue", "Cancelled, 30 days", "AI spending", "Saved competitors"].every((x) => adm.includes(x)), adm.slice(0, 1500));
+  ok("and how new accounts get going, by trade", adm.includes("Got something done") && adm.includes("Salon, barber or beauty") && adm.includes("Too early"), adm.slice(-3000));
   ok("changes of plan are kept", Number(sql(`select count(*) from plan_changes where account_id='${friend}' and was='starter' and became='pro'`)) >= 1);
   await guest.context().close();
 
@@ -687,7 +754,7 @@ document.body.dataset.broke=r.join()||"nothing"})();
 
   if (process.env.AXE) {
     console.log("Accessibility and small screens");
-    const pages = ["/signup", "/login", "/blog", "/blog/how-to-chase-a-late-invoice", "/amazon-fba", "/website-assistant", "/app/assistant", `/app/assistant/${sql("select id from assist_chats where outcome='lead' limit 1")}`, `/assist/${sql("select key from assistants limit 1")}`, "/app/checkup", "/app/checkup/results", "/app/checkup/competitors", "/app/today/report", "/app/admin", "/platform/agents", "/app/products", `/app/products/${sql("select id from products")}`, "/app/settings", `/app/money/${late}`, "/app/money", `/app/documents/${sql("select id from documents where kind='presentation'")}`, `/app/documents/${app}`, `/stop/${token}`, "/s/counter"];
+    const pages = ["/signup", "/login", "/blog", "/blog/how-to-chase-a-late-invoice", "/amazon-fba", "/website-assistant", "/home-services", "/app/today", "/app/assistant", `/app/assistant/${sql("select id from assist_chats where outcome='lead' limit 1")}`, `/assist/${sql("select key from assistants limit 1")}`, "/app/checkup", "/app/checkup/results", "/app/checkup/competitors", "/app/today/report", "/app/admin", "/platform/agents", "/app/products", `/app/products/${sql("select id from products")}`, "/app/settings", `/app/money/${late}`, "/app/money", `/app/documents/${sql("select id from documents where kind='presentation'")}`, `/app/documents/${app}`, `/stop/${token}`, "/s/counter"];
     const axe = readFileSync(process.env.AXE, "utf8");
     await Promise.all([1440, 390, 320].map(async (w) => {
       const v = await p.context().newPage();

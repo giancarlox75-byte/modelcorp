@@ -7,7 +7,7 @@ import { signOut } from "@/lib/auth-actions";
 import { changeCards, checkout, deleteAccount, invite, portal, remove, removePerson, saveGoals, sendFeedback, setPaused, setUpCards, toggleRoutine } from "@/lib/platform/actions";
 import { db, must, requireAccount } from "@/lib/platform/db";
 import { INVITE_CREDITS, INVITE_MONTHS } from "@/config/growth";
-import { trades } from "@/config/trades";
+import { TradeOptions } from "@/components/app/TradeOptions";
 import { canAutomate } from "@/lib/platform/automation";
 import { inviteLink, invitedBy } from "@/lib/platform/invites";
 import { currencies, payCountries } from "@/config/money";
@@ -102,11 +102,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               <label htmlFor="trade">Ready-made setup</label>
               <select id="trade" name="trade" defaultValue={account.trade ?? ""}>
                 <option value="">None</option>
-                {trades.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
+                <TradeOptions />
               </select>
               <p className="empty">Adds things people can book, first tasks and ideas for your trade. You can change all of it.</p>
             </div>

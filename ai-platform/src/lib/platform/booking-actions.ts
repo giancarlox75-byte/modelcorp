@@ -7,7 +7,7 @@ import { z } from "zod";
 import { cash, toCents } from "@/config/money";
 import type { Result } from "./actions";
 import { canAutomate, phoneNumber } from "./automation";
-import { addBusy, bookOnline, cancelBooking, findBookingPage, readHours, services, tellBooked, visitor } from "./booking";
+import { addBusy, bookOnline, cancelBooking, findBookingPage, hoursFrom, services, tellBooked, visitor } from "./booking";
 import { realZone } from "./clock";
 import { db, lockedOut, logActivity, must, requireAccount } from "./db";
 import { setup } from "./env";
@@ -31,7 +31,7 @@ export async function saveBookingPage(_: Result, f: FormData): Promise<Result> {
   if (on && !(await services(account.id)).length) return { error: "Add at least one service first." };
   let hours;
   try {
-    hours = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, readHours(text(f, `day${d}`, 100))]));
+    hours = hoursFrom(f);
   } catch (e) {
     return say(e, "Check the opening hours.");
   }

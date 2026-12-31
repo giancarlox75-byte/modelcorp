@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Closing, PageBody, PageHead } from "@/components/Page";
 import { filmNote, films } from "@/config/films";
 
-export const metadata: Metadata = { title: "Videos", description: "Short films of ModelCorp at work: starting a business, quotes, online booking, small apps and slides.", alternates: { canonical: "/videos" } };
+export const metadata: Metadata = { title: "Videos", description: "Short films of ModelCorp at work: starting a business, answering customers, quotes, online booking, small apps and slides.", alternates: { canonical: "/videos" } };
 
 export default function VideosPage() {
   return (
     <>
-      <PageHead title={"Watch it work."} intro={"Six short films, under half a minute each."} />
+      <PageHead title={"Watch it work."} intro={"Seven short films, under half a minute each."} />
       <PageBody>
         <ul className="films">
           {films.map((f) => (

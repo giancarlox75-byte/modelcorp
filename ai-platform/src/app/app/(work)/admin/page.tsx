@@ -3,6 +3,7 @@ import { canConnect } from "@/lib/platform/connectable";
 import { notFound } from "next/navigation";
 import { Form, Submit } from "@/components/app/Forms";
 import { blockSite } from "@/lib/platform/actions";
+import { getTrade } from "@/config/trades";
 import { getPlan, plans, usd, type PlanId } from "@/config/plans";
 import { db, isAdmin, must, requireAccount } from "@/lib/platform/db";
 import { setup } from "@/lib/platform/env";
@@ -23,6 +24,7 @@ type Summary = {
 };
 
 type Growth = { started_30d: number; stopped_30d: number; active_30d: number; highest_cost: number; free_cost_30d: number; uses: [string, number][]; alerts: { kind: string; day: string; detail: string }[] };
+type Starts = { trade: string; accounts: number; did: number; old: number; back: number; paying: number }[];
 const share = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` : "Not enough yet");
 
 function Bars({ title, days, value, format }: { title: string; days: Summary["days"]; value: (d: Summary["days"][number]) => number; format: (n: number) => string }) {
@@ -57,7 +59,7 @@ export default async function Admin() {
   const start = Date.now();
   const s = (await must(db().rpc("admin_summary"))) as Summary;
   const speed = Date.now() - start;
-  const [t, g] = await Promise.all([trialStats(), must(db().rpc("admin_growth")) as Promise<Growth>]);
+  const [t, g, starts] = await Promise.all([trialStats(), must(db().rpc("admin_growth")) as Promise<Growth>, must(db().rpc("admin_start")) as Promise<Starts>]);
   const paying = s.plans.filter((p) => p.plan !== "starter");
   const mrr = paying.reduce((t, p) => t + p.count * (p.billing_period === "annual" ? getPlan(p.plan)!.price.annual / 12 : getPlan(p.plan)!.price.monthly), 0);
   const customers = paying.reduce((t, p) => t + p.count, 0);
@@ -129,6 +131,7 @@ export default async function Admin() {
         </Form>
       </section>
       <Table title="Alerts" head={["Day", "About", "What"]} rows={g.alerts.map((a) => [a.day, a.kind, a.detail])} />
+      <Table title="New accounts by trade, 90 days" head={["Trade", "Accounts", "Got something done", "Came back after a week", "Paying"]} rows={starts.map((x) => [getTrade(x.trade)?.name ?? "Not chosen", x.accounts, x.did, x.old ? `${x.back} of ${x.old}` : "Too early", x.paying])} />
       <Table title="What accounts use" head={["Part", "Accounts"]} rows={g.uses} />
       <Table title="Subscriptions" head={["Plan", "Billing", "Accounts"]} rows={plans.flatMap((p) => s.plans.filter((x) => x.plan === p.id).map((x) => [p.name, x.billing_period ?? "Free", x.count]))} />
       <Table title="AI models, 30 days" head={["Model", "Calls", "Cost"]} rows={s.models.map((m) => [m.model, m.calls.toLocaleString("en-US"), dollars(m.cost)])} />

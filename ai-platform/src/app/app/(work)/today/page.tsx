@@ -6,6 +6,8 @@ import { reportNames } from "@/config/report";
 import { products } from "@/lib/platform/products";
 import { summary } from "@/lib/platform/business";
 import { addTask, finishTask } from "@/lib/platform/business-actions";
+import { hideSteps } from "@/lib/platform/actions";
+import { firstSteps } from "@/lib/platform/first-steps";
 import { requireAccount } from "@/lib/platform/db";
 import { calendarDay } from "@/lib/platform/format";
 import { bookingsBetween } from "@/lib/platform/booking";
@@ -14,10 +16,10 @@ import { addDays, clock, local, moment, today } from "@/lib/platform/clock";
 export const metadata = { title: "Today" };
 
 export default async function Today() {
-  const { account } = await requireAccount();
+  const { account, role } = await requireAccount();
   const zone = account.booking_timezone;
   const day = local(Date.now(), zone).day;
-  const [s, stock, bookings] = await Promise.all([summary(account), products(account), bookingsBetween(account, moment(day, "00:00", zone) ?? Date.now(), moment(addDays(day, 1), "00:00", zone) ?? Date.now() + 864e5)]);
+  const [s, stock, first, bookings] = await Promise.all([summary(account), products(account), firstSteps(account), bookingsBetween(account, moment(day, "00:00", zone) ?? Date.now(), moment(addDays(day, 1), "00:00", zone) ?? Date.now() + 864e5)]);
   const now = today(account);
   const order = stock.filter((p) => lasts(p, now)?.now);
   const when = (d: string | null) => (!d ? "" : d < now ? `Late, ${calendarDay(d)}` : d === now ? "Today" : calendarDay(d));
@@ -31,6 +33,39 @@ export default async function Today() {
       <Link href="/app/today/report" className="textlink checkup-again">
         {account.report_every === "off" ? "Get a morning report" : reportNames[account.report_every]}
       </Link>
+
+      {first && (
+        <section className="first-steps">
+          <h2>First steps</h2>
+          <p className="empty">
+            {first.done} of {first.list.length} done. Each one ticks itself off.
+          </p>
+          <ol className="plain">
+            {first.list.map((x) => (
+              <li key={x.title} data-done={x.done || undefined}>
+                <i className={`mark mark-${x.done ? "available" : "planned"}`} aria-hidden />
+                <span>
+                  {x.done ? (
+                    <>
+                      <b>{x.title}</b> <span className="sr">Done</span>
+                    </>
+                  ) : (
+                    <Link href={x.href}>
+                      <b>{x.title}</b>
+                    </Link>
+                  )}
+                  {!x.done && <span className="task-notes">{x.about}</span>}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {role === "owner" && (
+            <form action={hideSteps}>
+              <Submit wait="Hiding">Hide these</Submit>
+            </form>
+          )}
+        </section>
+      )}
 
       {bookings.length > 0 && (
         <>

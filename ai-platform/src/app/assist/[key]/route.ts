@@ -1,5 +1,5 @@
 import { inkOn } from "@/config/assistant";
-import { findAssistant } from "@/lib/platform/assistant";
+import { findAssistant, resting } from "@/lib/platform/assistant";
 import { getSession } from "@/lib/platform/db";
 import { siteUrl } from "@/lib/platform/env";
 
@@ -20,13 +20,14 @@ export async function GET(_: Request, { params }: { params: Promise<{ key: strin
   if (!f || (!f.on && !mine)) return page("Not available", `<main class="off"><h1>This chat isn&rsquo;t open.</h1><p>Please contact the business directly.</p></main>`, 404);
   const { assistant: s, account: a } = f;
   const name = esc(s.name || a.name);
+  const rest = !mine && resting(a, s);
   const quick = ["What do you offer?", "What does it cost?", a.booking_on && !a.booking_blocked ? "Book a time" : "Can someone contact me?"];
   return page(
     name,
-    `<main style="--c:${s.color};--on:${inkOn(s.color)}" data-key="${s.key}">
-<header><div><h1>${name}</h1><p>AI assistant</p></div><button type="button" id="close" aria-label="Close chat" hidden>&times;</button></header>
+    `<main style="--c:${s.color};--on:${inkOn(s.color)}" data-key="${s.key}"${rest ? " data-rest" : ""}>
+<header><div><h1>${name}</h1><p>${rest ? "Leave a message" : "AI assistant"}</p></div><button type="button" id="close" aria-label="Close chat" hidden>&times;</button></header>
 ${mine ? `<p class="test">You&rsquo;re trying it out. It really answers and uses credits, but no lead or booking is saved.</p>` : ""}
-<div id="talk" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"><p class="them">${esc(s.greeting || "Hi! What can I help you with?")}</p></div>
+<div id="talk" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"><p class="them">${rest ? `We&rsquo;re open now, so a person will answer you.${s.urgent_phone ? ` If it can&rsquo;t wait, call ${esc(s.urgent_phone)}.` : ""}` : esc(s.greeting || "Hi! What can I help you with?")}</p></div>
 <div id="quick">${quick.map((q) => `<button type="button">${q}</button>`).join("")}</div>
 <form id="ask"><label class="sr" for="text">Your message</label><textarea id="text" rows="1" maxlength="1500" placeholder="Write a message"></textarea><button type="submit" aria-label="Send">&uarr;</button></form>
 <form id="lead" hidden><p id="why"></p><label>Your name<input name="name" required maxlength="120" autocomplete="name"></label><label>Email<input name="email" type="email" maxlength="254" autocomplete="email"></label><label>Or phone<input name="phone" type="tel" maxlength="60" autocomplete="tel"></label><label>What do you need?<textarea name="wants" required rows="3" maxlength="2000"></textarea></label><p id="wrong" role="alert"></p><button type="submit">Send</button></form>

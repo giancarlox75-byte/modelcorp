@@ -12,12 +12,14 @@ const does: [string, string][] = [
   ["Answers questions", "What you do, what it costs, when you're open. It only says what you told it, and never makes up a price."],
   ["Finds you leads", "It asks what the person needs and how soon, then gets a name and a way to reach them."],
   ["Books them in", "If you use online booking, it offers your free times and books the one they choose."],
-  ["Hands over", "Complaints, discounts and anything unusual go to you, with the whole conversation."],
+  ["Hands over", "Complaints, discounts and anything you list go to you, with the whole conversation. If it can't wait, it gives out your emergency number."],
+  ["Knows your hours", "It tells people when you're open and how soon you reply. It can answer day and night, or only when you're closed."],
   ["Writes it down", "Each lead is saved as a customer, with a task to reply on your Today page and an email to you."],
+  ["Shows what came of it", "How many of its people booked, got a quote, said yes and paid, counted from your records."],
   ["Tells you what's missing", "Questions it couldn't answer are listed, so you can add the answers."],
 ];
 const steps: [string, string][] = [
-  ["Tell it about your business", "Prices, hours, common questions, and what you want to know about a lead."],
+  ["Tell it about your business", "Prices, hours, common questions, what to ask a lead, and how it should sound."],
   ["Try it yourself", "Talk to it the way a customer would. Nothing is saved while you test."],
   ["Paste one line into your website", "It works where your website lets you add custom code. No website? Share its link instead."],
 ];

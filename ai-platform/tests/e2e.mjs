@@ -125,6 +125,10 @@ async function hero() {
   const wa = await open("/website-assistant");
   ok("the website assistant page says what it can't do", (await wa.innerText("main")).includes("answer phone calls"));
   await wa.context().close();
+  const home = await open("/home-services");
+  ok("the home services page names the trades and what it can't do", await home.innerText("main").then((t) => ["Plumber", "Electrician", "Roofer", "answer phone calls"].every((x) => t.includes(x))));
+  ok("its film loads", await home.locator(".film-one video").evaluate((v) => new Promise((r) => { v.onloadeddata = () => r(true); v.onerror = () => r(false); v.preload = "auto"; v.load(); setTimeout(() => r(false), 8000); })));
+  await home.context().close();
   const fba = await open("/amazon-fba");
   await fba.fill("#price_cents", "17.99");
   ok("the FBA calculator works out a sale", (await fba.innerText(".calc dl")).includes("$1.19"));

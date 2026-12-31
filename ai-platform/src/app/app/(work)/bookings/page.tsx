@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Confirm, Copy, Form, Submit } from "@/components/app/Forms";
+import { HoursFields } from "@/components/app/HoursFields";
 import { cash } from "@/config/money";
-import { bookingLink, bookingsBetween, services, weekdays, when } from "@/lib/platform/booking";
+import { bookingLink, bookingsBetween, services, when } from "@/lib/platform/booking";
 import { addService, cancelForOwner, keepTime, removeService, saveBookingPage } from "@/lib/platform/booking-actions";
 import { local, placeName } from "@/lib/platform/clock";
 import { requireAccount } from "@/lib/platform/db";
@@ -9,8 +10,6 @@ import { setup } from "@/lib/platform/env";
 import { toSlug } from "@/lib/platform/sites";
 
 export const metadata = { title: "Bookings" };
-
-const short = (t: string) => t.replace(/^0/, "");
 
 export default async function Bookings() {
   const { account, role } = await requireAccount();
@@ -133,15 +132,7 @@ export default async function Bookings() {
               <label htmlFor="intro">Shown at the top: where you are, what to bring, how to prepare</label>
               <textarea id="intro" name="intro" rows={3} maxLength={600} defaultValue={account.booking_intro} />
             </div>
-            <fieldset className="hours">
-              <legend>When people can book. Write 9:00-17:00, or 9:00-12:00, 13:00-17:00 with a break. Leave a closed day empty.</legend>
-              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-                <div className="field" key={d}>
-                  <label htmlFor={`day${d}`}>{weekdays[d]}</label>
-                  <input id={`day${d}`} name={`day${d}`} maxLength={100} defaultValue={(account.booking_hours[d] ?? []).map(([a, b]) => `${short(a)}-${short(b)}`).join(", ")} />
-                </div>
-              ))}
-            </fieldset>
+            <HoursFields hours={account.booking_hours} legend="When people can book." />
             <div className="pair">
               <div className="field">
                 <label htmlFor="timezone">Time zone</label>

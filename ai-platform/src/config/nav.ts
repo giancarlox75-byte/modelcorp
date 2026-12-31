@@ -8,6 +8,7 @@ export const resources: NavLink[] = [
   { label: "Videos", href: "/videos", note: "Watch it work" },
   { label: "Help Center", href: "/help", note: "Common questions, answered" },
   { label: "Updates", href: "/updates", note: "What we're building, in what order" },
+  { label: "Home services", href: "/home-services", note: "For plumbers, electricians, cleaners and more" },
   { label: "Website assistant", href: "/website-assistant", note: "Answers visitors and brings you leads" },
   { label: "Amazon FBA", href: "/amazon-fba", note: "Start and run it, with a free calculator" },
   { label: "Blog", href: "/blog", note: "Guides for small businesses" },

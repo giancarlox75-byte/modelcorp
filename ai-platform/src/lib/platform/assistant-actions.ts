@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { Result } from "./actions";
+import { tones, type Tone } from "@/config/assistant";
 import { assistantOf } from "./assistant";
+import { hoursFrom } from "./booking";
 import { canAutomate } from "./automation";
 import { db, lockedOut, logActivity, must, requireAccount } from "./db";
 
@@ -38,19 +40,25 @@ export async function saveAssistant(_: Result, f: FormData): Promise<Result> {
   const color = text("color", 7).toLowerCase();
   const cap = z.coerce.number().int().min(10).max(100_000).safeParse(f.get("monthly_credits"));
   if (!cap.success) return { error: "Choose a monthly limit of at least 10 credits." };
-  let websites;
+  let websites, hours;
   try {
     websites = hosts(text("websites", 1000));
+    hours = hoursFrom(f);
   } catch (e) {
     return { error: (e as Error).message };
   }
+  const answers = f.get("answers") === "closed" ? "closed" : "always";
+  if (answers === "closed" && !Object.values(hours).some((h) => h.length)) return { error: "Fill in your opening hours first, so it knows when you're closed." };
+  const urgent_phone = text("urgent_phone", 40);
+  if (urgent_phone && (!/^[+\d ().-]+$/.test(urgent_phone) || urgent_phone.replace(/\D/g, "").length < 7)) return { error: "Check the phone number for urgent calls." };
+  const tone = z.enum(Object.keys(tones) as [Tone]).catch("warm").parse(f.get("tone"));
   const before = await assistantOf(account.id);
   await must(
-    db().from("assistants").upsert({ account_id: account.id, is_on, name: text("name", 80), greeting: text("greeting", 300), about, ask_for: text("ask_for", 1000), websites, on_sites: f.get("on_sites") === "on", color: /^#[0-9a-f]{6}$/.test(color) ? color : "#1f6feb", monthly_credits: cap.data, updated_at: new Date().toISOString() }).select("key"),
+    db().from("assistants").upsert({ account_id: account.id, is_on, name: text("name", 80), greeting: text("greeting", 300), about, ask_for: text("ask_for", 1000), answers, hours, tone, urgent_phone, reply_time: text("reply_time", 120), hand_over: text("hand_over", 1000), websites, on_sites: f.get("on_sites") === "on", color: /^#[0-9a-f]{6}$/.test(color) ? color : "#1f6feb", monthly_credits: cap.data, updated_at: new Date().toISOString() }).select("key"),
   );
   if (is_on !== Boolean(before?.is_on)) await logActivity({ account_id: account.id, action: is_on ? "Switched on your website assistant" : "Switched off your website assistant", outcome: "done" });
   revalidatePath("/app", "layout");
-  return { ok: is_on ? "Saved. It's answering your visitors." : "Saved. It's off, so only you can try it." };
+  return { ok: is_on ? answers === "closed" ? "Saved. It answers your visitors when you're closed." : "Saved. It's answering your visitors." : "Saved. It's off, so only you can try it." };
 }
 
 /** Forgets what was said. The cost stays, so that the monthly limit still counts it. */

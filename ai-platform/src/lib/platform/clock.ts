@@ -39,6 +39,23 @@ export const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T0
 /** Today's date where the customer is. */
 export const today = (account: { timezone: string }, plusDays = 0) => addDays(local(Date.now(), account.timezone).day, plusDays);
 
+export type Hours = Record<string, [string, string][]>;
+
+/** Whether it's open at a moment, and until or from when. Null when nobody said the hours. */
+export function opening(hours: Hours, at: number, zone: string) {
+  if (!Object.values(hours).some((h) => h.length)) return null;
+  const first = local(at, zone).day;
+  for (let n = 0; n < 8; n++) {
+    const day = addDays(first, n);
+    for (const [from, to] of hours[new Date(`${day}T00:00:00Z`).getUTCDay()] ?? []) {
+      const [a, b] = [moment(day, from, zone), moment(day, to, zone)];
+      if (a === null || b === null || b <= at) continue;
+      return a <= at ? { open: true, says: `Open until ${clock(b, zone)}` } : { open: false, says: `Closed. Opens ${n ? longDay(a, zone) : "today"} at ${clock(a, zone)}` };
+    }
+  }
+  return null;
+}
+
 export const clock = (at: number | string, zone: string) => new Date(at).toLocaleTimeString("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" });
 export const longDay = (at: number | string, zone: string) => new Date(at).toLocaleDateString("en-US", { timeZone: zone, weekday: "long", month: "long", day: "numeric" });
 export const placeName = (zone: string) => (zone === "UTC" ? "UTC" : zone.split("/").pop()!.replace(/_/g, " "));

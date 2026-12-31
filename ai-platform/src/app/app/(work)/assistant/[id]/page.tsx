@@ -20,7 +20,7 @@ export default async function Talk({ params }: { params: Promise<{ id: string }>
   return (
     <div className="app-page">
       <h1>{c?.name ?? "A visitor"}</h1>
-      <p className="lead">{[t.outcome === "booked" ? "Booked" : t.outcome === "lead" ? "Lead" : "Only talked", t.needs_person && "wants a person", timings[t.timing].toLowerCase(), moment(t.created_at)].filter(Boolean).join(", ")}</p>
+      <p className="lead">{[t.outcome === "booked" ? "Booked" : t.outcome === "lead" ? "Lead" : "Only talked", t.urgent && "urgent", t.needs_person && "wants a person", timings[t.timing].toLowerCase(), moment(t.created_at)].filter(Boolean).join(", ")}</p>
       {t.wants && <p>{t.wants}</p>}
       {c && t.contact_id && (
         <div className="btns">

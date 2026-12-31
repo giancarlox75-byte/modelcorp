@@ -66,6 +66,7 @@ export type Account = {
   report_every: ReportEvery;
   report_hour: number;
   credits_warned: string;
+  steps_hidden: boolean;
 };
 export type Session = { user: { id: string; email: string; interest?: string }; account: Account; role: "owner" | "member" };
 

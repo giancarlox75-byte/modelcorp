@@ -9,7 +9,7 @@ export const maxDuration = 120;
 
 const body = z.union([
   z.strictObject({ key: z.uuid(), chat: z.uuid().optional(), text: z.string().trim().min(1).max(ASSIST_LENGTH) }),
-  z.strictObject({ key: z.uuid(), lead: leadInput.omit({ timing: true, needs_person: true }) }),
+  z.strictObject({ key: z.uuid(), lead: leadInput.omit({ timing: true, needs_person: true, urgent: true }) }),
 ]);
 const no = (status: number, reason: string, error = "") => Response.json({ reason, error }, { status });
 

@@ -126,6 +126,58 @@ const films = {
     await sleep(1500);
   },
 
+  // Someone writes at night, and the owner finds a booked visit.
+  async frontdesk(p, id, one, acct) {
+    sql(`update accounts set name='Harbor Plumbing', booking_on=true, booking_slug='harbor-${id}', booking_timezone='America/New_York', timezone='America/New_York', booking_notice_hours=0, booking_hours='{"0":[["08:00","18:00"]],"1":[["08:00","18:00"]],"2":[["08:00","18:00"]],"3":[["08:00","18:00"]],"4":[["08:00","18:00"]],"5":[["08:00","18:00"]],"6":[["08:00","18:00"]]}' where id='${acct}'`);
+    sql(`insert into services (account_id, name, minutes, price_cents, about) values ('${acct}', 'Repair visit', 60, 9500, 'We find the problem and tell you the price before we start.')`);
+    const key = sql(`insert into assistants (account_id, is_on, name, greeting, about, color, urgent_phone) values ('${acct}', true, 'Harbor Plumbing', 'Hi! What do you need help with?', 'Plumbing repairs in Dayton. A repair visit is $95.', '#0b5cad', '555 010 0142') returning key`).split("\n")[0];
+    let slot;
+    // Someone else's browser, so the page isn't the owner's test.
+    const jar = await p.context().cookies();
+    await p.context().clearCookies();
+    ai.title = "Quote for Maya";
+    ai.reply = async (b) => {
+      await sleep(700);
+      const res = b.messages.at(-1).content?.find?.((c) => c.type === "tool_result");
+      const said = b.messages.filter((m) => m.role === "user" && !m.content?.find?.((c) => c.type === "tool_result")).length;
+      if (said < 2) return { text: "Sorry to hear that. Turn the valve under the sink clockwise to stop the water. A repair visit is $95. Shall I find you a time tomorrow? I just need your name and email." };
+      if (!res) return { tools: [{ name: "free_times", input: { service: "Repair visit", day: null } }] };
+      const r = JSON.parse(typeof res.content === "string" ? res.content : res.content[0].text);
+      if (r.days) return (slot = r.days[1]), { tools: [{ name: "book_time", input: { service: "Repair visit", day: slot.day, time: slot.times[1].time, name: "Maya Cole", email: "maya@example.com", phone: "", note: "Kitchen sink leaks from the pipe underneath. She has turned the water off." } }] };
+      return { text: `Booked: ${slot.reads} at ${slot.times[1].reads}. Leave the valve closed until then, Maya.` };
+    };
+    await p.goto(`${BASE}/assist/${key}`);
+    await caption(p, "It's evening. Someone's sink is leaking.");
+    await sleep(700);
+    const send = async (words) => { await write(p, p.locator("#text"), words); await sleep(300); await press(p, p.locator("#ask button")); };
+    await send("My kitchen sink is leaking. Can someone come tomorrow?");
+    await p.waitForSelector("text=name and email");
+    await caption(p, "Your assistant answers.");
+    await sleep(2300);
+    await send("Yes please. Maya Cole, maya@example.com");
+    await p.waitForSelector("text=Booked:");
+    await caption(p, "It books the visit.");
+    reel.poster = Date.now() + 900;
+    await sleep(2400);
+    await p.context().addCookies(jar);
+    await p.goto(`${BASE}/app/bookings`);
+    await p.evaluate(() => { const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) if (/localhost/.test(w.currentNode.data)) w.currentNode.data = w.currentNode.data.replace(/https?:\/\/localhost(:\d+)?/, ""); });
+    await caption(p, "You see it when you're ready.");
+    await point(p, p.locator(".app-page li", { hasText: "Maya Cole" }).first());
+    await sleep(2000);
+    script("Quote for Maya",
+      () => [{ name: "find_customers", input: { search: "Maya" } }],
+      () => [{ name: "save_invoice", input: { kind: "quote", customer_id: one("select id from contacts where true"), items: [{ description: "Repair visit", quantity: 1, unit_price: 95 }, { description: "New trap and pipe under the sink", quantity: 1, unit_price: 140 }] } }],
+      "Your quote for Maya is ready to check: **$235.00**. Say the word and I'll finish it.");
+    await fresh(p);
+    await caption(p, "After the visit, say what it needs.");
+    await ask(p, "Quote Maya $95 for the visit and $140 for a new trap and pipe.");
+    await p.waitForSelector("text=ready to check");
+    await settled(p);
+    await caption(p, "The quote is written.");
+    await sleep(2200);
+  },
+
   // One sentence becomes a quote, and a yes.
   async quote(p, id, one, acct) {
     sql(`update accounts set name='Birchwood Joinery', business_details='12 Mill Lane, Dayton, Ohio', pay_details='Bank transfer' where id='${acct}'`);

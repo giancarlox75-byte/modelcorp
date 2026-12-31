@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { getPlan } from "@/config/plans";
 import { saveContacts } from "./business";
-import { addDays, clock, local, longDay, moment, placeName } from "./clock";
+import { addDays, clock, local, longDay, moment, placeName, type Hours } from "./clock";
 import { sendText } from "./automation";
 import { db, logActivity, must, type Account } from "./db";
 import { notify, plain, sendEmail } from "./email";
@@ -11,7 +11,6 @@ import { siteUrl } from "./env";
 /** Online booking: which times are free, and taking one. */
 export type Service = { id: string; name: string; about: string; minutes: number; price_cents: number | null };
 export type Booking = { id: string; account_id: string; service_id: string | null; contact_id: string | null; status: "booked" | "busy" | "cancelled"; title: string; name: string; email: string; phone: string; note: string; starts_at: string; ends_at: string; token: string };
-export type Hours = Record<string, [string, string][]>;
 
 export const bookingLink = (slug: string) => `${siteUrl()}/book/${slug}`;
 export const ownLink = (b: Pick<Booking, "token">) => `${siteUrl()}/booking/${b.token}`;
@@ -33,6 +32,9 @@ export function readHours(text: string): [string, string][] {
   if (out.length > 4 || out.some((r, i) => i > 0 && r[0] < out[i - 1][1])) throw new Error("Opening hours on one day can't overlap.");
   return out;
 }
+
+/** The seven boxes of HoursFields. */
+export const hoursFrom = (f: FormData): Hours => Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, readHours(String(f.get(`day${d}`) ?? "").slice(0, 100))]));
 
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 const time = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;

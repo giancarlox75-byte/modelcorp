@@ -33,9 +33,9 @@
     if (words) lead.elements.wants.value = words;
     ask.hidden = quick.hidden = true;
     lead.hidden = false;
-    lead.elements.name.focus();
+    if (words) lead.elements.name.focus();
   }
-  var why = { chat: "This chat has got long. Leave your details and the business will take it from here.", address: "Leave your details and the business will get back to you." };
+  var why = { hours: "Leave your details and we'll get back to you.", chat: "This chat has got long. Leave your details and the business will take it from here.", address: "Leave your details and the business will get back to you." };
 
   async function send(words) {
     words = words.trim();
@@ -109,4 +109,5 @@
     said.forEach(function (s) { add(s[0], s[1]); });
     quick.hidden = true;
   }
+  if ("rest" in main.dataset) leave(why.hours);
 })();

@@ -2108,6 +2108,9 @@ fieldset {
 .films video { display: block; width: 100%; height: auto; border: 1px solid var(--line-2); border-radius: 18px; background: #000; }
 .films h2 { margin-top: 18px; font-size: 24px; }
 .films p { margin-top: 6px; color: var(--fg-2); }
+.film-one { grid-template-columns: minmax(0, 1fr); }
+.film-one ~ .films-note { margin-bottom: clamp(56px, 7vw, 96px); }
+.split p + .rows { margin-top: 28px; }
 .films-note { margin-top: 40px; font-size: 14px; color: var(--fg-2); }
 
 .calc { margin-top: 28px; }

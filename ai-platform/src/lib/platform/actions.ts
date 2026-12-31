@@ -20,6 +20,7 @@ import { mcpStart, mcpUrl, type McpConnection } from "./mcp";
 import { payOnboarding } from "./payments";
 import { checkUrl } from "./safe-fetch";
 import { seal } from "./secrets";
+import { getTrade } from "@/config/trades";
 import { setUpTrade } from "./trade";
 
 export type Result = { error?: string; ok?: string } | undefined;
@@ -63,8 +64,16 @@ export async function finishSetup(f: FormData) {
   await must(db().from("accounts").update({ onboarded_at: new Date().toISOString() }).eq("id", account.id).select("id"));
   // They picked a paid plan on the pricing page: take them to it.
   if (setup().billing && getPlan(user.interest)?.price.monthly) redirect("/app/settings#plan");
-  const q = new URLSearchParams({ ...(project && { project: project.id }), ...(f.get("next") === "assessment" && { ask: ASSESSMENT }) });
+  const next = String(f.get("next") ?? "");
+  const first = next === "assessment" ? ASSESSMENT : /^\d$/.test(next) ? getTrade(account.trade)?.asks[Number(next)] : undefined;
+  const q = new URLSearchParams({ ...(project && { project: project.id }), ...(first && { ask: first }) });
   redirect(q.size ? `/app?${q}` : "/app");
+}
+
+export async function hideSteps() {
+  const { account } = await owner();
+  await must(db().from("accounts").update({ steps_hidden: true }).eq("id", account.id).select("id"));
+  revalidatePath("/app/today");
 }
 
 // ── Chats, projects, documents, memory ────────────────────────────────

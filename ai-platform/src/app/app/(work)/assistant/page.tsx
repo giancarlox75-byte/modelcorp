@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Copy, Form, Submit } from "@/components/app/Forms";
-import { timings } from "@/config/assistant";
-import { assistCode, assistLink, assistantOf, assistReport, works } from "@/lib/platform/assistant";
+import { HoursFields } from "@/components/app/HoursFields";
+import { timings, tones } from "@/config/assistant";
+import { cash } from "@/config/money";
+import { getTrade } from "@/config/trades";
+import { assistCode, assistLink, assistantOf, assistFunnel, assistReport, works } from "@/lib/platform/assistant";
 import { saveAssistant } from "@/lib/platform/assistant-actions";
 import { canAutomate } from "@/lib/platform/automation";
 import { requireAccount } from "@/lib/platform/db";
@@ -12,7 +15,8 @@ export const metadata = { title: "Assistant" };
 
 export default async function AssistantPage() {
   const { account, role } = await requireAccount();
-  const [s, r] = await Promise.all([assistantOf(account.id), assistReport(account.id)]);
+  const [s, r, f] = await Promise.all([assistantOf(account.id), assistReport(account.id), assistFunnel(account.id)]);
+  const trade = s ? undefined : getTrade(account.trade)?.leads;
   const live = s && works(account, s);
   const paid = canAutomate(account);
   // What they already told us is a start, so the box isn't empty.
@@ -38,6 +42,33 @@ export default async function AssistantPage() {
               </div>
             ))}
           </dl>
+          {f.waiting > 0 && (
+            <p className="notice">
+              {f.waiting === 1 ? "1 lead is" : `${f.waiting} leads are`} waiting for your answer. <Link href="/app/today" className="textlink">Open Today</Link>
+            </p>
+          )}
+          {f.people > 0 && (
+            <>
+              <h2>What became of them</h2>
+              <ul className="plain">
+                {(
+                  [
+                    ["New people it brought you, last 90 days", f.people],
+                    ["Booked a time", f.booked],
+                    ["Got a quote or an invoice", f.quoted],
+                    ["Said yes or paid", f.won],
+                    ["Paid so far", cash(f.paid_cents, account.currency)],
+                  ] as const
+                ).map(([l, v]) => (
+                  <li key={l}>
+                    <span>{l}</span>
+                    <b>{v}</b>
+                  </li>
+                ))}
+              </ul>
+              <p className="empty">Counted from your customer list, quotes and invoices. Work you record somewhere else isn&rsquo;t in here.</p>
+            </>
+          )}
           <h2>Conversations</h2>
           <ul className="list">
             {r.talks.slice(0, 30).map((t) => (
@@ -45,7 +76,7 @@ export default async function AssistantPage() {
                 <Link href={`/app/assistant/${t.id}`}>
                   <b>{t.contacts?.name ?? "A visitor"}</b>
                   <span>
-                    {[t.outcome === "booked" ? "Booked" : t.outcome === "lead" ? "Lead" : "", t.needs_person && "Wants a person", timings[t.timing], (t.wants || t.messages.find((m) => m.role === "user")?.text || "").slice(0, 90), moment(t.last_at)].filter(Boolean).join(", ")}
+                    {[t.outcome === "booked" ? "Booked" : t.outcome === "lead" ? "Lead" : "", t.urgent && "Urgent", t.needs_person && "Wants a person", timings[t.timing], (t.wants || t.messages.find((m) => m.role === "user")?.text || "").slice(0, 90), moment(t.last_at)].filter(Boolean).join(", ")}
                   </span>
                 </Link>
               </li>
@@ -84,8 +115,44 @@ export default async function AssistantPage() {
           </div>
           <div className="field">
             <label htmlFor="ask_for">What to find out from a lead</label>
-            <textarea id="ask_for" name="ask_for" rows={3} maxLength={1000} defaultValue={s?.ask_for} placeholder="Size of the home, how soon, and the address" />
+            <textarea id="ask_for" name="ask_for" rows={3} maxLength={1000} defaultValue={s?.ask_for ?? trade?.[0]} placeholder="Size of the home, how soon, and the address" />
           </div>
+          <div className="field">
+            <label htmlFor="hand_over">Always pass these to me</label>
+            <textarea id="hand_over" name="hand_over" rows={3} maxLength={1000} defaultValue={s?.hand_over ?? trade?.[1]} placeholder="Jobs over $5,000, insurance claims, anything about a past job" />
+            <p className="hint">Complaints, discounts and people who ask for a person always come to you.</p>
+          </div>
+          <div className="pair">
+            <div className="field">
+              <label htmlFor="urgent_phone">Phone for urgent calls (optional)</label>
+              <input id="urgent_phone" name="urgent_phone" type="tel" maxLength={40} defaultValue={s?.urgent_phone} />
+              <p className="hint">It gives this number to people who can&rsquo;t wait.</p>
+            </div>
+            <div className="field">
+              <label htmlFor="reply_time">How soon you get back to people (optional)</label>
+              <input id="reply_time" name="reply_time" maxLength={120} defaultValue={s?.reply_time} placeholder="The same day" />
+              <p className="hint">It promises only what you write here.</p>
+            </div>
+            <div className="field">
+              <label htmlFor="tone">How it sounds</label>
+              <select id="tone" name="tone" defaultValue={s?.tone ?? "warm"}>
+                {Object.entries(tones).map(([k, [l]]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="answers">When it answers</label>
+              <select id="answers" name="answers" defaultValue={s?.answers ?? "always"}>
+                <option value="always">Day and night</option>
+                <option value="closed">Only when we&rsquo;re closed</option>
+              </select>
+              <p className="hint">While you&rsquo;re open, people can leave a message instead.</p>
+            </div>
+          </div>
+          <HoursFields hours={s?.hours ?? (account.booking_slug ? account.booking_hours : {})} legend="Your opening hours. It tells people when you're open." />
           <div className="pair">
             <div className="field">
               <label htmlFor="name">Name at the top</label>
