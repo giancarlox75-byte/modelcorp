@@ -103,3 +103,7 @@ npm run test:platform        # the product, with a real database and stand-in se
 ```
 
 `test:platform` needs Postgres 16 and [PostgREST](https://github.com/PostgREST/postgrest/releases); see the top of `tests/platform/start.sh`. Point it only at a throwaway Postgres server: it recreates roles and a database called `mctest`.
+
+### Known: a rare redraw as a page starts
+
+On a busy machine, about 1 page load in 300 logs React error 418 and is drawn a second time, which could lose something typed in that first moment. It was measured on the setup page and also seen on the admin page. Delaying scripts one at a time doesn't cause it, and wrapping the root layout's children in `Slot` doesn't help. The tests report it as "no browser errors" when it happens.

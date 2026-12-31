@@ -33,7 +33,7 @@ export default async function Bookings() {
 
       <h2>Coming up</h2>
       {list.length ? (
-        <ul className="plain tasks">
+        <ul className="plain">
           {list.map((b) => (
             <li key={b.id}>
               <span>

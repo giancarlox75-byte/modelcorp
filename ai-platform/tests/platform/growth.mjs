@@ -764,6 +764,8 @@ document.body.dataset.broke=r.join()||"nothing"})();
         await v.goto(BASE + path);
         const over = await v.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         ok(`${name} fits ${w}px`, over <= 0, `${over}px too wide`);
+        const thin = await v.evaluate(() => [...document.querySelectorAll("a, b, button")].filter((e) => e.offsetWidth && e.offsetWidth < 24 && e.innerText.trim().length > 3 && parseFloat(getComputedStyle(e).fontSize) > 0 && e.offsetHeight > 90).map((e) => e.innerText));
+        ok(`${name} has no squeezed words at ${w}px`, thin.length === 0, thin.join(", "));
         if (w === 320) continue;
         if (path !== "/s/counter") {
           await v.evaluate(axe);

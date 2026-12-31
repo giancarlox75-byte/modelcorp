@@ -781,7 +781,7 @@ try {
   await rival.click("text=Book it");
   ok("one address can't fill the calendar", await until(async () => (await rival.innerText("body")).includes("already three bookings")));
   await p.goto(`${BASE}/app/bookings`);
-  await p.locator(".tasks li", { hasText: "full@example.com" }).first().getByRole("button", { name: "Cancel" }).click();
+  await p.locator(".plain li", { hasText: "full@example.com" }).first().getByRole("button", { name: "Cancel" }).click();
   await p.locator(".confirm button[type=submit]").click();
   ok("the owner can cancel, and they are told", await until(() => log.mail.some((m) => m.to[0] === "full@example.com" && m.subject.includes("cancelled your booking"))));
   await p.goto(`${BASE}/app/admin`);
@@ -1036,6 +1036,8 @@ try {
           await v.goto(BASE + path);
           const over = await v.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           ok(`${name} fits ${w}px`, over <= 0, `${over}px too wide`);
+          const thin = await v.evaluate(() => [...document.querySelectorAll("a, b, button")].filter((e) => e.offsetWidth && e.offsetWidth < 24 && e.innerText.trim().length > 3 && parseFloat(getComputedStyle(e).fontSize) > 0 && e.offsetHeight > 90).map((e) => e.innerText));
+          ok(`${name} has no squeezed words at ${w}px`, thin.length === 0, thin.join(", "));
           if (w === 320) continue;
           await v.addScriptTag({ path: process.env.AXE });
           const bad = await v.evaluate(async () => (await window.axe.run()).violations.map((x) => `${x.id}: ${x.nodes[0].target}`));
